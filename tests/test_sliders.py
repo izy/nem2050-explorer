@@ -173,6 +173,11 @@ class Estimator(unittest.TestCase):
         # And with a wind build limit, nuclear and a carbon price (all three measured, P29).
         settings += [{"weather": y, "wind_cap": w, "nuclear": "csiro", "carbon": c}
                      for y in ("2012", "2019") for w in (31200.0, 36000.0) for c in (0.0, 25.0, 50.0, 100.0)]
+        # And between two solved prices, where the cost shown comes from how fast the total rises.
+        between = [w | n | {"carbon": c} | m for w in ({}, {"weather": "2014"}, {"wind_cap": 36000.0}, {"weather": "2020", "wind_cap": 31200.0})
+                   for n in ({}, {"nuclear": "csiro"}) for c in (110.0, 330.0, 375.0, 480.0) for m in ({}, {"rate": 0.09})]
+        self.assertGreater(sum(se.prices_beside(self.systems, s) is not None for s in between), 40)
+        settings += between
         js = ("const api = require(process.argv[1]); const D = require(process.argv[2]); const S = JSON.parse(process.argv[3]);"
               "console.log(JSON.stringify(S.map((s) => api.estimateReported(D, s))));")
         out = subprocess.run(["node", "-e", js, str(ROOT / "site/assets/sliders.js"), str(page), json.dumps(settings)],
@@ -185,6 +190,30 @@ class Estimator(unittest.TestCase):
             self.assertAlmostEqual(r["cost"] / est, 1.0, delta=1e-12, msg=str(s))
             self.assertAlmostEqual(r["reported"] / rep, 1.0, delta=1e-12, msg=str(s))
             self.assertEqual(r["from"], which, str(s))
+
+    def test_the_cost_shown_between_two_solved_prices(self):
+        """Between two solved prices the cost shown meets the full runs at both ends, never falls as the price rises, and lands
+        within 1% of every run kept aside there; the emissions behind it average out to the total's own rise."""
+        for key, prices in se.solved_prices(self.systems).items():
+            cap, year, nuc = key.split("|")
+            st = ({"wind_cap": float(cap)} if cap else {}) | ({"weather": year} if year != "2011" else {}) | ({"nuclear": "csiro"} if nuc == "1" else {})
+            for p1, p2 in zip(prices, prices[1:]):
+                shown = [se.estimate_reported(self.book, self.systems, dict(st, carbon=p1 + (p2 - p1) * t))[1] for t in (0, 1e-6, .25, .5, .75, 1 - 1e-6, 1)]
+                self.assertLess(max(abs(shown[1] / shown[0] - 1), abs(shown[-2] / shown[-1] - 1)), 2e-3, (key, p1, p2))
+                if shown[-1] >= shown[0]:
+                    self.assertTrue(all(b >= a * (1 - 1e-9) for a, b in zip(shown, shown[1:])), (key, p1, p2, shown))
+        tested = 0
+        for cid, sy in self.systems.items():
+            st = sy.get("setting") or {}
+            if sy["role"] == "held_back" and se.prices_beside(self.systems, st) and not se.others_moved(st):
+                tested += 1
+                self.assertLess(abs(se.estimate_reported(self.book, self.systems, st)[1] / sy["reported"] - 1), se.BETWEEN_TOP, cid)
+        self.assertGreaterEqual(tested, 35)
+        # A made-up case with a known answer: emissions falling in a straight line from 20 to 10 between $100 and $200.
+        total = lambda p: 1000 + 30 * p - 0.05 * p * p
+        end = lambda p: (p, total(p), total(p) - p * (30 - 0.1 * p), 0.0)
+        for p in (100.001, 120.0, 150.0, 190.0):
+            self.assertAlmostEqual(se.between_prices(p, end(100.0), end(200.0), 1.0), total(p) - p * (30 - 0.1 * p), places=6)
 
     def test_how_close_the_page_says_it_is(self):
         """The page's own closeness covers every run kept aside to test the estimate, those stored since included
@@ -203,16 +232,30 @@ class Estimator(unittest.TestCase):
                          (len(gaps), sum(g < 0.01 for g in gaps), max(gaps)))
         rng = random.Random(5)
         settings = [random_setting(rng) for _ in range(120)] + [{}, {"nuclear": "csiro", "carbon": 350.0}, {"carbon": 420.0, "wind_cap": 36000.0},
-                                                                      {"carbon": 390.0, "nuclear": "csiro", "rate": 0.09}, {"carbon": 300.0, "gas": 13.0}]
+                                                                      {"carbon": 390.0, "nuclear": "csiro", "rate": 0.09}, {"carbon": 300.0, "gas": 13.0},
+                                                                      {"carbon": 375.0, "wind_cap": 31200.0, "weather": "2020"}, {"carbon": 330.0, "weather": "2014"}]
         js = ("const api = require(process.argv[1]); const D = require(process.argv[2]); const S = JSON.parse(process.argv[3]);"
-              "console.log(JSON.stringify(S.map((s) => [api.stepBeside(D, s), api.closeness(D, s)])));")
+              "console.log(JSON.stringify(S.map((s) => [api.marginStep(D, s), api.closeness(D, s)])));")
         out = json.loads(subprocess.run(["node", "-e", js, str(ROOT / "site/assets/sliders.js"), str(ROOT / "site/data/sliders.json"),
                                          json.dumps(settings)], capture_output=True, text=True, check=True).stdout)
         for s, (step, said) in zip(settings, out):
-            self.assertAlmostEqual(step, se.step_beside(self.book, self.systems, s), delta=1e-9, msg=str(s))
+            self.assertAlmostEqual(step, se.margin_step(self.book, self.systems, s), delta=1e-9, msg=str(s))
             self.assertGreaterEqual(said["z"] / 100 + 1e-9, step, str(s))
             gap = se.kept_aside_gap(acc, s)
             self.assertGreaterEqual(said["z"] / 100 + 1e-9, gap if gap is not None else acc["summary"]["shown_worst"], str(s))
+
+    def test_every_weather_year_has_an_answer_up_to_the_highest_price_shown(self):
+        """A year shows an answer only once it is solved at every price the others are, so a run left aside at one of those
+        prices would take the whole year off the page: none may."""
+        D = json.loads((ROOT / "site" / "data" / "sliders.json").read_text())
+        S = [{"weather": str(y)} | w | n | ({} if c is None else {"carbon": c}) for y in range(2012, 2026) for w in ({}, {"wind_cap": 36000}, {"wind_cap": 31200})
+             for n in ({}, {"nuclear": "csiro"}) for c in (None, 0, 50, 150, 300, 450, 517)]
+        js = ("const api = require(process.argv[1]); const D = require(process.argv[2]); const S = JSON.parse(process.argv[3]);"
+              "console.log(JSON.stringify(S.map((s) => [api.weatherMeasured(D, s), api.carbonBeyond(D, s)])));")
+        out = json.loads(subprocess.run(["node", "-e", js, str(ROOT / "site/assets/sliders.js"), str(ROOT / "site/data/sliders.json"),
+                                         json.dumps(S)], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual([s for s, (ok, beyond) in zip(S, out) if beyond is None and not ok], [])
+        self.assertGreater(sum(beyond is None for _, beyond in out), 14 * 6 * 4)
 
     def test_no_answer_above_the_prices_solved_with_another_weather_year(self):
         D = json.loads((ROOT / "site" / "data" / "sliders.json").read_text())

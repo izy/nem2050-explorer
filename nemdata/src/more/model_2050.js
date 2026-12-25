@@ -9,7 +9,7 @@ const load = () => loading || (loading = (async () => {
 
 // The data site is put online when something in nemdata/ changes, and these files are outside it. So this mark is their
 // fingerprint: tests/test_more_model_2050.py fails when they change until it's updated here, which puts the new ones online.
-export const MODEL_FILES = "2adf28b4dfc0";
+export const MODEL_FILES = "9d680a01a13b";
 
 // Each setting under a name that says what it is, with the page's own name for it and, where the page's code uses short words, plain ones.
 const LIFE = { csiro: "csiro", at_most_25_years: "cap25", real_world: "by_record", plus_5_years: "plus5", plus_10_years: "plus10" };

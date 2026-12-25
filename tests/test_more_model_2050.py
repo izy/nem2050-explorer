@@ -46,7 +46,7 @@ CASES = [
 REFUSED = [({"borrowing_rate": 2.9}, "3 to 10"), ({"borrowing_rate": 10.5}, "3 to 10"), ({"borrowing_rate": "8"}, "must be a number"), ({"gas_price": 30}, "9.34 to 17.45"),
            ({"carbon_price": -5}, "0 to 517"), ({"carbon_price": 600}, "0 to 517"), ({"nuclear": "yes"}, "not_built"), ({"nuclear_cost": 100}, "6700 to 31000"), ({"transmission_cost": 3}, "0.75 to 2"),
            ({"renewables_cost": 2}, "-1 to 1"), ({"wind_pace": 2}, "1.5, 1.3"), ({"weather_year": 2010}, "2011 to 2025"), ({"plant_life": "long"}, "at_most_25_years"), ({"coal_price": 5}, "Unknown argument"),
-           ({"carbon_price": 300, "weather_year": 2014, "wind_pace": 1.5}, "hasn't been run"), ({"carbon_price": 300, "weather_year": 2014, "borrowing_rate": 10}, "aren't close enough to full runs")]
+           ({"carbon_price": 300, "weather_year": 2014, "wind_pace": 1.5, "nuclear": "built_csiro_first_cost"}, "hasn't been run"), ({"carbon_price": 300, "weather_year": 2014, "borrowing_rate": 10}, "aren't close enough to full runs")]
 
 JS = r"""
 import { createRequire } from "node:module";

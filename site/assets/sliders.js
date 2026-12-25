@@ -83,7 +83,7 @@
     S3: "A carbon price together with the first nuclear plants isn't available yet: it is still being checked.",
   };
   const beyondWords = (top, s) => {
-    if (s.wind_cap == null && weatherMoved(s)) {
+    if (weatherMoved(s)) {
       return `Above $${top} a tonne, another weather year only works with the other settings at CSIRO's. Otherwise our estimates aren't close enough to full runs, so there's no answer here.`;
     }
     const w = [s.weather && s.weather !== "2011" && "another weather year", s.wind_cap != null && "this wind build pace",
@@ -248,11 +248,42 @@
     return total - m.emissions_t * (s.carbon || 0) - m.coal_gj * (D.levers.coal_price_solved - D.levers.coal_price_reported);
   }
 
-  function estimateReported(D, s) {
+  function estimateAt(D, s) {
     const e = estimate(D, s);
     if (e.from === null) return { cost: null, reported: null, from: null };
     return { cost: e.cost * weatherFactor(D, s, "total"),
       reported: reported(D, s, D.systems[e.from].sums, e.cost) * weatherFactor(D, s, "reported"), from: e.from };
+  }
+  // At a carbon price between two solved ones, the cost shown (which leaves the carbon payments out) comes from how fast the
+  // total cost rises between them: each extra dollar a tonne adds a dollar for every tonne still emitted, so the rise gives
+  // the emissions, and the cost shown is the total less the payments on them. slider_estimate.between_prices is the same rule.
+  function pricesBeside(D, s) {
+    const ps = (D.solved_prices || {})[`${s.wind_cap == null ? "" : s.wind_cap}|${s.weather || "2011"}|${s.nuclear ? 1 : 0}`], c = s.carbon;
+    if (!c || !ps || ps.includes(c) || c < ps[0] || c > ps[ps.length - 1]) return null;
+    const i = ps.findIndex((p) => p > c);
+    return [ps[i - 1], ps[i]];
+  }
+  function betweenPrices(c, low, high, demand) {
+    const [p1, t1, r1, k1] = low, [p2, t2, r2, k2] = high;
+    const e1 = (t1 - r1 * demand - k1) / p1, e2 = (t2 - r2 * demand - k2) / p2, h = p2 - p1, t = (c - p1) / h;
+    if (e1 - e2 <= 1e-9 * Math.abs(e1)) return r1 + (r2 - r1) * t;  // no fall in emissions to go by: a straight line
+    const m = Math.min(0.98, Math.max(0.02, ((t2 - t1) / h - e2) / (e1 - e2)));
+    let fall, area;
+    if (m >= 0.5) { const a = m / (1 - m); fall = 1 - t ** a; area = t - t ** (a + 1) / (a + 1); }  // the emissions fall late
+    else { const b = (1 - m) / m; fall = (1 - t) ** b; area = (1 - (1 - t) ** (b + 1)) / (b + 1); }
+    const e = e2 + (e1 - e2) * fall, total = t1 + h * (e2 * t + (e1 - e2) * area) + t * (t2 - t1 - h * (e2 + (e1 - e2) * m));
+    const shown = (total - c * e - (k1 + (k2 - k1) * t)) / demand;
+    return Math.min(Math.max(r1, r2), Math.max(Math.min(r1, r2), shown));
+  }
+  function estimateReported(D, s) {
+    const at = estimateAt(D, s), beside = at.from === null ? null : pricesBeside(D, s);
+    if (!beside) return at;
+    const ends = beside.map((p) => {
+      const e = estimateAt(D, { ...s, carbon: p });
+      return [p, e.cost, e.reported, D.systems[e.from].sums.coal_gj * (D.levers.coal_price_solved - D.levers.coal_price_reported)];
+    });
+    const year = s.weather || "2011";
+    return { ...at, reported: betweenPrices(s.carbon, ends[0], ends[1], year === "2011" ? 1 : D.weather_demand[year]) };
   }
 
   function sameSetting(a, b) {
@@ -328,10 +359,14 @@
     }
     return { count, z: pctOf(worst) };
   }
+  // Between two solved prices with nothing else moved, the cost shown doesn't step with the grid picked, and every run kept
+  // aside there was within BETWEEN_TOP. slider_estimate.margin_step is the same rule.
+  const BETWEEN_TOP = 0.01;
+  const marginStep = (D, s) => pricesBeside(D, s) && !othersMoved(s) ? Math.min(stepBeside(D, s), BETWEEN_TOP) : stepBeside(D, s);
   function closeness(D, s) {
     const c = testedGap(D, s);
     if (c.z == null) return c;
-    const step = stepBeside(D, s);
+    const step = marginStep(D, s);
     return pctOf(step) > c.z ? { kind: "step", z: pctOf(step) } : c;
   }
   function testedGap(D, s) {
@@ -353,7 +388,7 @@
   }
 
   const api = { annuity, conversions, capex, firstPlants, price, estimate, estimateReported, reported, setOf, sameSetting, ranInFull, mixAt, feasible, weatherFactor, weatherMeasured,
-    closeness, tested, stepBeside, carbonBeyond, beyondWords, NOT_READY };
+    closeness, tested, stepBeside, marginStep, carbonBeyond, beyondWords, NOT_READY };
   if (typeof window !== "undefined") window.SliderEstimate = api;  // for the ask box (ask.js)
   if (typeof module !== "undefined" && module.exports) { module.exports = api; return; }
 

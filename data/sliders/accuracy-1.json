@@ -4257,6 +4257,14 @@
    "error_reported": -6.28093040234691e-12
   },
   {
+   "system": "C19:wind_1_5_w2013_price_450",
+   "solved": 39703817822.832184,
+   "repriced": 39703817823.39496,
+   "error_total": 1.4174320986318204e-11,
+   "error_sums_vs_rows": 0.0,
+   "error_reported": 1.658159987367134e-11
+  },
+  {
    "system": "C19:wind_1_5_w2024_price_350",
    "solved": 39457073515.364044,
    "repriced": 39457073516.20036,
@@ -4609,6 +4617,14 @@
    "error_reported": -1.4051161379225591e-11
   },
   {
+   "system": "C19:wind_1_3_w2022_price_450",
+   "solved": 39726568274.25604,
+   "repriced": 39726568275.02203,
+   "error_total": 1.928158520135464e-11,
+   "error_sums_vs_rows": -1.3443336295505978e-15,
+   "error_reported": 2.2203428234155202e-11
+  },
+  {
    "system": "C19:wind_1_5_w2012_price_350",
    "solved": 39200387007.476875,
    "repriced": 39200387007.32206,
@@ -4807,6 +4823,214 @@
    "error_total": -5.626037434745968e-12,
    "error_sums_vs_rows": 0.0,
    "error_reported": -2.167429757358903e-11
+  },
+  {
+   "system": "C19:wind_1_5_w2012_price_450",
+   "solved": 39659744320.66267,
+   "repriced": 39659744320.71491,
+   "error_total": 1.3173583099167854e-12,
+   "error_sums_vs_rows": -1.9237124852731456e-16,
+   "error_reported": -2.11946201528799e-11
+  },
+  {
+   "system": "C19:wind_1_5_w2014_price_450",
+   "solved": 38122047412.00101,
+   "repriced": 38122047411.77014,
+   "error_total": -6.055956964235542e-12,
+   "error_sums_vs_rows": -2.001307655080045e-16,
+   "error_reported": -1.9788552874493587e-11
+  },
+  {
+   "system": "C19:wind_1_5_w2015_price_450",
+   "solved": 38719252407.4765,
+   "repriced": 38719252406.597694,
+   "error_total": -2.2696901753748747e-11,
+   "error_sums_vs_rows": 3.940879049591342e-16,
+   "error_reported": -3.402124232221266e-11
+  },
+  {
+   "system": "C19:wind_1_5_w2016_price_450",
+   "solved": 39365971162.61658,
+   "repriced": 39365971162.62385,
+   "error_total": 1.8469791989244484e-13,
+   "error_sums_vs_rows": 0.0,
+   "error_reported": -2.8586876442337373e-12
+  },
+  {
+   "system": "C19:wind_1_5_w2017_price_450",
+   "solved": 40530595224.99883,
+   "repriced": 40530595224.59445,
+   "error_total": -9.977173937243983e-12,
+   "error_sums_vs_rows": 0.0,
+   "error_reported": -9.468782291340079e-12
+  },
+  {
+   "system": "C19:wind_1_5_w2018_price_450",
+   "solved": 37017885347.166145,
+   "repriced": 37017885345.80451,
+   "error_total": -3.67831195113226e-11,
+   "error_sums_vs_rows": 0.0,
+   "error_reported": -2.8265324781219567e-11
+  },
+  {
+   "system": "C19:wind_1_5_w2019_price_450",
+   "solved": 36192501896.14735,
+   "repriced": 36192501894.648315,
+   "error_total": -4.14182769457588e-11,
+   "error_sums_vs_rows": -2.1080041809373056e-16,
+   "error_reported": -9.341928125648666e-12
+  },
+  {
+   "system": "C19:wind_1_5_w2020_price_450",
+   "solved": 37927166473.70696,
+   "repriced": 37927166474.25813,
+   "error_total": 1.4532336590533148e-11,
+   "error_sums_vs_rows": 8.046363849963019e-16,
+   "error_reported": 2.28661328368401e-11
+  },
+  {
+   "system": "C19:wind_1_5_w2021_price_450",
+   "solved": 39511151761.64095,
+   "repriced": 39511151761.93522,
+   "error_total": 7.447663101433498e-12,
+   "error_sums_vs_rows": 0.0,
+   "error_reported": 1.9203064272882154e-11
+  },
+  {
+   "system": "C19:wind_1_5_w2022_price_450",
+   "solved": 39021224653.48029,
+   "repriced": 39021224650.169586,
+   "error_total": -8.484375161684925e-11,
+   "error_sums_vs_rows": -1.9551909504759334e-16,
+   "error_reported": -4.9726329056503124e-11
+  },
+  {
+   "system": "C19:wind_1_5_w2023_price_450",
+   "solved": 39621776435.33625,
+   "repriced": 39621776433.951805,
+   "error_total": -3.494152244004348e-11,
+   "error_sums_vs_rows": 1.9255558982742607e-16,
+   "error_reported": -3.577332967208855e-11
+  },
+  {
+   "system": "C19:wind_1_5_w2024_price_450",
+   "solved": 39995825955.49189,
+   "repriced": 39995825953.283554,
+   "error_total": -5.521415857050487e-11,
+   "error_sums_vs_rows": -1.3352833813490861e-15,
+   "error_reported": -7.52626961502909e-11
+  },
+  {
+   "system": "C19:wind_1_5_w2025_price_450",
+   "solved": 39645995913.57552,
+   "repriced": 39645995913.48514,
+   "error_total": -2.2798124988145173e-12,
+   "error_sums_vs_rows": -1.9243795887732883e-16,
+   "error_reported": -2.868259632703629e-12
+  },
+  {
+   "system": "C19:wind_1_3_w2012_price_450",
+   "solved": 40443550602.56207,
+   "repriced": 40443550601.77231,
+   "error_total": -1.9527573433348453e-11,
+   "error_sums_vs_rows": -9.43215224396701e-16,
+   "error_reported": -1.1784476311671044e-11
+  },
+  {
+   "system": "C19:wind_1_3_w2013_price_450",
+   "solved": 40461096717.60741,
+   "repriced": 40461096718.46116,
+   "error_total": 2.1100568335779748e-11,
+   "error_sums_vs_rows": -7.542449562687153e-16,
+   "error_reported": 2.329584137718705e-13
+  },
+  {
+   "system": "C19:wind_1_3_w2014_price_450",
+   "solved": 38820068954.36604,
+   "repriced": 38820068954.60782,
+   "error_total": 6.2281062143275845e-12,
+   "error_sums_vs_rows": 0.0,
+   "error_reported": -1.776738470472111e-11
+  },
+  {
+   "system": "C19:wind_1_3_w2015_price_450",
+   "solved": 39323234418.786865,
+   "repriced": 39323234420.175865,
+   "error_total": 3.5322626927688386e-11,
+   "error_sums_vs_rows": 3.8803494390764203e-16,
+   "error_reported": 1.0703532808576696e-11
+  },
+  {
+   "system": "C19:wind_1_3_w2016_price_450",
+   "solved": 40147692242.99094,
+   "repriced": 40147692245.54394,
+   "error_total": 6.359024046405313e-11,
+   "error_sums_vs_rows": -1.5202656201683521e-15,
+   "error_reported": 6.913056605590955e-11
+  },
+  {
+   "system": "C19:wind_1_3_w2017_price_450",
+   "solved": 41110638702.36745,
+   "repriced": 41110638700.76485,
+   "error_total": -3.8982612487700435e-11,
+   "error_sums_vs_rows": 1.8558199951070228e-16,
+   "error_reported": -3.9862227306418096e-11
+  },
+  {
+   "system": "C19:wind_1_3_w2018_price_450",
+   "solved": 37546518019.38039,
+   "repriced": 37546518019.80235,
+   "error_total": 1.1238500265632316e-11,
+   "error_sums_vs_rows": 2.0319845710396349e-16,
+   "error_reported": 3.334929942996656e-12
+  },
+  {
+   "system": "C19:wind_1_3_w2019_price_450",
+   "solved": 36728051140.49545,
+   "repriced": 36728051140.96026,
+   "error_total": 1.265532987986015e-11,
+   "error_sums_vs_rows": -2.077266365691117e-16,
+   "error_reported": 2.620353038550856e-14
+  },
+  {
+   "system": "C19:wind_1_3_w2020_price_450",
+   "solved": 38383045592.40052,
+   "repriced": 38383045592.7507,
+   "error_total": 9.12334011502142e-12,
+   "error_sums_vs_rows": 7.950796413811355e-16,
+   "error_reported": 2.7431903186364738e-11
+  },
+  {
+   "system": "C19:wind_1_3_w2021_price_450",
+   "solved": 40151364369.42392,
+   "repriced": 40151364369.11304,
+   "error_total": -7.742764741417315e-12,
+   "error_sums_vs_rows": -1.9001582265331465e-15,
+   "error_reported": 1.7871181077649537e-11
+  },
+  {
+   "system": "C19:wind_1_3_w2023_price_450",
+   "solved": 40547094037.13441,
+   "repriced": 40547094036.77921,
+   "error_total": -8.76003817860723e-12,
+   "error_sums_vs_rows": -1.8816131494724566e-16,
+   "error_reported": -3.201075650632727e-11
+  },
+  {
+   "system": "C19:wind_1_3_w2024_price_450",
+   "solved": 40434099067.8477,
+   "repriced": 40434099067.85116,
+   "error_total": 8.547527464027203e-14,
+   "error_sums_vs_rows": 1.886871404862356e-16,
+   "error_reported": 1.0638792741278255e-11
+  },
+  {
+   "system": "C19:wind_1_3_w2025_price_450",
+   "solved": 40240252323.92846,
+   "repriced": 40240252322.66821,
+   "error_total": -3.131805105769866e-11,
+   "error_sums_vs_rows": 1.1375765445117046e-15,
+   "error_reported": -2.176428282127315e-11
   }
  ],
  "held_back": [
@@ -4847,8 +5071,8 @@
    "from": "C20:price_150",
    "error": 0.0008780241149783023,
    "reported": 28707670493.0,
-   "estimate_reported": 28684481141.999924,
-   "error_reported": -0.0008077754342948419
+   "estimate_reported": 28706726766.832306,
+   "error_reported": -3.2873658903260975e-05
   },
   {
    "system": "C20:price_250_gas_11_5",
@@ -4887,8 +5111,8 @@
    "from": "C01:csiro_price_150_gas_low",
    "error": 0.0002272684356211807,
    "reported": 37094247915.0,
-   "estimate_reported": 37025812307.26024,
-   "error_reported": -0.0018449115856609046
+   "estimate_reported": 37133250225.85736,
+   "error_reported": 0.0010514382431134092
   },
   {
    "system": "C11:tx_1_25_gas_15_5",
@@ -4917,8 +5141,8 @@
    "from": "C11:tx_1_5_price_75",
    "error": 0.0005021973775357341,
    "reported": 34703867659.0,
-   "estimate_reported": 34580608378.752975,
-   "error_reported": -0.0035517447639603025
+   "estimate_reported": 34688236115.206604,
+   "error_reported": -0.0004504265618746433
   },
   {
    "system": "C12:renewables_m0_5_r5",
@@ -4967,8 +5191,8 @@
    "from": "C02:cost_25000_price_150",
    "error": 0.0007415337706778074,
    "reported": 31010173954.0,
-   "estimate_reported": 31014663879.456154,
-   "error_reported": 0.00014478878650645927
+   "estimate_reported": 31049873016.500984,
+   "error_reported": 0.0012801947696221617
   },
   {
    "system": "C01:csiro_price_200_gas_15_5",
@@ -4987,8 +5211,8 @@
    "from": "C20:price_45_gas_16",
    "error": 0.0007411419003652477,
    "reported": 33591532488.999996,
-   "estimate_reported": 33373938692.409637,
-   "error_reported": -0.006477638275705724
+   "estimate_reported": 33496363954.919357,
+   "error_reported": -0.0028331108177872834
   },
   {
    "system": "C04:by_record_r5_gas_15_5",
@@ -5007,8 +5231,8 @@
    "from": "C12:renewables_p0_5_price_80_gas_14",
    "error": 0.00026407629063138405,
    "reported": 33043575023.999996,
-   "estimate_reported": 32988748814.325542,
-   "error_reported": -0.0016592093813890512
+   "estimate_reported": 33044765471.353683,
+   "error_reported": 3.60265907312586e-05
   },
   {
    "system": "C01:csiro_by_record",
@@ -5037,8 +5261,8 @@
    "from": "C01:csiro_price_150_gas_low",
    "error": 0.00019696308134094025,
    "reported": 43959747153.54492,
-   "estimate_reported": 43891436168.05766,
-   "error_reported": -0.0015539440035598636
+   "estimate_reported": 43998947594.1807,
+   "error_reported": 0.0008917348978113766
   },
   {
    "system": "C02:cost_28000_r10",
@@ -5057,8 +5281,8 @@
    "from": "C01:csiro_price_150_gas_low",
    "error": 0.0001866558941030502,
    "reported": 46309482284.49514,
-   "estimate_reported": 46241129736.31794,
-   "error_reported": -0.001475994651749441
+   "estimate_reported": 46348666319.02234,
+   "error_reported": 0.0008461341521046972
   },
   {
    "system": "C01:csiro_tx_1_5",
@@ -5087,8 +5311,8 @@
    "from": "C01:csiro_tx_2_price_150",
    "error": 0.0005175571848361185,
    "reported": 38120417744.0,
-   "estimate_reported": 38221442643.917435,
-   "error_reported": 0.0026501519630732695
+   "estimate_reported": 38170018353.56375,
+   "error_reported": 0.0013011559814702753
   },
   {
    "system": "C01:csiro_renewables_m0_5_price_100",
@@ -5097,8 +5321,8 @@
    "from": "C01:csiro_renewables_low_price_75",
    "error": 0.0007967862167685167,
    "reported": 36436103432.0,
-   "estimate_reported": 36441877068.2595,
-   "error_reported": 0.00015845921258495225
+   "estimate_reported": 36518538137.312294,
+   "error_reported": 0.0022624456939019373
   },
   {
    "system": "C11:tx_1_5_price_50",
@@ -5127,8 +5351,8 @@
    "from": "C20:price_150_gas_15_5",
    "error": 0.0007235131093541887,
    "reported": 28664773853.0,
-   "estimate_reported": 28685386418.313988,
-   "error_reported": 0.000719090456449928
+   "estimate_reported": 28682059696.40107,
+   "error_reported": 0.0006030343546303799
   },
   {
    "system": "C20:price_40_gas_15_5",
@@ -5137,8 +5361,8 @@
    "from": "C20:price_45_gas_16",
    "error": 0.00011514527553792884,
    "reported": 33306319296.0,
-   "estimate_reported": 33373938692.409645,
-   "error_reported": 0.00203022723131601
+   "estimate_reported": 33373938692.40964,
+   "error_reported": 0.0020302272313158956
   },
   {
    "system": "C01:csiro_by_record_price_100",
@@ -5147,8 +5371,8 @@
    "from": "C01:csiro_price_150_gas_low",
    "error": 0.00022587289694429123,
    "reported": 35908624228.0,
-   "estimate_reported": 35895083182.23376,
-   "error_reported": -0.00037709731456891227
+   "estimate_reported": 35932640377.78302,
+   "error_reported": 0.0006688128631865896
   },
   {
    "system": "C11:tx_1_5_renewables_m0_5_r5_gas_15",
@@ -5177,8 +5401,8 @@
    "from": "C01:csiro_tx_2_price_150",
    "error": 0.0007655623633525116,
    "reported": 39935331186.06182,
-   "estimate_reported": 39956875940.86487,
-   "error_reported": 0.0005394910762770061
+   "estimate_reported": 39920901366.63436,
+   "error_reported": -0.0003613296546917331
   },
   {
    "system": "C04:plus_10_r5",
@@ -5217,8 +5441,8 @@
    "from": "C01:csiro_price_150_gas_low",
    "error": 0.0003387428658360957,
    "reported": 37645992259.0,
-   "estimate_reported": 37619382110.64972,
-   "error_reported": -0.0007068520911125432
+   "estimate_reported": 37685728099.15843,
+   "error_reported": 0.0010555131575508516
   },
   {
    "system": "C01:low_price_100",
@@ -5227,8 +5451,8 @@
    "from": "C01:csiro_price_150_gas_low",
    "error": 0.00024346877920348366,
    "reported": 34500481395.106606,
-   "estimate_reported": 34432045787.404465,
-   "error_reported": -0.001983613124651861
+   "estimate_reported": 34539483706.00157,
+   "error_reported": 0.001130485990856291
   },
   {
    "system": "C01:high_price_150",
@@ -5257,8 +5481,8 @@
    "from": "C01:csiro_price_150_gas_low",
    "error": 0.00011438967723109934,
    "reported": 36949305296.0,
-   "estimate_reported": 36900855958.4232,
-   "error_reported": -0.0013112381190572057
+   "estimate_reported": 36967905528.72453,
+   "error_reported": 0.0005033987127911354
   },
   {
    "system": "C20:price_50_gas_16_5_r6",
@@ -5277,8 +5501,8 @@
    "from": "C20:price_75",
    "error": 1.7414380091116583e-05,
    "reported": 33749593342.0,
-   "estimate_reported": 33728936404.043133,
-   "error_reported": -0.0006120647957900132
+   "estimate_reported": 33688763707.856903,
+   "error_reported": -0.00180238124728445
   },
   {
    "system": "C20:price_35_gas_14_5_r8",
@@ -5307,8 +5531,8 @@
    "from": "C11:tx_1_25_price_35",
    "error": 0.000773913546347399,
    "reported": 32165655481.0,
-   "estimate_reported": 32187282533.67256,
-   "error_reported": 0.0006723647427404853
+   "estimate_reported": 32193709066.644653,
+   "error_reported": 0.0008721596132627968
   },
   {
    "system": "C20:price_110_gas_16",
@@ -5317,8 +5541,8 @@
    "from": "C20:price_150",
    "error": 1.7669057570028395e-05,
    "reported": 34791385562.0,
-   "estimate_reported": 34774589295.07149,
-   "error_reported": -0.0004827708542558841
+   "estimate_reported": 34795468419.11242,
+   "error_reported": 0.0001173525298422873
   },
   {
    "system": "C20:price_65_gas_13_5_r8",
@@ -5327,8 +5551,8 @@
    "from": "C20:price_90_gas_14_r9",
    "error": 6.444267567036004e-05,
    "reported": 35996194616.0,
-   "estimate_reported": 36013970881.34259,
-   "error_reported": 0.0004938373495371906
+   "estimate_reported": 36013965298.64477,
+   "error_reported": 0.0004936822582037282
   },
   {
    "system": "C04:by_record_price_45_gas_15_5",
@@ -5337,8 +5561,8 @@
    "from": "C20:price_45_gas_16",
    "error": 0.0005208924342913427,
    "reported": 32691336788.0,
-   "estimate_reported": 32802139871.40607,
-   "error_reported": 0.0033893714449371544
+   "estimate_reported": 32644765494.476223,
+   "error_reported": -0.001424575991669815
   },
   {
    "system": "C11:tx_0_75_renewables_m0_5_price_55_gas_14",
@@ -5347,8 +5571,8 @@
    "from": "C20:price_80_gas_15_5",
    "error": 0.0024108688976240047,
    "reported": 32304809448.0,
-   "estimate_reported": 32354974597.465862,
-   "error_reported": 0.0015528693814650565
+   "estimate_reported": 32295042967.989132,
+   "error_reported": -0.00030232278653705906
   },
   {
    "system": "C01:csiro_renewables_m0_75_price_75",
@@ -5357,8 +5581,8 @@
    "from": "C01:csiro_renewables_low_price_75",
    "error": 0.00022400308759338018,
    "reported": 35993062828.0,
-   "estimate_reported": 36027182328.38725,
-   "error_reported": 0.0009479465682123141
+   "estimate_reported": 36036236410.93183,
+   "error_reported": 0.001199497334754336
   },
   {
    "system": "C01:csiro_price_85_gas_15_5",
@@ -5367,8 +5591,8 @@
    "from": "C01:csiro_by_record_price_150",
    "error": 0.00044472493071221435,
    "reported": 37803855548.0,
-   "estimate_reported": 37908611245.57601,
-   "error_reported": 0.002771032109225
+   "estimate_reported": 37804454376.87309,
+   "error_reported": 1.5840417978856978e-05
   },
   {
    "system": "C11:near_dear",
@@ -5427,8 +5651,8 @@
    "from": "C01:csiro_price_250",
    "error": 0.004063724067671404,
    "reported": 24827030337.284637,
-   "estimate_reported": 24818152431.14133,
-   "error_reported": -0.00035759033693103865
+   "estimate_reported": 24868470466.4315,
+   "error_reported": 0.001669153683863198
   },
   {
    "system": "C11:tx_1_4_price_45",
@@ -5437,8 +5661,8 @@
    "from": "C11:tx_1_25_price_35",
    "error": 0.0009062329130592483,
    "reported": 33578723487.000004,
-   "estimate_reported": 33383614146.148903,
-   "error_reported": -0.005810505004058224
+   "estimate_reported": 33398522668.855118,
+   "error_reported": -0.005366517825332185
   },
   {
    "system": "C11:tx_1_6_price_65_gas_15_5",
@@ -5447,8 +5671,8 @@
    "from": "C11:tx_1_25_price_60_gas_15",
    "error": 0.0006796926518545372,
    "reported": 34843751307.0,
-   "estimate_reported": 35001332578.43248,
-   "error_reported": 0.004522511656224061
+   "estimate_reported": 34980244112.10734,
+   "error_reported": 0.003917282152106193
   },
   {
    "system": "C12:renewables_p0_25_price_45_gas_15_5",
@@ -5457,8 +5681,8 @@
    "from": "C20:price_45_gas_16",
    "error": 0.0001777032331107614,
    "reported": 33725281012.0,
-   "estimate_reported": 33741807440.57577,
-   "error_reported": 0.0004900308634905358
+   "estimate_reported": 33710890395.75137,
+   "error_reported": -0.00042670115168232727
   },
   {
    "system": "C20:price_50_gas_15",
@@ -5477,8 +5701,8 @@
    "from": "C20:price_150_gas_15_5",
    "error": 0.002075716073019638,
    "reported": 26274565370.0,
-   "estimate_reported": 26312731449.815605,
-   "error_reported": 0.0014525865329510935
+   "estimate_reported": 26278074006.618927,
+   "error_reported": 0.0001335373799535091
   },
   {
    "system": "C20:price_130_gas_12_r8",
@@ -5487,8 +5711,8 @@
    "from": "C20:price_75",
    "error": 9.225893271242553e-05,
    "reported": 35699921793.0,
-   "estimate_reported": 35703897793.972626,
-   "error_reported": 0.00011137282024537493
+   "estimate_reported": 35767785292.80398,
+   "error_reported": 0.0019009425342014212
   },
   {
    "system": "C12:renewables_p0_75_price_90",
@@ -5497,8 +5721,8 @@
    "from": "C12:renewables_high_price_100",
    "error": 5.228070884319491e-05,
    "reported": 34627057572.0,
-   "estimate_reported": 34657343751.07353,
-   "error_reported": 0.0008746391174172997
+   "estimate_reported": 34673957489.23423,
+   "error_reported": 0.0013544297587720557
   },
   {
    "system": "C11:tx_1_75_price_120_gas_16",
@@ -5507,8 +5731,8 @@
    "from": "C11:tx_1_5_price_150",
    "error": 0.0003042714611682963,
    "reported": 36555638756.0,
-   "estimate_reported": 36596876557.24079,
-   "error_reported": 0.0011280831807110147
+   "estimate_reported": 36493657865.5723,
+   "error_reported": -0.0016955220189531798
   },
   {
    "system": "C04:plus_5_price_70_gas_14_5",
@@ -5517,8 +5741,8 @@
    "from": "C20:price_80_gas_15_5",
    "error": 0.00033792510614978426,
    "reported": 32638895485.0,
-   "estimate_reported": 32712408875.66377,
-   "error_reported": 0.002252324705581831
+   "estimate_reported": 32556614036.9767,
+   "error_reported": -0.002520963004434835
   },
   {
    "system": "C20:price_300_gas_15",
@@ -5527,8 +5751,8 @@
    "from": "C20:price_250_gas_high",
    "error": 2.7795911778178062e-05,
    "reported": 35673999020.0,
-   "estimate_reported": 35600180849.02454,
-   "error_reported": -0.0020692429501405598
+   "estimate_reported": 35669700945.286095,
+   "error_reported": -0.0001204819989902364
   },
   {
    "system": "C19:wind_1_3_r5_tx_1_5",
@@ -5567,8 +5791,8 @@
    "from": "C19:wind_1_5_price_40",
    "error": 0.0005206163656761215,
    "reported": 33178381740.999996,
-   "estimate_reported": 32986010613.227444,
-   "error_reported": -0.005798086515317622
+   "estimate_reported": 33182440010.0064,
+   "error_reported": 0.00012231666505271093
   },
   {
    "system": "C08:2019_r5",
@@ -5597,8 +5821,8 @@
    "from": "C19:wind_1_3_price_50",
    "error": 0.0005098333097392903,
    "reported": 33214464428.0,
-   "estimate_reported": 33413337216.91215,
-   "error_reported": 0.005987535621513751
+   "estimate_reported": 33146062998.07878,
+   "error_reported": -0.002059386809306973
   },
   {
    "system": "C19:wind_1_5_price_120_gas_15_5",
@@ -5607,8 +5831,8 @@
    "from": "C19:wind_1_5_price_150",
    "error": 1.7671957655884925e-05,
    "reported": 35066971535.0,
-   "estimate_reported": 35043998639.257706,
-   "error_reported": -0.0006551149054706732
+   "estimate_reported": 35054518516.476814,
+   "error_reported": -0.00035512101496294014
   },
   {
    "system": "C19:wind_1_3_nuc_r5",
@@ -5637,8 +5861,8 @@
    "from": "C19:wind_1_3_price_200",
    "error": 0.00031841714275806333,
    "reported": 34879129396.0,
-   "estimate_reported": 35076623566.026215,
-   "error_reported": 0.005662244827959025
+   "estimate_reported": 34884432199.56892,
+   "error_reported": 0.00015203371359161436
   },
   {
    "system": "C19:wind_1_5_price_85",
@@ -5647,8 +5871,8 @@
    "from": "C19:wind_1_5_price_75",
    "error": 0.000133385283122701,
    "reported": 33916729745.999996,
-   "estimate_reported": 33848574483.982296,
-   "error_reported": -0.0020094880175096524
+   "estimate_reported": 33913981661.890083,
+   "error_reported": -8.102444222933876e-05
   },
   {
    "system": "C08:2022_price_75",
@@ -5657,8 +5881,8 @@
    "from": "C20:price_75",
    "error": 0.000218038396738663,
    "reported": 32161868450.61333,
-   "estimate_reported": 32207355805.019093,
-   "error_reported": 0.0014143256159265295
+   "estimate_reported": 32172911341.0956,
+   "error_reported": 0.00034335351191509204
   },
   {
    "system": "C08:2013_price_150",
@@ -5667,8 +5891,8 @@
    "from": "C20:price_150",
    "error": -0.00011840812939330596,
    "reported": 32593412889.95746,
-   "estimate_reported": 32569003520.877586,
-   "error_reported": -0.0007489049754403915
+   "estimate_reported": 32534785532.877354,
+   "error_reported": -0.0017987486391205394
   },
   {
    "system": "C08:2015_nuc_r5",
@@ -5687,8 +5911,8 @@
    "from": "C19:wind_1_3_nuc_price_80",
    "error": 0.00025966475356179223,
    "reported": 37651780464.0,
-   "estimate_reported": 37546920029.91026,
-   "error_reported": -0.002785005989026127
+   "estimate_reported": 37630056774.590355,
+   "error_reported": -0.0005769631380490958
   },
   {
    "system": "C08:2016_price_25",
@@ -5707,8 +5931,8 @@
    "from": "C20:price_75",
    "error": 0.0006706254162464862,
    "reported": 32192944682.507008,
-   "estimate_reported": 32493804316.762276,
-   "error_reported": 0.009345514590926786
+   "estimate_reported": 32161694697.814705,
+   "error_reported": -0.0009707091103499865
   },
   {
    "system": "C08:2023_nuc_r5",
@@ -5757,8 +5981,8 @@
    "from": "C02:cost_25000_price_150",
    "error": -0.0009171374998453068,
    "reported": 36853493768.26005,
-   "estimate_reported": 36868944642.04087,
-   "error_reported": 0.0004192512622542661
+   "estimate_reported": 36853520014.40412,
+   "error_reported": 7.121751939863768e-07
   },
   {
    "system": "C19:wind_1_5_w2016_price_150",
@@ -5767,8 +5991,8 @@
    "from": "C19:wind_1_5_price_150",
    "error": -0.00034148065534522017,
    "reported": 33321978832.04178,
-   "estimate_reported": 33327359049.6328,
-   "error_reported": 0.00016146152718424323
+   "estimate_reported": 33310408932.79739,
+   "error_reported": -0.00034721525101213935
   },
   {
    "system": "C08:2021_nuc_price_25",
@@ -5787,8 +6011,8 @@
    "from": "C01:csiro_price_150_gas_low",
    "error": 9.148195231712381e-05,
    "reported": 35049653186.76187,
-   "estimate_reported": 35154768421.0313,
-   "error_reported": 0.0029990377853191916
+   "estimate_reported": 35041237614.53086,
+   "error_reported": -0.00024010429393318415
   },
   {
    "system": "C19:wind_1_3_w2022_price_25",
@@ -5807,8 +6031,8 @@
    "from": "C19:wind_1_5_price_75",
    "error": 0.0007844126491846302,
    "reported": 31689891998.34239,
-   "estimate_reported": 31863338666.209503,
-   "error_reported": 0.00547324894247628
+   "estimate_reported": 31656141019.810257,
+   "error_reported": -0.0010650392413422115
   },
   {
    "system": "C01:csiro_price_38",
@@ -5817,8 +6041,8 @@
    "from": "C01:csiro_price_25",
    "error": 0.0007190561273467982,
    "reported": 36477482010.0,
-   "estimate_reported": 36246538864.5894,
-   "error_reported": -0.006331115326087684
+   "estimate_reported": 36474397634.27507,
+   "error_reported": -8.455560951504968e-05
   },
   {
    "system": "C19:wind_1_3_w2023_nuc_r5",
@@ -5867,8 +6091,8 @@
    "from": "C20:price_360",
    "error": 5.079378934132302e-05,
    "reported": 35985131266.0,
-   "estimate_reported": 36142703022.92455,
-   "error_reported": 0.004378801782319248
+   "estimate_reported": 35932139655.33799,
+   "error_reported": -0.0014725973978057573
   },
   {
    "system": "C01:csiro_price_370",
@@ -5877,8 +6101,8 @@
    "from": "C01:csiro_price_430_gas_low",
    "error": 3.0871279819727356e-05,
    "reported": 39522687381.0,
-   "estimate_reported": 39398113013.38662,
-   "error_reported": -0.0031519710796100338
+   "estimate_reported": 39496732980.16295,
+   "error_reported": -0.0006566962561743364
   },
   {
    "system": "C20:price_350_r5",
@@ -5887,8 +6111,8 @@
    "from": "C20:price_380",
    "error": 0.00577876627045708,
    "reported": 30537066130.0,
-   "estimate_reported": 30612313177.501793,
-   "error_reported": 0.002464121706435618
+   "estimate_reported": 30624405962.29186,
+   "error_reported": 0.0028601251973599034
   },
   {
    "system": "C01:csiro_price_300_r8",
@@ -5897,8 +6121,8 @@
    "from": "C01:csiro_price_250",
    "error": 0.00013373993545709353,
    "reported": 41690370532.0,
-   "estimate_reported": 41747105616.95856,
-   "error_reported": 0.0013608678511266615
+   "estimate_reported": 41741040668.52047,
+   "error_reported": 0.0012153918488581705
   },
   {
    "system": "C01:csiro_price_350_gas_15",
@@ -5907,8 +6131,8 @@
    "from": "C01:csiro_price_380",
    "error": 1.4508922002979746e-05,
    "reported": 39864241715.0,
-   "estimate_reported": 40001150135.70087,
-   "error_reported": 0.003434366610549404
+   "estimate_reported": 39922573438.485054,
+   "error_reported": 0.0014632593265433951
   },
   {
    "system": "C19:wind_1_5_price_330",
@@ -5917,8 +6141,8 @@
    "from": "C19:wind_1_5_price_316",
    "error": 5.624589137568927e-05,
    "reported": 35732554880.0,
-   "estimate_reported": 35639908219.624756,
-   "error_reported": -0.0025927801884409823
+   "estimate_reported": 35763213638.64979,
+   "error_reported": 0.0008580063405135363
   },
   {
    "system": "C19:wind_1_3_nuc_price_375",
@@ -5927,8 +6151,8 @@
    "from": "C19:wind_1_3_nuc_price_350",
    "error": 0.0002816502877515543,
    "reported": 40719916631.0,
-   "estimate_reported": 40347862184.27228,
-   "error_reported": -0.0091369157284688
+   "estimate_reported": 40837143694.66793,
+   "error_reported": 0.0028788630568729076
   },
   {
    "system": "C08:2017_price_400",
@@ -5937,8 +6161,8 @@
    "from": "C20:price_400",
    "error": -0.0020778950612453293,
    "reported": 37591572957.48136,
-   "estimate_reported": 37400326161.68907,
-   "error_reported": -0.005087491178105341
+   "estimate_reported": 37475759698.956375,
+   "error_reported": -0.0030808303407782105
   },
   {
    "system": "C08:2014_nuc_price_400",
@@ -5947,8 +6171,8 @@
    "from": "C01:csiro_price_400",
    "error": -0.00020714186230494597,
    "reported": 38354281172.71485,
-   "estimate_reported": 38392105732.81128,
-   "error_reported": 0.0009861887366914394
+   "estimate_reported": 38581546415.162384,
+   "error_reported": 0.005925420461515744
   },
   {
    "system": "C20:price_430_gas_11",
@@ -5967,8 +6191,8 @@
    "from": "C20:price_360",
    "error": 0.0014921774272341002,
    "reported": 33058415788.88096,
-   "estimate_reported": 33346644223.051403,
-   "error_reported": 0.008718761238020026
+   "estimate_reported": 33333491791.839695,
+   "error_reported": 0.008320906988267021
   },
   {
    "system": "C08:2022_nuc_price_350",
@@ -5977,8 +6201,8 @@
    "from": "C01:csiro_price_360",
    "error": -0.0012960000452040433,
    "reported": 38053674605.04731,
-   "estimate_reported": 38011510342.13089,
-   "error_reported": -0.0011080207983601
+   "estimate_reported": 38285988354.12947,
+   "error_reported": 0.006104896609678469
   },
   {
    "system": "C08:2023_price_200",
@@ -5987,8 +6211,8 @@
    "from": "C20:price_200",
    "error": 0.0003598945601829677,
    "reported": 33674468795.107864,
-   "estimate_reported": 33530606202.876038,
-   "error_reported": -0.0042721562471306675
+   "estimate_reported": 33679505486.03638,
+   "error_reported": 0.0001495700187332459
   },
   {
    "system": "C08:2025_nuc_price_200",
@@ -5997,8 +6221,8 @@
    "from": "C01:csiro_price_200",
    "error": -0.0006897473068771007,
    "reported": 36851389664.980705,
-   "estimate_reported": 36789178831.57192,
-   "error_reported": -0.0016881543402934662
+   "estimate_reported": 36846840992.300514,
+   "error_reported": -0.0001234328670246477
   },
   {
    "system": "C19:wind_1_5_w2020_price_200",
@@ -6007,28 +6231,8 @@
    "from": "C19:wind_1_5_price_200",
    "error": 0.00021841789553330305,
    "reported": 32521224722.955048,
-   "estimate_reported": 32470353000.620667,
-   "error_reported": -0.0015642621939287971
-  },
-  {
-   "system": "C19:wind_1_5_w2013_price_450",
-   "solved": 39703817822.832184,
-   "estimate": 39705427341.53203,
-   "from": "C19:wind_1_5_price_517",
-   "error": 4.05381343181256e-05,
-   "reported": 39502142745.685585,
-   "estimate_reported": 39123387925.59556,
-   "error_reported": -0.009588209493557013
-  },
-  {
-   "system": "C19:wind_1_3_w2022_price_450",
-   "solved": 39726568274.25604,
-   "estimate": 39734746087.847626,
-   "from": "C19:wind_1_3_price_517",
-   "error": 0.00020585250493138392,
-   "reported": 39378672165.77054,
-   "estimate_reported": 38957083460.625145,
-   "error_reported": -0.010706016276289136
+   "estimate_reported": 32509060242.926437,
+   "error_reported": -0.0003740474146419201
   },
   {
    "system": "C19:wind_1_3_w2014_price_200",
@@ -6037,8 +6241,8 @@
    "from": "C19:wind_1_3_price_200",
    "error": 0.0006580785616077188,
    "reported": 32837214994.652626,
-   "estimate_reported": 32676856364.756523,
-   "error_reported": -0.004883441848592108
+   "estimate_reported": 32815954277.969795,
+   "error_reported": -0.0006474579737134532
   },
   {
    "system": "C19:wind_1_5_w2018_price_325",
@@ -6047,8 +6251,8 @@
    "from": "C19:wind_1_5_price_316",
    "error": 0.00018307711188116383,
    "reported": 32841105247.942223,
-   "estimate_reported": 32469987862.846672,
-   "error_reported": -0.011300392672344797
+   "estimate_reported": 32805204687.821598,
+   "error_reported": -0.0010931593151200056
   },
   {
    "system": "C19:wind_1_5_w2012_price_375",
@@ -6057,8 +6261,8 @@
    "from": "C19:wind_1_5_price_375",
    "error": 0.0002948948871068544,
    "reported": 36603742620.996765,
-   "estimate_reported": 36340244235.48697,
-   "error_reported": -0.007198673322510122
+   "estimate_reported": 36594604376.67142,
+   "error_reported": -0.00024965327780733515
   },
   {
    "system": "C19:wind_1_5_w2022_price_325",
@@ -6067,8 +6271,8 @@
    "from": "C19:wind_1_5_price_316",
    "error": 0.00010937874793351273,
    "reported": 34236002412.95081,
-   "estimate_reported": 34058458572.195347,
-   "error_reported": -0.0051858811847817045
+   "estimate_reported": 34195166041.752525,
+   "error_reported": -0.0011927902885892
   },
   {
    "system": "C19:wind_1_3_w2015_price_325",
@@ -6077,8 +6281,8 @@
    "from": "C19:wind_1_3_price_316",
    "error": -9.84536639401541e-05,
    "reported": 34035434356.056404,
-   "estimate_reported": 33988019416.1408,
-   "error_reported": -0.0013931051803123655
+   "estimate_reported": 34029368614.26757,
+   "error_reported": -0.00017821843333561734
   },
   {
    "system": "C19:wind_1_3_w2020_price_375",
@@ -6087,8 +6291,8 @@
    "from": "C19:wind_1_3_price_375",
    "error": 0.0005840930315569762,
    "reported": 35309616916.50841,
-   "estimate_reported": 34602134371.25971,
-   "error_reported": -0.02003653981637858
+   "estimate_reported": 35275777502.5924,
+   "error_reported": -0.0009583625332447873
   },
   {
    "system": "C19:wind_1_3_w2025_price_325",
@@ -6097,8 +6301,8 @@
    "from": "C19:wind_1_3_price_316",
    "error": -0.00013357740763606982,
    "reported": 34538630249.7849,
-   "estimate_reported": 34543153478.58019,
-   "error_reported": 0.0001309614412205558
+   "estimate_reported": 34528700833.03323,
+   "error_reported": -0.00028748727670591535
   },
   {
    "system": "C08:2019_price_300_gas_15",
@@ -6157,8 +6361,8 @@
    "from": "C20:price_400",
    "error": 0.004066807812987417,
    "reported": 35774680942.40075,
-   "estimate_reported": 36335219432.01321,
-   "error_reported": 0.015668581098317994
+   "estimate_reported": 36433680374.68242,
+   "error_reported": 0.018420833251949775
   },
   {
    "system": "C08:2022_nuc_price_250_r10",
@@ -6167,8 +6371,8 @@
    "from": "C01:csiro_by_record_price_150",
    "error": -0.0009636003629821263,
    "reported": 46941184155.50375,
-   "estimate_reported": 46793858458.9186,
-   "error_reported": -0.0031385168319806446
+   "estimate_reported": 46509492552.850815,
+   "error_reported": -0.009196436144918255
   },
   {
    "system": "C08:2016_price_300_tx_1_5",
@@ -6187,8 +6391,8 @@
    "from": "C01:csiro_price_460",
    "error": 8.444101224401837e-06,
    "reported": 39150045042.64267,
-   "estimate_reported": 39233229952.34956,
-   "error_reported": 0.0021247717497205427
+   "estimate_reported": 39028256820.33021,
+   "error_reported": -0.003110806697152168
   },
   {
    "system": "C08:2014_price_350_r10",
@@ -6197,8 +6401,8 @@
    "from": "C20:price_316_r10",
    "error": -0.00040409948003507717,
    "reported": 42069410158.688705,
-   "estimate_reported": 40457842469.17554,
-   "error_reported": -0.03830735167035203
+   "estimate_reported": 42093422929.29454,
+   "error_reported": 0.0005707893339901163
   },
   {
    "system": "C08:2017_price_350_gas_15_r8",
@@ -6207,8 +6411,8 @@
    "from": "C20:price_360",
    "error": 0.002337094561304383,
    "reported": 39573349569.90766,
-   "estimate_reported": 39202568000.400246,
-   "error_reported": -0.009369476517331887
+   "estimate_reported": 39724047974.296295,
+   "error_reported": 0.0038080780633041916
   },
   {
    "system": "C08:2025_price_250_gas_16",
@@ -6217,8 +6421,8 @@
    "from": "C20:price_280",
    "error": -0.0012987118163448321,
    "reported": 34588421186.147354,
-   "estimate_reported": 34333787223.349228,
-   "error_reported": -0.0073618267057562895
+   "estimate_reported": 34543533191.77692,
+   "error_reported": -0.001297775175364617
   },
   {
    "system": "C08:2020_nuc_price_200_renewables_m0_5",
@@ -6227,17 +6431,57 @@
    "from": "C01:csiro_renewables_m0_5_price_200",
    "error": 0.004984272619305477,
    "reported": 35290323186.22063,
-   "estimate_reported": 35399634470.32466,
-   "error_reported": 0.00309748605948488
+   "estimate_reported": 35425437883.911705,
+   "error_reported": 0.003828661386241845
+  },
+  {
+   "system": "C19:wind_1_5_w2021_price_480",
+   "solved": 39552607642.4963,
+   "estimate": 39546293687.144,
+   "from": "C19:wind_1_5_price_517",
+   "error": -0.00015963436366503133,
+   "reported": 39065559479.87981,
+   "estimate_reported": 39062765678.95641,
+   "error_reported": -7.151570233704599e-05
+  },
+  {
+   "system": "C19:wind_1_5_w2016_price_425",
+   "solved": 39330594450.22654,
+   "estimate": 39348120383.49654,
+   "from": "C19:wind_1_5_price_517",
+   "error": 0.000445605603347185,
+   "reported": 38716558329.255264,
+   "estimate_reported": 38747888449.11277,
+   "error_reported": 0.0008092175856920609
+  },
+  {
+   "system": "C19:wind_1_3_w2018_price_480",
+   "solved": 37580991620.54606,
+   "estimate": 37575116325.51469,
+   "from": "C19:wind_1_3_price_517",
+   "error": -0.00015633688143981713,
+   "reported": 37219345880.188515,
+   "estimate_reported": 37196304044.21586,
+   "error_reported": -0.0006190822387590962
+  },
+  {
+   "system": "C19:wind_1_3_w2024_price_425",
+   "solved": 40403043166.550446,
+   "estimate": 40405996867.20073,
+   "from": "C19:wind_1_3_price_400",
+   "error": 7.310589546703188e-05,
+   "reported": 39871971867.80775,
+   "estimate_reported": 39859724406.83199,
+   "error_reported": -0.0003071696834146863
   }
  ],
  "held_back_published": [
   {
    "system": "C20:low_upper",
    "published_reported": 32822351903.912098,
-   "estimate_reported": 32765733173.04185,
+   "estimate_reported": 32803062345.07206,
    "from": "C20:price_38",
-   "error_reported": -0.0017250052962688057
+   "error_reported": -0.0005876958146237893
   },
   {
    "system": "C01:low",
@@ -6263,7 +6507,7 @@
    },
    "S1": {
     "count": 7,
-    "worst": 0.005987535621513751,
+    "worst": 0.0044057707743203845,
     "ready": true
    },
    "S2": {
@@ -6273,7 +6517,7 @@
    },
    "S3": {
     "count": 2,
-    "worst": 0.0091369157284688,
+    "worst": 0.0028788630568729076,
     "ready": true
    }
   },
@@ -6285,7 +6529,7 @@
    },
    "S1": {
     "count": 8,
-    "worst": 0.009345514590926786,
+    "worst": 0.008320906988267021,
     "ready": true
    },
    "S2": {
@@ -6295,7 +6539,7 @@
    },
    "S3": {
     "count": 7,
-    "worst": 0.004797799316453446,
+    "worst": 0.006104896609678469,
     "ready": true
    }
   },
@@ -6306,9 +6550,9 @@
     "ready": true
    },
    "S1": {
-    "count": 13,
-    "worst": 0.02003653981637858,
-    "ready": false
+    "count": 15,
+    "worst": 0.0071375909068076655,
+    "ready": true
    },
    "S2": {
     "count": 2,
@@ -6325,7 +6569,7 @@
  "weather_moved": {
   "above": 150.0,
   "count": 11,
-  "worst": 0.03830735167035203,
+  "worst": 0.019504013834112797,
   "ready": false
  },
  "levers": {
@@ -6339,11 +6583,11 @@
   },
   "life_by_record": {
    "count": 6,
-   "worst": 0.0033893714449371544
+   "worst": 0.0018202233251659445
   },
   "nuclear_cost_high": {
    "count": 5,
-   "worst": 0.0015539440035598636
+   "worst": 0.0008917348978113766
   }
  },
  "sets": {
@@ -6364,23 +6608,23 @@
   },
   "S3": {
    "count": 21,
-   "worst": 0.006331115326087684,
+   "worst": 0.004063724067671404,
    "ready": true
   }
  },
  "summary": {
   "self_worst": 1.667772608967076e-10,
-  "held_back_worst": 0.03830735167035203,
-  "held_back_mean": 0.003359273192815158,
-  "held_back_count": 142,
+  "held_back_worst": 0.019504013834112797,
+  "held_back_mean": 0.0021222262916572553,
+  "held_back_count": 144,
   "lowest_total_error": -0.005868999577827825,
-  "lowest_reported_error": -0.03830735167035203,
+  "lowest_reported_error": -0.019504013834112797,
   "under_1pct": false,
   "shown_count": 82,
   "shown_worst": 0.008337791100941263,
   "page_ok": true,
-  "aside_count": 167,
-  "aside_within_1pct": 145,
+  "aside_count": 171,
+  "aside_within_1pct": 152,
   "aside_worst": 0.040595
  },
  "closeness": [
@@ -6411,7 +6655,7 @@
   {
    "system": "C20:price_80_r5",
    "stored_since": false,
-   "error_reported": -0.0008077754342948884,
+   "error_reported": -3.287365890325411e-05,
    "step_beside": 0.007645834669575802,
    "said": 0.008337791100941263,
    "covered": true
@@ -6427,9 +6671,9 @@
   {
    "system": "C20:low_upper",
    "stored_since": false,
-   "error_reported": -0.0017250052962688057,
-   "step_beside": 0.011068146399046741,
-   "said": 0.011068146399046741,
+   "error_reported": -0.0005876958146237893,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
@@ -6467,9 +6711,9 @@
   {
    "system": "C01:csiro_price_100",
    "stored_since": false,
-   "error_reported": -0.0018449115856609133,
-   "step_beside": 0.01000264039347476,
-   "said": 0.01000264039347476,
+   "error_reported": 0.0010514382431134894,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
@@ -6491,7 +6735,7 @@
   {
    "system": "C11:tx_1_5_price_100",
    "stored_since": false,
-   "error_reported": -0.0035517447639602517,
+   "error_reported": -0.0004504265618746617,
    "step_beside": 0.029168093435932962,
    "said": 0.029168093435932962,
    "covered": true
@@ -6531,7 +6775,7 @@
   {
    "system": "C01:csiro_price_75_r5",
    "stored_since": false,
-   "error_reported": 0.00014478878650647786,
+   "error_reported": 0.001280194769622156,
    "step_beside": 0.007094084309172466,
    "said": 0.007094084309172466,
    "covered": true
@@ -6547,7 +6791,7 @@
   {
    "system": "C20:price_55_gas_15_5",
    "stored_since": false,
-   "error_reported": -0.006477638275705688,
+   "error_reported": -0.0028331108177872544,
    "step_beside": 0.018184086654347453,
    "said": 0.018184086654347453,
    "covered": true
@@ -6557,13 +6801,13 @@
    "stored_since": false,
    "error_reported": 0.0018202233251658484,
    "step_beside": 0.0013132735161475173,
-   "said": 0.0033893714449371544,
+   "said": 0.0018202233251659445,
    "covered": true
   },
   {
    "system": "C04:by_record_price_100",
    "stored_since": false,
-   "error_reported": -0.0016592093813890818,
+   "error_reported": 3.602659073131953e-05,
    "step_beside": 0.011627244812696613,
    "said": 0.011627244812696613,
    "covered": true
@@ -6573,7 +6817,7 @@
    "stored_since": false,
    "error_reported": 0.00044163162806776235,
    "step_beside": 0.0018787663368908802,
-   "said": 0.0033893714449371544,
+   "said": 0.0018787663368908802,
    "covered": true
   },
   {
@@ -6581,13 +6825,13 @@
    "stored_since": false,
    "error_reported": 2.049102359791277e-06,
    "step_beside": 9.348209037662869e-05,
-   "said": 0.0015539440035598636,
+   "said": 0.0014032109930292916,
    "covered": true
   },
   {
    "system": "C02:cost_24800_price_100",
    "stored_since": false,
-   "error_reported": -0.001553944003559904,
+   "error_reported": 0.0008917348978114692,
    "step_beside": 0.008438472427212629,
    "said": 0.008438472427212629,
    "covered": true
@@ -6597,13 +6841,13 @@
    "stored_since": false,
    "error_reported": 5.046170590050636e-06,
    "step_beside": 8.958114348067703e-05,
-   "said": 0.0015539440035598636,
+   "said": 0.0014032109930292916,
    "covered": true
   },
   {
    "system": "C02:cost_30000_price_100",
    "stored_since": false,
-   "error_reported": -0.0014759946517494127,
+   "error_reported": 0.0008461341521046606,
    "step_beside": 0.008009834330105603,
    "said": 0.008009834330105603,
    "covered": true
@@ -6627,7 +6871,7 @@
   {
    "system": "C01:csiro_tx_1_5_price_100",
    "stored_since": false,
-   "error_reported": 0.0026501519630732773,
+   "error_reported": 0.0013011559814701812,
    "step_beside": 0.02196251694300866,
    "said": 0.02196251694300866,
    "covered": true
@@ -6635,7 +6879,7 @@
   {
    "system": "C01:csiro_renewables_m0_5_price_100",
    "stored_since": false,
-   "error_reported": 0.00015845921258494933,
+   "error_reported": 0.0022624456939019932,
    "step_beside": 0.009041916091422797,
    "said": 0.009041916091422797,
    "covered": true
@@ -6659,7 +6903,7 @@
   {
    "system": "C20:price_100_gas_13_r5",
    "stored_since": false,
-   "error_reported": 0.0007190904564500222,
+   "error_reported": 0.0006030343546303829,
    "step_beside": 0.007666622001401668,
    "said": 0.008337791100941263,
    "covered": true
@@ -6675,7 +6919,7 @@
   {
    "system": "C01:csiro_by_record_price_100",
    "stored_since": false,
-   "error_reported": -0.00037709731456891937,
+   "error_reported": 0.0006688128631866519,
    "step_beside": 0.00902451921597347,
    "said": 0.00902451921597347,
    "covered": true
@@ -6699,7 +6943,7 @@
   {
    "system": "C02:cost_15000_tx_1_5_renewables_m0_5_price_100",
    "stored_since": false,
-   "error_reported": 0.0005394910762770433,
+   "error_reported": -0.0003613296546917111,
    "step_beside": 0.0063315996907586936,
    "said": 0.008337791100941263,
    "covered": true
@@ -6731,7 +6975,7 @@
   {
    "system": "C01:csiro_cap25_price_100",
    "stored_since": false,
-   "error_reported": -0.000706852091112542,
+   "error_reported": 0.0010555131575509247,
    "step_beside": 0.0104569966970125,
    "said": 0.0104569966970125,
    "covered": true
@@ -6739,7 +6983,7 @@
   {
    "system": "C01:low_price_100",
    "stored_since": false,
-   "error_reported": -0.001983613124651895,
+   "error_reported": 0.0011304859908563003,
    "step_beside": 0.010756139442672952,
    "said": 0.010756139442672952,
    "covered": true
@@ -6763,7 +7007,7 @@
   {
    "system": "C01:csiro_price_100_gas_13",
    "stored_since": false,
-   "error_reported": -0.0013112381190572009,
+   "error_reported": 0.0005033987127911477,
    "step_beside": 0.010604521196685202,
    "said": 0.010604521196685202,
    "covered": true
@@ -6779,7 +7023,7 @@
   {
    "system": "C20:price_70_gas_14",
    "stored_since": false,
-   "error_reported": -0.0006120647957900127,
+   "error_reported": -0.0018023812472844902,
    "step_beside": 0.011912527300110831,
    "said": 0.011912527300110831,
    "covered": true
@@ -6803,7 +7047,7 @@
   {
    "system": "C20:price_25_gas_12_5",
    "stored_since": false,
-   "error_reported": 0.0006723647427404611,
+   "error_reported": 0.0008721596132628129,
    "step_beside": 0.009218917690126505,
    "said": 0.009218917690126505,
    "covered": true
@@ -6811,7 +7055,7 @@
   {
    "system": "C20:price_110_gas_16",
    "stored_since": false,
-   "error_reported": -0.000482770854255854,
+   "error_reported": 0.00011735252984235167,
    "step_beside": 0.0093849056022286,
    "said": 0.0093849056022286,
    "covered": true
@@ -6819,7 +7063,7 @@
   {
    "system": "C20:price_65_gas_13_5_r8",
    "stored_since": false,
-   "error_reported": 0.0004938373495371184,
+   "error_reported": 0.000493682258203787,
    "step_beside": 0.016649455574855532,
    "said": 0.016649455574855532,
    "covered": true
@@ -6827,7 +7071,7 @@
   {
    "system": "C04:by_record_price_45_gas_15_5",
    "stored_since": false,
-   "error_reported": 0.003389371444937117,
+   "error_reported": -0.0014245759916697853,
    "step_beside": 0.014974957426024504,
    "said": 0.014974957426024504,
    "covered": true
@@ -6835,7 +7079,7 @@
   {
    "system": "C11:tx_0_75_renewables_m0_5_price_55_gas_14",
    "stored_since": false,
-   "error_reported": 0.0015528693814650385,
+   "error_reported": -0.0003023227865370792,
    "step_beside": 0.012391428060639642,
    "said": 0.012391428060639642,
    "covered": true
@@ -6843,7 +7087,7 @@
   {
    "system": "C01:csiro_renewables_m0_75_price_75",
    "stored_since": false,
-   "error_reported": 0.0009479465682122878,
+   "error_reported": 0.0011994973347544402,
    "step_beside": 0.010523476896251438,
    "said": 0.010523476896251438,
    "covered": true
@@ -6851,9 +7095,9 @@
   {
    "system": "C01:csiro_price_85_gas_15_5",
    "stored_since": false,
-   "error_reported": 0.0027710321092249135,
+   "error_reported": 1.584041797886293e-05,
    "step_beside": 0.0056179718423301495,
-   "said": 0.006331115326087684,
+   "said": 0.0056179718423301495,
    "covered": true
   },
   {
@@ -6899,7 +7143,7 @@
   {
    "system": "C02:near_cheap_8000_price_100",
    "stored_since": false,
-   "error_reported": -0.00035759033693105735,
+   "error_reported": 0.0016691536838631116,
    "step_beside": 0.012545673673010072,
    "said": 0.012545673673010072,
    "covered": true
@@ -6907,7 +7151,7 @@
   {
    "system": "C11:tx_1_4_price_45",
    "stored_since": false,
-   "error_reported": -0.00581050500405822,
+   "error_reported": -0.005366517825332151,
    "step_beside": 0.015357854439950636,
    "said": 0.015357854439950636,
    "covered": true
@@ -6915,7 +7159,7 @@
   {
    "system": "C11:tx_1_6_price_65_gas_15_5",
    "stored_since": false,
-   "error_reported": 0.004522511656223971,
+   "error_reported": 0.003917282152106294,
    "step_beside": 0.02928705127890585,
    "said": 0.02928705127890585,
    "covered": true
@@ -6923,7 +7167,7 @@
   {
    "system": "C12:renewables_p0_25_price_45_gas_15_5",
    "stored_since": false,
-   "error_reported": 0.0004900308634905315,
+   "error_reported": -0.00042670115168230716,
    "step_beside": 0.014024677907464644,
    "said": 0.014024677907464644,
    "covered": true
@@ -6939,7 +7183,7 @@
   {
    "system": "C20:price_60_r4",
    "stored_since": false,
-   "error_reported": 0.0014525865329511056,
+   "error_reported": 0.0001335373799535855,
    "step_beside": 0.019762518439363053,
    "said": 0.019762518439363053,
    "covered": true
@@ -6947,7 +7191,7 @@
   {
    "system": "C20:price_130_gas_12_r8",
    "stored_since": false,
-   "error_reported": 0.00011137282024531459,
+   "error_reported": 0.0019009425342013664,
    "step_beside": 0.011006576151594949,
    "said": 0.011006576151594949,
    "covered": true
@@ -6955,7 +7199,7 @@
   {
    "system": "C12:renewables_p0_75_price_90",
    "stored_since": false,
-   "error_reported": 0.000874639117417253,
+   "error_reported": 0.00135442975877198,
    "step_beside": 0.013438933713684431,
    "said": 0.013438933713684431,
    "covered": true
@@ -6963,7 +7207,7 @@
   {
    "system": "C11:tx_1_75_price_120_gas_16",
    "stored_since": false,
-   "error_reported": 0.0011280831807110037,
+   "error_reported": -0.0016955220189531772,
    "step_beside": 0.029779893555433867,
    "said": 0.029779893555433867,
    "covered": true
@@ -6971,7 +7215,7 @@
   {
    "system": "C04:plus_5_price_70_gas_14_5",
    "stored_since": false,
-   "error_reported": 0.0022523247055818985,
+   "error_reported": -0.0025209630044348286,
    "step_beside": 0.01716448068845078,
    "said": 0.01716448068845078,
    "covered": true
@@ -6979,7 +7223,7 @@
   {
    "system": "C20:price_300_gas_15",
    "stored_since": false,
-   "error_reported": -0.0020692429501405485,
+   "error_reported": -0.000120481998990285,
    "step_beside": 0.0445606984821314,
    "said": 0.0445606984821314,
    "covered": true
@@ -7011,9 +7255,9 @@
   {
    "system": "C19:wind_1_5_price_50",
    "stored_since": false,
-   "error_reported": -0.0057980865153176575,
-   "step_beside": 0.013990935194943654,
-   "said": 0.013990935194943654,
+   "error_reported": 0.0001223166650528018,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
@@ -7035,15 +7279,15 @@
   {
    "system": "C19:wind_1_3_price_40",
    "stored_since": false,
-   "error_reported": 0.005987535621513773,
-   "step_beside": 0.019795249859236863,
-   "said": 0.019795249859236863,
+   "error_reported": -0.002059386809306951,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
    "system": "C19:wind_1_5_price_120_gas_15_5",
    "stored_since": false,
-   "error_reported": -0.0006551149054706551,
+   "error_reported": -0.0003551210149629336,
    "step_beside": 0.007128082731856056,
    "said": 0.008337791100941263,
    "covered": true
@@ -7067,31 +7311,31 @@
   {
    "system": "C19:wind_1_3_price_175",
    "stored_since": false,
-   "error_reported": 0.005662244827959073,
-   "step_beside": 0.015324974537822222,
-   "said": 0.015324974537822222,
+   "error_reported": 0.0001520337135916261,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
    "system": "C19:wind_1_5_price_85",
    "stored_since": false,
-   "error_reported": -0.002009488017509664,
-   "step_beside": 0.011848615193979506,
-   "said": 0.011848615193979506,
+   "error_reported": -8.102444222934935e-05,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
    "system": "C08:2022_price_75",
    "stored_since": false,
-   "error_reported": 0.0014143256159264705,
-   "step_beside": 0.01281120029856464,
-   "said": 0.01281120029856464,
+   "error_reported": 0.0003433535119150566,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
    "system": "C08:2013_price_150",
    "stored_since": false,
-   "error_reported": -0.0007489049754404453,
+   "error_reported": -0.001798748639120551,
    "step_beside": 0.00978420160843907,
    "said": 0.00978420160843907,
    "covered": true
@@ -7107,9 +7351,9 @@
   {
    "system": "C19:wind_1_3_nuc_price_100",
    "stored_since": false,
-   "error_reported": -0.0027850059890260903,
-   "step_beside": 0.011489451999645572,
-   "said": 0.011489451999645572,
+   "error_reported": -0.0005769631380491136,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
@@ -7123,9 +7367,9 @@
   {
    "system": "C08:2021_price_60",
    "stored_since": false,
-   "error_reported": 0.009345514590926696,
-   "step_beside": 0.01281120029856464,
-   "said": 0.01281120029856464,
+   "error_reported": -0.0009707091103500209,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
@@ -7163,17 +7407,17 @@
   {
    "system": "C08:2016_nuc_price_150",
    "stored_since": false,
-   "error_reported": 0.0004192512622542832,
-   "step_beside": 0.011301009146470031,
-   "said": 0.011301009146470031,
+   "error_reported": 7.121751939287435e-07,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
    "system": "C19:wind_1_5_w2016_price_150",
    "stored_since": false,
-   "error_reported": 0.0001614615271843256,
-   "step_beside": 0.010029281086335162,
-   "said": 0.02003653981637858,
+   "error_reported": -0.0003472152510121118,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
@@ -7187,7 +7431,7 @@
   {
    "system": "C08:2014_nuc_price_75",
    "stored_since": false,
-   "error_reported": 0.0029990377853192918,
+   "error_reported": -0.00024010429393317434,
    "step_beside": 0.008321194106744922,
    "said": 0.008321194106744922,
    "covered": true
@@ -7203,17 +7447,17 @@
   {
    "system": "C19:wind_1_5_w2014_price_75",
    "stored_since": false,
-   "error_reported": 0.00547324894247625,
-   "step_beside": 0.011848615193979506,
-   "said": 0.02003653981637858,
+   "error_reported": -0.0010650392413421583,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
    "system": "C01:csiro_price_38",
    "stored_since": false,
-   "error_reported": -0.006331115326087655,
-   "step_beside": 0.018753614139505936,
-   "said": 0.018753614139505936,
+   "error_reported": -8.455560951503571e-05,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
@@ -7245,29 +7489,29 @@
    "stored_since": false,
    "error_reported": 0.0003796054802658322,
    "step_beside": 0.0070187515994206695,
-   "said": 0.0091369157284688,
+   "said": 0.0070187515994206695,
    "covered": true
   },
   {
    "system": "C20:price_350",
    "stored_since": false,
-   "error_reported": 0.004378801782319197,
-   "step_beside": 0.03196406002878682,
-   "said": 0.03196406002878682,
+   "error_reported": -0.0014725973978058082,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
    "system": "C01:csiro_price_370",
    "stored_since": false,
-   "error_reported": -0.003151971079610072,
-   "step_beside": 0.02719120350517712,
-   "said": 0.02719120350517712,
+   "error_reported": -0.0006566962561743717,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
    "system": "C20:price_350_r5",
    "stored_since": false,
-   "error_reported": 0.002464121706435618,
+   "error_reported": 0.0028601251973598973,
    "step_beside": 0.0510741716015779,
    "said": 0.0510741716015779,
    "covered": true
@@ -7275,7 +7519,7 @@
   {
    "system": "C01:csiro_price_300_r8",
    "stored_since": false,
-   "error_reported": 0.001360867851126768,
+   "error_reported": 0.001215391848858216,
    "step_beside": 0.036742792924752354,
    "said": 0.036742792924752354,
    "covered": true
@@ -7283,7 +7527,7 @@
   {
    "system": "C01:csiro_price_350_gas_15",
    "stored_since": false,
-   "error_reported": 0.003434366610549411,
+   "error_reported": 0.0014632593265433425,
    "step_beside": 0.05383165939292245,
    "said": 0.05383165939292245,
    "covered": true
@@ -7291,33 +7535,33 @@
   {
    "system": "C19:wind_1_5_price_330",
    "stored_since": false,
-   "error_reported": -0.0025927801884410018,
-   "step_beside": 0.034400402965584,
-   "said": 0.034400402965584,
+   "error_reported": 0.000858006340513473,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
    "system": "C19:wind_1_3_nuc_price_375",
    "stored_since": false,
-   "error_reported": -0.009136915728468753,
-   "step_beside": 0.03487058750807037,
-   "said": 0.03487058750807037,
+   "error_reported": 0.0028788630568730156,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
    "system": "C08:2017_price_400",
    "stored_since": false,
-   "error_reported": -0.005087491178105363,
-   "step_beside": 0.03866476091836679,
-   "said": 0.03866476091836679,
+   "error_reported": -0.003080830340778218,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
    "system": "C08:2014_nuc_price_400",
    "stored_since": false,
-   "error_reported": 0.00098618873669154,
-   "step_beside": 0.040595097649646306,
-   "said": 0.040595097649646306,
+   "error_reported": 0.005925420461515785,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
@@ -7331,31 +7575,31 @@
   {
    "system": "C08:2018_price_350",
    "stored_since": false,
-   "error_reported": 0.008718761238019956,
-   "step_beside": 0.03196406002878682,
-   "said": 0.03196406002878682,
+   "error_reported": 0.00832090698826704,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
    "system": "C08:2022_nuc_price_350",
    "stored_since": false,
-   "error_reported": -0.0011080207983601431,
-   "step_beside": 0.02682432265523116,
-   "said": 0.02682432265523116,
+   "error_reported": 0.00610489660967839,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
    "system": "C08:2023_price_200",
    "stored_since": false,
-   "error_reported": -0.004272156247130621,
-   "step_beside": 0.010553191157123276,
-   "said": 0.010553191157123276,
+   "error_reported": 0.00014957001873328046,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
    "system": "C08:2025_nuc_price_200",
    "stored_since": false,
-   "error_reported": -0.0016881543402934573,
+   "error_reported": -0.00012343286702465317,
    "step_beside": 0.009630697990324566,
    "said": 0.009630697990324566,
    "covered": true
@@ -7363,81 +7607,65 @@
   {
    "system": "C19:wind_1_5_w2020_price_200",
    "stored_since": false,
-   "error_reported": -0.0015642621939288004,
-   "step_beside": 0.011291072524340695,
-   "said": 0.02003653981637858,
-   "covered": true
-  },
-  {
-   "system": "C19:wind_1_5_w2013_price_450",
-   "stored_since": false,
-   "error_reported": -0.009588209493556987,
-   "step_beside": 0.031249883856579674,
-   "said": 0.031249883856579674,
-   "covered": true
-  },
-  {
-   "system": "C19:wind_1_3_w2022_price_450",
-   "stored_since": false,
-   "error_reported": -0.010706016276289088,
-   "step_beside": 0.025921484041231513,
-   "said": 0.025921484041231513,
+   "error_reported": -0.00037404741464186486,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
    "system": "C19:wind_1_3_w2014_price_200",
    "stored_since": false,
-   "error_reported": -0.004883441848592129,
-   "step_beside": 0.011163587409127151,
-   "said": 0.02003653981637858,
+   "error_reported": -0.0006474579737134611,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
    "system": "C19:wind_1_5_w2018_price_325",
    "stored_since": false,
-   "error_reported": -0.011300392672344839,
-   "step_beside": 0.034400402965584,
-   "said": 0.034400402965584,
+   "error_reported": -0.0010931593151199959,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
    "system": "C19:wind_1_5_w2012_price_375",
    "stored_since": false,
-   "error_reported": -0.0071986733225101185,
-   "step_beside": 0.04941159259996186,
-   "said": 0.04941159259996186,
+   "error_reported": -0.00024965327780734903,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
    "system": "C19:wind_1_5_w2022_price_325",
    "stored_since": false,
-   "error_reported": -0.005185881184781693,
-   "step_beside": 0.034400402965584,
-   "said": 0.034400402965584,
+   "error_reported": -0.0011927902885892072,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
    "system": "C19:wind_1_3_w2015_price_325",
    "stored_since": false,
-   "error_reported": -0.0013931051803123262,
-   "step_beside": 0.03949202255976325,
-   "said": 0.03949202255976325,
+   "error_reported": -0.0001782184333356529,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
    "system": "C19:wind_1_3_w2020_price_375",
    "stored_since": false,
-   "error_reported": -0.02003653981637854,
-   "step_beside": 0.062442427520254196,
-   "said": 0.062442427520254196,
+   "error_reported": -0.000958362533244772,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
    "system": "C19:wind_1_3_w2025_price_325",
    "stored_since": false,
-   "error_reported": 0.0001309614412206006,
-   "step_beside": 0.03949202255976325,
-   "said": 0.03949202255976325,
+   "error_reported": -0.0002874872767059111,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
@@ -7453,7 +7681,7 @@
    "stored_since": false,
    "error_reported": 0.001461577633044886,
    "step_beside": 0.009043744934957632,
-   "said": 0.009345514590926786,
+   "said": 0.009043744934957632,
    "covered": true
   },
   {
@@ -7483,7 +7711,7 @@
   {
    "system": "C08:2024_price_400_renewables_m0_5",
    "stored_since": false,
-   "error_reported": 0.015668581098317924,
+   "error_reported": 0.018420833251949764,
    "step_beside": 0.0615219399113307,
    "said": 0.0615219399113307,
    "covered": true
@@ -7491,7 +7719,7 @@
   {
    "system": "C08:2022_nuc_price_250_r10",
    "stored_since": false,
-   "error_reported": -0.003138516831980631,
+   "error_reported": -0.009196436144918274,
    "step_beside": 0.019607867617557395,
    "said": 0.019607867617557395,
    "covered": true
@@ -7507,7 +7735,7 @@
   {
    "system": "C08:2018_nuc_price_450_gas_15",
    "stored_since": false,
-   "error_reported": 0.0021247717497205887,
+   "error_reported": -0.0031108066971521353,
    "step_beside": 0.03186691110029127,
    "said": 0.03186691110029127,
    "covered": true
@@ -7515,7 +7743,7 @@
   {
    "system": "C08:2014_price_350_r10",
    "stored_since": false,
-   "error_reported": -0.03830735167035204,
+   "error_reported": 0.0005707893339901293,
    "step_beside": 0.05251224543623079,
    "said": 0.05251224543623079,
    "covered": true
@@ -7523,7 +7751,7 @@
   {
    "system": "C08:2017_price_350_gas_15_r8",
    "stored_since": false,
-   "error_reported": -0.009369476517331887,
+   "error_reported": 0.0038080780633042988,
    "step_beside": 0.06877508054265524,
    "said": 0.06877508054265524,
    "covered": true
@@ -7531,7 +7759,7 @@
   {
    "system": "C08:2025_price_250_gas_16",
    "stored_since": false,
-   "error_reported": -0.007361826705756247,
+   "error_reported": -0.0012977751753646682,
    "step_beside": 0.028381562743901245,
    "said": 0.028381562743901245,
    "covered": true
@@ -7539,41 +7767,73 @@
   {
    "system": "C08:2020_nuc_price_200_renewables_m0_5",
    "stored_since": false,
-   "error_reported": 0.0030974860594847886,
+   "error_reported": 0.0038286613862419383,
    "step_beside": 0.021101955409953632,
    "said": 0.021101955409953632,
    "covered": true
   },
   {
+   "system": "C19:wind_1_5_w2021_price_480",
+   "stored_since": false,
+   "error_reported": -7.151570233709936e-05,
+   "step_beside": 0.01,
+   "said": 0.01,
+   "covered": true
+  },
+  {
+   "system": "C19:wind_1_5_w2016_price_425",
+   "stored_since": false,
+   "error_reported": 0.0008092175856919681,
+   "step_beside": 0.01,
+   "said": 0.01,
+   "covered": true
+  },
+  {
+   "system": "C19:wind_1_3_w2018_price_480",
+   "stored_since": false,
+   "error_reported": -0.0006190822387590611,
+   "step_beside": 0.01,
+   "said": 0.01,
+   "covered": true
+  },
+  {
+   "system": "C19:wind_1_3_w2024_price_425",
+   "stored_since": false,
+   "error_reported": -0.00030716968341470974,
+   "step_beside": 0.01,
+   "said": 0.01,
+   "covered": true
+  },
+  {
    "system": "C01:csiro_price_400",
    "stored_since": true,
-   "error_reported": -0.013635087712932425,
-   "step_beside": 0.05497984030901293,
-   "said": 0.05497984030901293,
+   "error_reported": 0.004035438065914221,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
    "system": "C19:wind_1_3_nuc_price_80",
    "stored_since": true,
-   "error_reported": -0.005098614190090722,
-   "step_beside": 0.016673075713867336,
-   "said": 0.016673075713867336,
+   "error_reported": -0.0011641023904321868,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
    "system": "C19:wind_1_5_nuc_price_70",
    "stored_since": true,
-   "error_reported": 0.0038502508139457436,
-   "step_beside": 0.013748677674196186,
-   "said": 0.013748677674196186,
+   "error_reported": -0.00035556528067182125,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
    "system": "C19:wind_1_5_price_200",
    "stored_since": true,
-   "error_reported": 0.011291072533304192,
-   "step_beside": 0.02005992953695812,
-   "said": 0.02005992953695812,
+   "error_reported": 0.0009591791545187078,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
@@ -7587,15 +7847,15 @@
   {
    "system": "C20:price_430",
    "stored_since": true,
-   "error_reported": 0.0020815896157966307,
-   "step_beside": 0.037225447876156115,
-   "said": 0.037225447876156115,
+   "error_reported": -0.004485104207939017,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
    "system": "C01:csiro_price_390_r10",
    "stored_since": true,
-   "error_reported": 0.04496960455342025,
+   "error_reported": 0.011077792739467407,
    "step_beside": 0.09565264213740776,
    "said": 0.09565264213740776,
    "covered": true
@@ -7603,17 +7863,17 @@
   {
    "system": "C19:wind_1_3_price_350",
    "stored_since": true,
-   "error_reported": 0.013765002080314392,
-   "step_beside": 0.062442427520254196,
-   "said": 0.062442427520254196,
+   "error_reported": -0.009927215557695268,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   },
   {
    "system": "C19:wind_1_5_nuc_price_316",
    "stored_since": true,
-   "error_reported": 0.022366333013563056,
-   "step_beside": 0.03418789124927879,
-   "said": 0.03418789124927879,
+   "error_reported": 0.0021823919582970586,
+   "step_beside": 0.01,
+   "said": 0.01,
    "covered": true
   }
  ],
@@ -7639,6 +7899,8 @@
   "C19:wind_1_5_w2016_price_400": 0.01708,
   "C19:wind_1_5_w2019_price_350": -0.012552,
   "C19:wind_1_5_w2024_price_350": -0.009627,
-  "C19:wind_1_3_w2017_price_350": -0.013724
+  "C19:wind_1_3_w2017_price_350": -0.013724,
+  "C19:wind_1_5_w2013_price_450": -0.009588,
+  "C19:wind_1_3_w2022_price_450": -0.010706
  }
 }

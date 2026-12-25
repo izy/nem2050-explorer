@@ -1093,7 +1093,7 @@
    ]
   },
   "batch_p39": {
-   "about": "Slider batch P39 (24 December 2026, standard tolerance): the other weather years with new wind held to 1.5 GW a year at 400 dollars a tonne, where the cost climbs fastest and batch P38's run kept aside (2016) was 1.7% off; three at 350 and 450 dollars kept aside. The two at 350 dollars (2019 1.3% off, 2024 1.0%) are stored since, with batch P41's other years at 350 dollars",
+   "about": "Slider batch P39 (24 December 2026, standard tolerance): the other weather years with new wind held to 1.5 GW a year at 400 dollars a tonne, where the cost climbs fastest and batch P38's run kept aside (2016) was 1.7% off; three at 350 and 450 dollars kept aside. The two at 350 dollars (2019 1.3% off, 2024 1.0%) are stored since, with batch P41's other years at 350 dollars. 2013 at 450 dollars (1.0% off) is stored since, with batch P43's other years at 450 dollars",
    "stored": [
     "C19:wind_1_5_w2012_price_400",
     "C19:wind_1_5_w2013_price_400",
@@ -1109,14 +1109,13 @@
     "C19:wind_1_5_w2024_price_400",
     "C19:wind_1_5_w2025_price_400",
     "C19:wind_1_5_w2019_price_350",
-    "C19:wind_1_5_w2024_price_350"
-   ],
-   "held_back": [
+    "C19:wind_1_5_w2024_price_350",
     "C19:wind_1_5_w2013_price_450"
-   ]
+   ],
+   "held_back": []
   },
   "batch_p40": {
-   "about": "Slider batch P40 (24 December 2026, standard tolerance): the other weather years with new wind held to 1.3 GW a year, at 300, 400 and 517 dollars a tonne, no nuclear; three at 200, 350 and 450 dollars kept aside. The one at 350 dollars (2017, 1.4% off) is stored since, with batch P41's other years at 350 dollars",
+   "about": "Slider batch P40 (24 December 2026, standard tolerance): the other weather years with new wind held to 1.3 GW a year, at 300, 400 and 517 dollars a tonne, no nuclear; three at 200, 350 and 450 dollars kept aside. The one at 350 dollars (2017, 1.4% off) is stored since, with batch P41's other years at 350 dollars. 2022 at 450 dollars (1.1% off) is stored since, with batch P43's other years at 450 dollars",
    "stored": [
     "C19:wind_1_3_w2012_price_400",
     "C19:wind_1_3_w2012_price_517",
@@ -1160,10 +1159,10 @@
     "C19:wind_1_3_w2025_price_400",
     "C19:wind_1_3_w2025_price_517",
     "C19:wind_1_3_w2025_price_300",
-    "C19:wind_1_3_w2017_price_350"
+    "C19:wind_1_3_w2017_price_350",
+    "C19:wind_1_3_w2022_price_450"
    ],
    "held_back": [
-    "C19:wind_1_3_w2022_price_450",
     "C19:wind_1_3_w2014_price_200"
    ]
   },
@@ -7795,7 +7794,7 @@
   },
   "C19:wind_1_5_w2013_price_450": {
    "set": "S1",
-   "role": "held_back",
+   "role": "stored",
    "setting": {
     "wind_cap": 36000.0,
     "weather": "2013",
@@ -8245,7 +8244,7 @@
   },
   "C19:wind_1_3_w2022_price_450": {
    "set": "S1",
-   "role": "held_back",
+   "role": "stored",
    "setting": {
     "wind_cap": 31200.0,
     "weather": "2022",
@@ -10034,7 +10033,7 @@
  },
  "settings_about": "Each system: its constraint set, its role (stored: a candidate the estimator re-prices; held_back: never a candidate, used only to measure the estimator's error), and the slider setting it was solved at (null where it changed a price no slider has, such as C07's system strength cost; such a system is still a candidate, but cannot be priced at its own setting). Setting keys: scripts/slider_prices.py. nuclear_cost is in $/MW. Feasibility: a system is a candidate in its own set and in the set that only relaxes it (S0 in S1, S2 in S3).",
  "stored_since": {
-  "about": "Every run that was kept aside to test the estimate and stored since, with the error in the cost shown that was recorded while it was aside (accuracy-1.json at the time). These count in how many runs tested the estimate. Batches P31, P32 and P33 are also worked out again, each left out in turn; thirteen weather runs of 19 to 25 December 2026 can't be, as the page would not offer those years without them.",
+  "about": "Every run that was kept aside to test the estimate and stored since, with the error in the cost shown that was recorded while it was aside (accuracy-1.json at the time). These count in how many runs tested the estimate. Batches P31, P32 and P33 are also worked out again, each left out in turn; fifteen weather runs of 19 to 25 December 2026 can't be, as the page would not offer those years without them.",
   "error_reported": {
    "C08:2017_price_100": 0.011382,
    "C08:2019_price_50": 0.000418,
@@ -10057,7 +10056,9 @@
    "C19:wind_1_5_w2016_price_400": 0.01708,
    "C19:wind_1_5_w2019_price_350": -0.012552,
    "C19:wind_1_5_w2024_price_350": -0.009627,
-   "C19:wind_1_3_w2017_price_350": -0.013724
+   "C19:wind_1_3_w2017_price_350": -0.013724,
+   "C19:wind_1_5_w2013_price_450": -0.009588,
+   "C19:wind_1_3_w2022_price_450": -0.010706
   }
  }
 }

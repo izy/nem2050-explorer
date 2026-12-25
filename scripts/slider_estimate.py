@@ -468,8 +468,83 @@ def estimate(book: dict, systems: dict, setting: dict, leave_out: str | None = N
     return best, which
 
 
+# The cost shown at a carbon price between two solved ones. The total cost (carbon payments included) is estimated within
+# about 0.1%, but the cost shown leaves the payments out, and near a price where the grid changes, grids with almost the
+# same total differ by several per cent in it. The total itself says where between them the answer lies: each extra dollar
+# a tonne adds a dollar for every tonne still emitted, so how fast the total rises between the two prices is the average
+# emissions there. Emissions only fall as the price rises, from the lower price's to the higher price's, so a curve that
+# falls from one to the other with that average gives the emissions at the price asked for, and the cost shown is the
+# total less the payments on them. "Solved prices" are those of the stored grids with the same wind limit, weather year
+# and first plants (built or not) and nothing else moved. sliders.js betweenPrices is the same rule.
+def price_key(setting: dict) -> str:
+    cap = setting.get("wind_cap")
+    return f"{'' if cap is None else format(float(cap), 'g')}|{setting.get('weather') or '2011'}|{1 if setting.get('nuclear') else 0}"
+
+
+def solved_prices(systems: dict) -> dict:
+    """The carbon prices solved for each wind limit, weather year and nuclear choice with the other sliders at CSIRO's settings."""
+    out: dict = {}
+    for sy in systems.values():
+        st = sy.get("setting")
+        if sy["role"] == "stored" and st and (st.get("carbon") or 0) > 0 and st.get("nuclear") in (None, "csiro") and not others_moved(st):
+            out.setdefault(price_key(st), set()).add(float(st["carbon"]))
+    return {k: sorted(v) for k, v in sorted(out.items())}
+
+
+_SP_CACHE: dict = {}
+
+
+def prices_beside(systems: dict, setting: dict) -> tuple[float, float] | None:
+    """The solved prices on either side of this setting's carbon price (None: it is one of them, or outside them)."""
+    c = setting.get("carbon")
+    if not c:
+        return None
+    k = id(systems)
+    if k not in _SP_CACHE or _SP_CACHE[k][0] is not systems:
+        _SP_CACHE[k] = (systems, solved_prices(systems))
+    ps = _SP_CACHE[k][1].get(price_key(setting), [])
+    if c in ps or not ps or c < ps[0] or c > ps[-1]:
+        return None
+    return max(p for p in ps if p < c), min(p for p in ps if p > c)
+
+
+def between_prices(c: float, low: tuple, high: tuple, demand: float) -> float:
+    """The cost shown at price c, from (price, total cost, cost shown, the coal price restatement) at the solved prices beside it."""
+    (p1, t1, r1, k1), (p2, t2, r2, k2) = low, high
+    e1, e2 = (t1 - r1 * demand - k1) / p1, (t2 - r2 * demand - k2) / p2
+    h, t = p2 - p1, (c - p1) / (p2 - p1)
+    if e1 - e2 <= 1e-9 * abs(e1):  # no fall in emissions to go by (nearly level, at low prices): a straight line
+        return r1 + (r2 - r1) * t
+    m = min(0.98, max(0.02, ((t2 - t1) / h - e2) / (e1 - e2)))
+    if m >= 0.5:  # the emissions fall late: near the higher price
+        a = m / (1 - m)
+        fall, area = 1 - t ** a, t - t ** (a + 1) / (a + 1)
+    else:
+        b = (1 - m) / m
+        fall, area = (1 - t) ** b, (1 - (1 - t) ** (b + 1)) / (b + 1)
+    e = e2 + (e1 - e2) * fall
+    total = t1 + h * (e2 * t + (e1 - e2) * area) + t * (t2 - t1 - h * (e2 + (e1 - e2) * m))
+    shown = (total - c * e - (k1 + (k2 - k1) * t)) / demand
+    return min(max(r1, r2), max(min(r1, r2), shown))
+
+
 def estimate_reported(book: dict, systems: dict, setting: dict, leave_out: str | None = None) -> tuple[float, float, str]:
-    """The estimate as the page shows it: the cheapest system's total cost, and its cost as CSIRO reports it."""
+    """The estimate as the page shows it: the cheapest system's total cost, and the cost as CSIRO reports it (at a carbon
+    price between two solved ones, from how fast the total rises between them)."""
+    total, rep, which = estimate_at(book, systems, setting, leave_out)
+    beside = prices_beside(systems, setting) if which is not None and leave_out is None else None
+    if beside is None:
+        return total, rep, which
+    ends = []
+    for p in beside:
+        t, r, w = estimate_at(book, systems, dict(setting, carbon=p))
+        ends.append((p, t, r, systems[w]["sums"]["coal_gj"] * (book["levers"]["coal_price_solved"] - book["levers"]["coal_price_reported"])))
+    year = str(setting.get("weather") or "2011")
+    return total, between_prices(setting["carbon"], *ends, 1.0 if year == "2011" else weather_demand()[year]), which
+
+
+def estimate_at(book: dict, systems: dict, setting: dict, leave_out: str | None = None) -> tuple[float, float, str]:
+    """The cheapest system's total cost and its cost as CSIRO reports it, each with the weather year's change."""
     total, which = estimate(book, systems, setting, leave_out)
     if which is None:  # no stored grid stands under this wind limit
         return None, None, None
@@ -547,6 +622,16 @@ def step_beside(book: dict, systems: dict, setting: dict, leave_out: tuple | fro
                 down = ((a0 - a) / (e - e0), r)
         beside += [r for _, r in (up, down) if r is not None]
     return max(abs(r / r0 - 1) for r in beside)
+
+
+BETWEEN_TOP = 0.01
+
+
+def margin_step(book: dict, systems: dict, setting: dict, leave_out: tuple | frozenset = ()) -> float:
+    """step_beside, but no more than BETWEEN_TOP between two solved prices with nothing else moved: the cost shown no longer
+    steps with the grid picked there, and every run kept aside at such settings was within that. sliders.js marginStep."""
+    step = step_beside(book, systems, setting, leave_out)
+    return min(step, BETWEEN_TOP) if prices_beside(systems, setting) is not None and not others_moved(setting) else step
 
 
 def kept_aside_gap(checks: dict, setting: dict) -> float | None:
@@ -863,7 +948,7 @@ def cmd_check(args) -> int:
     for cid, left in aside:
         sy, rest = systems[cid], rests[left]
         _, rep, which = estimate_reported(book, rest, sy["setting"])
-        gap, step = kept_aside_gap(out, sy["setting"]), step_beside(book, rest, sy["setting"])
+        gap, step = kept_aside_gap(out, sy["setting"]), margin_step(book, rest, sy["setting"])
         said = max(gap if gap is not None else out["summary"]["shown_worst"], step)
         err = published[cid] if cid in published else rep / sy["reported"] - 1
         out["closeness"].append({"system": cid, "stored_since": bool(left), "error_reported": err,
@@ -1050,6 +1135,8 @@ def cmd_page(args) -> int:
         "weather_carbon_top": max((v["setting"]["carbon"] for v in data["systems"].values() if v.get("setting") and weather_grid(v)
                                    and v["setting"].get("carbon") is not None and v["setting"].get("wind_cap") is None), default=None),
         "weather_wind_tops": weather_wind_tops(data["systems"]),
+        "solved_prices": solved_prices(data["systems"]),
+        "weather_demand": weather_demand(),
         # With another weather year and another slider moved, the page stops here until runs like batch P42's pass.
         "weather_moved_top": WEATHER_MOVED_TOP,
         "base_objective": data["systems"]["base"]["objective"],
