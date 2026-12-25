@@ -32,15 +32,15 @@ export const BOT_MODELS = {
 export const seesAll = (model) => { const p = BOT_MODELS[model]; return !!p && p.again <= p.in / 10; };
 const reading = (u, p) => (u.prompt_tokens - u.seen_tokens - (u.first_tokens || 0)) * p.in + u.seen_tokens * (p.again ?? p.in) + (u.first_tokens || 0) * (p.first ?? p.in);
 export const usd = (u) => { const p = BOT_MODELS[u.model]; return (reading(u, p) + u.completion_tokens * p.out) / 1e6; };
-export const BOT_MODEL = "@cf/deepseek-ai/deepseek-v4.1-flash-1214";
+export const BOT_MODEL = "anthropic/claude-haiku-5.5";
 
 export const BOT_TRY_PATH = "/api/bot-try";
-export const READER_MODEL = "@cf/openai/gpt-oss-120b";
+export const READER_MODEL = "openai/gpt-6-luna";   // from another maker than the writer
 export const X_LIMIT = 280;             // characters X allows
 export const LONGEST_QUESTION = 600;
-export const MOST_ROUNDS = 8;           // times the model is asked, for one question
+export const MOST_ROUNDS = 10;          // times the model is asked, for one question
 export const LONGEST_RESULT = 24000;    // characters of a tool's answer the model is given
-export const READER_DATA = 24000;       // and of all of them together, the reader
+export const READER_DATA = 80000;       // and of all of them together, the reader
 // What's said when there are no figures to give, by the kind of post. A post that asks nothing gets no reply.
 export const LINES = {
   not_in_data: "That isn't in the data I have. What is: link in bio.",
@@ -232,10 +232,12 @@ function knownDates(strings, question, nem) {
   // AEMO's notices write 01/01/2027 and 1445 hrs.
   const joined = [...strings, question, nem.date, nem.time].join("\n").replace(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/g, (a, d, m, y) => `${a} ${y}-${pad(m)}-${pad(d)}`)
     .replace(/\b([01]\d|2[0-4])([0-5]\d)\s*(?:hrs|hours)\b/gi, "$& $1:$2");
-  const q = question.toLowerCase();
+  const q = question.toLowerCase(), words = joined.toLowerCase();
+  const spelt = (y, m, d) => { const w = MONTHS[Number(m) - 1]; return !!w && [w, w.slice(0, 3)].some((x) => words.includes(`${d ? `${Number(d)} ` : ""}${x}${y ? ` ${y}` : ""}`)); };
   return {
     has: (iso, anyYear = false) => (anyYear ? new RegExp(`\\d{4}${iso}`).test(joined) : joined.includes(iso)) || (() => {
-      const [y, m, d] = iso.split("-");   // or the question says it in words
+      const [y, m, d] = iso.split("-");   // or the data or the question says it in words
+      if ((y || d) && spelt(y, m, d)) return true;
       const word = MONTHS[Number(m) - 1];
       return !!word && q.includes(word.slice(0, 3)) && (!y || q.includes(y)) && (!d || new RegExp(`\\b0?${Number(d)}(st|nd|rd|th)?\\b`).test(q));
     })(),
@@ -248,7 +250,7 @@ const escaped = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const significant = (v) => String(Math.abs(v)).replace(".", "").replace(/^0+|0+$/g, "").length;
 
 // The reply's problems, each in words the model can act on; none means the numbers stand.
-export function checkReply(reply, results, question, nem, longest = X_LIMIT) {
+export function checkReply(reply, results, question, nem, longest = X_LIMIT, notes = []) {
   const problems = [], text = tidy(reply && reply.text);
   if (!text) return ["The text is empty."];
   if ([...text].length > longest) problems.push(`The text is ${[...text].length} characters; the most is ${longest}. Leave out all but the main figure.`);
@@ -259,7 +261,9 @@ export function checkReply(reply, results, question, nem, longest = X_LIMIT) {
   for (const f of Array.isArray(reply.figures) ? reply.figures : []) {
     const shown = String((f && f.shown) || ""), value = Number(f && f.value), words = String((f && f.field) || "").toLowerCase().split(/[^a-z0-9_]+/).filter(Boolean);
     if (!/\d/.test(shown)) continue;            // "none", "nil"
-    const same = numbers.filter((x) => Math.abs(x.value - value) <= 1e-9 * Math.max(1, Math.abs(value)));
+    let same = numbers.filter((x) => Math.abs(x.value - value) <= 1e-9 * Math.max(1, Math.abs(value)));
+    // Listed already rounded (55.7 for 55.686): the number it's a rounding of, if that's under the field named.
+    if (!same.length && significant(value) >= 2) same = numbers.filter((x) => x.path.some((k) => words.includes(k)) && Math.sign(x.value) === Math.sign(value) && Math.abs(x.value - value) <= 0.5 * 10 ** -(String(value).split(".")[1] || "").length + 1e-9);
     // The field has to be the one named, unless the number is long enough to be known by itself.
     const there = same.filter((x) => x.path.some((k) => words.includes(k)));
     const found = there.length ? there : significant(value) >= 3 ? same : [];
@@ -271,7 +275,7 @@ export function checkReply(reply, results, question, nem, longest = X_LIMIT) {
   // Names with a number in them (Hornsdale 2, BW01), as the data writes them, aren't figures.
   let rest = text;
   for (const s of new Set(strings.map(tidy).filter((x) => x.length <= 60 && /[A-Za-z]/.test(x) && /\d/.test(x)))) rest = rest.split(s).join(" ");
-  const { left, problems: dates } = takeDates(rest, knownDates(strings, question, nem));
+  const { left, problems: dates } = takeDates(rest, knownDates([...strings, ...notes], question, nem));
   problems.push(...dates);
   const plain = left.replace(/(\d),(?=\d{3})/g, "$1"), said = strings.map(tidy).join("\n");
   for (const m of plain.matchAll(/(?<![A-Za-z\d.])(?:(?<!\d)-)?\$?-?\d+(?:\.\d+)?/g)) {
@@ -299,11 +303,15 @@ const VERDICT = { type: "function", function: { name: "verdict", description: "G
     problem: { type: "string", description: "If not correct: what's wrong, in one sentence, with the right figure if the data has it. Otherwise empty." } } } } };
 
 export function readerMessages(question, text, results, nem, report = false) {
-  let data = JSON.stringify(results);
-  if (data.length > READER_DATA) data = `${JSON.stringify(results.map((r) => { const { definitions, ...x } = r; return x; })).slice(0, READER_DATA)} (cut short here)`;
+  // The sums first, then the newest answers: what the reply most likely rests on is never what's cut.
+  const inOrder = [...results.filter((r) => r.calculated), ...results.filter((r) => !r.calculated).reverse()];
+  let data = JSON.stringify(inOrder);
+  if (data.length > READER_DATA) data = JSON.stringify(inOrder.map((r) => { const { definitions, ...x } = r; return x; }));
+  if (data.length > READER_DATA) data = `${data.slice(0, READER_DATA)} (cut short here)`;
   return [{ role: "system", content: [
     "You check a short reply about Australia's National Electricity Market before it's posted. Use only the data given, never your memory.",
     "Look for: a figure given for the wrong state, station, fuel, date or measure; a wrong unit; more, less, highest, last or cheapest where the data says otherwise; one state's figure given as the whole market's; a reason the data doesn't give; an answer to a different question from the one asked.",
+    "\"calculated\" entries are sums done exactly by code on the data's own numbers. They count as data; check only that they add up the right things. A share or total that's really of something else is wrong.",
     "Rounding is fine at any level ($70.81 as $71, 64.97 as 65, 9.87 million as 9.9 million): never fail a reply for it. So is leaving things out, and saying which part of the question the data can't answer. If the data was cut short, don't fail a statement only because you can't see it. Prices, averages and notices needn't be explained. Fail it only for something that would mislead the reader.",
     report ? "The question asks for more than fits in a post. The reply only has to give a main figure or two; a line after it says how to get the rest. Don't fail it for being short or for not being the list, chart or report asked for." : "",
     `It is ${nem.time} on ${nem.weekday} ${nem.date}, NEM time. Finish by calling verdict.`].filter(Boolean).join("\n") },
@@ -372,6 +380,7 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
     return readModel(out);
   };
   let problems = [], misread = 0;
+  const notes = new Set();
   for (let round = 0; round < MOST_ROUNDS; round++) {
     const { calls, text } = await ask(messages, [...[...open].map((n) => tools.get(n)), ...(all ? [] : [OPEN(names)]), CALCULATE, SEND], model);
     if (!calls.length) {
@@ -388,7 +397,7 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
         const kind = c.args.kind;
         if (kind in LINES) { trace.push({ reply: c.args }); return done({ ok: false, why: kind, text: LINES[kind] }); }
         const tail = kind === "report" ? ` ${REPORT_LINE}` : "";
-        problems = checkReply(c.args, results, question, nem, X_LIMIT - tail.length);
+        problems = checkReply(c.args, results, question, nem, X_LIMIT - tail.length, [...notes]);
         const said = tidy(c.args.text);
         if (!problems.length) {
           let v = null;
@@ -403,7 +412,7 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
         trace.push({ reply: c.args, problems });
         if (!problems.length) return done({ ok: true, why: kind, text: said + tail, figures: c.args.figures });
         if (misread >= 3) return done({ ok: false, why: "failed the second reading", problems, text: null });
-        answer = { not_sent: problems, next: "Fix these and call send_reply again. Use a tool first if a figure is missing." };
+        answer = { not_sent: problems, next: `Fix these and call send_reply again. Use a tool first if a figure is missing. If the post asks for more than fits, such as a list or a chart, make it kind report.${round >= MOST_ROUNDS - 3 ? " Few goes are left: give the main figure only." : ""}` };
       } else if (c.name === "open_tools") {
         const wanted = (Array.isArray(c.args.names) ? c.args.names : []).filter((x) => tools.has(x)).slice(0, 4);
         wanted.forEach((x) => open.add(x));
@@ -421,7 +430,7 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
       } else {
         const args = withoutNulls(c.args);
         try { answer = forModel(await call(c.name, args)); } catch { answer = { error: "That tool failed just now. Try once more, or another way." }; }
-        if (!answer.error) results.push(answer);
+        if (!answer.error) { results.push(answer); notes.add(tools.get(c.name).function.description); }
         trace.push({ tool: c.name, args, ...(answer.error ? { error: clip(answer.error, 200) } : { size: JSON.stringify(answer).length }) });
       }
       messages.push({ role: "tool", tool_call_id: c.id, name: c.name, content: JSON.stringify(answer) });
@@ -444,8 +453,8 @@ export async function serveBotTry(request, env, ctx, now = Date.now()) {
   if (body.length > 4096) return json(413, { error: "Too large" });
   let asked;
   try { asked = JSON.parse(body); } catch { return json(400, { error: "Not JSON" }); }
-  const model = asked && asked.model ? asked.model : BOT_MODEL;
-  if (!asked || typeof asked.question !== "string" || !BOT_MODELS[model]) return json(400, { error: "A question, and a model on the list" });
+  const model = asked && asked.model ? asked.model : BOT_MODEL, reader = asked && asked.reader ? asked.reader : READER_MODEL;
+  if (!asked || typeof asked.question !== "string" || !BOT_MODELS[model] || !BOT_MODELS[reader]) return json(400, { error: "A question, and a model on the list" });
   if (!env.AI) return json(503, { error: "No AI here" });
   const started = Date.now();
   const ai = async (messages, tools, using) => {
@@ -459,8 +468,8 @@ export async function serveBotTry(request, env, ctx, now = Date.now()) {
     return out;
   };
   try {
-    const r = await answerQuestion(asked.question, { ai, now, model, call: (name, args) => runTool(env, name, args, now, ctx) });
-    return json(200, { model, ...r, usd: r.usage.reduce((a, u) => a + usd(u), 0), ms: Date.now() - started });
+    const r = await answerQuestion(asked.question, { ai, now, model, reader, call: (name, args) => runTool(env, name, args, now, ctx) });
+    return json(200, { model, reader, ...r, usd: r.usage.reduce((a, u) => a + usd(u), 0), ms: Date.now() - started });
   } catch (e) {
     return json(e && e.message === "budget" ? 429 : 502, { model, error: e && e.message === "budget" ? "The trial's budget is used" : `The model failed: ${clip(String((e && e.message) || e), 300)}`, ms: Date.now() - started });
   }
