@@ -143,7 +143,7 @@ export async function outsideCheck(env, now = Date.now(), { dev = false, test = 
 
 // POST /health/alert-email from the monitor workflow: { state: alert|cleared|test, kind, title, text, page, issue, issue_url },
 // or { state: ran } once a check has finished.
-export async function serveAlertEmail(request, env, { dev = false, now = Date.now(), fetcher = fetch, keys = null, hourly = null } = {}) {
+export async function serveAlertEmail(request, env, { dev = false, now = Date.now(), fetcher = fetch, keys = null, dailyUsage = null } = {}) {
   if (request.method !== "POST") return json(405, { error: "POST only" });
   const url = new URL(request.url);
   const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
@@ -164,8 +164,8 @@ export async function serveAlertEmail(request, env, { dev = false, now = Date.no
     const r = await outsideCheck(env, now, { dev, test: true });
     return r ? json(r.status, r) : json(503, { error: "email not set up" });
   }
-  if (a.state === "test" && a.kind === "hourly_usage" && hourly) {
-    const r = await hourly(env, now, { dev, test: true });
+  if (a.state === "test" && a.kind === "daily_usage" && dailyUsage) {
+    const r = await dailyUsage(env, now, { dev, test: true });
     return r ? json(r.status, r) : json(503, { error: "email not set up" });
   }
   return json(...await deliver(env, a, { dev, now }));

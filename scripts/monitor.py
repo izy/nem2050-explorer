@@ -336,10 +336,10 @@ def main(argv=None) -> int:
     if not token:
         print("::error::GITHUB_TOKEN is missing", flush=True)
         return 2
-    if a.test == "hourly_usage":   # the data site's hourly usage email, once, now (nemdata/src/hourly.js)
+    if a.test == "daily_usage":   # the data site's daily usage email, once, now (nemdata/src/usagemail.js)
         base = DEV_DATA if os.environ.get("GITHUB_REF") == "refs/heads/dev" else DATA
-        said = tell(f"{base}/health/alert-email", {"state": "test", "kind": "hourly_usage", "title": "Hourly usage"}, identity_token(f"{base}/health/alert-email"))
-        print(f"hourly usage email: {'sent' if said.get('sent') else said}", flush=True)
+        said = tell(f"{base}/health/alert-email", {"state": "test", "kind": "daily_usage", "title": "Daily usage"}, identity_token(f"{base}/health/alert-email"))
+        print(f"daily usage email: {'sent' if said.get('sent') else said}", flush=True)
         return 0 if said.get("sent") else 1
     test_kinds = KINDS if a.test == "all" else [k for k in a.test.split(",") if k in KINDS]
     if a.test and not test_kinds:
