@@ -82,10 +82,20 @@ out.noVerdict = await run([open, get, right], [{ response: "Looks fine" }]);
 out.report = await run([open, get, reply("Queensland averaged $108/MWh on 24 December.", [f("$108", 107.97, "average_price")], "report")]);
 out.sumsFirst = b.readerMessages("q", "x", [{ answer: { a: 1 } }, { answer: { b: 2 } }, { calculated: { result: 3 } }], nem)[1].content;
 out.reportRules = b.readerMessages("a report", "x", DATA, nem, true)[0].content;
-out.kinds = Object.fromEntries(await Promise.all(Object.keys(b.LINES).map(async (k) => [k, await run([reply("something rude", [], k)])])));
+out.kinds = Object.fromEntries(await Promise.all(Object.keys(b.LINES).map(async (k) => [k, await run([reply(k === "not_in_data" ? "" : "something rude", [], k)])])));
 out.chatty = await run([{ response: "It was about $108." }]);
 out.noQuestion = await run([get], [yes], "@NEMdata");
 out.lines = b.LINES;
+out.lacking = await run([reply("I don't have planned outages. I do have what each unit is putting out.", [], "not_in_data")]);
+out.lackingRefused = await run([reply("I don't have prices.", [], "not_in_data")], [no]);
+{ // The trading day: 4 am to 4 am, weighted by demand, from two calendar days.
+  const seen = [], t = (h, p, d) => ({ interval_ending: h, price: p, demand: d });
+  const call = async (name, a) => { seen.push([a.region, a.date, a.start, a.end]); return { structuredContent: { answer: { intervals: a.start === "04:00" ? [t("04:05", 10, 6000), t("04:10", 40, 12000), t("04:15", null, 1)] : [t("00:05", 100, 6000)] } } }; };
+  const at = (iso) => Date.parse(iso);
+  out.day = await b.tradingDay({}, call, at("2026-12-25T10:00:00Z")); out.daySeen = seen.length;
+  out.afterMidnight = await b.tradingDay({ region: "nsw" }, call, at("2026-12-25T16:00:00Z"));
+  out.dayBad = [await b.tradingDay({ trading_day: "2027-01-01" }, call, at("2026-12-25T10:00:00Z")), await b.tradingDay({ region: "wa" }, call, at("2026-12-25T10:00:00Z"))];
+}
 out.sums = { total: b.calculate({ what: "wind and gas", sum: "total", numbers: [7924411, 1728507] }, DATA), change: b.calculate({ what: "x", sum: "percent_change", numbers: [53.64, 70.6] }, DATA),
   share: b.calculate({ what: "x", sum: "share_percent", numbers: [1728507, 7924411] }, DATA), invented: b.calculate({ what: "x", sum: "total", numbers: [7924411, 12] }, DATA), three: b.calculate({ what: "x", sum: "difference", numbers: [53.64, 70.6, 77.93] }, DATA) };
 out.summed = await run([open, get, say("calculate", { what: "wind and gas", sum: "total", numbers: [7924411, 1728507] }), reply("Wind and gas made 9.7 million MWh.", [f("9.7 million MWh", 9652918, "result")])]);
@@ -211,6 +221,20 @@ class Bot(unittest.TestCase):
             self.assertAlmostEqual(r["body"]["usd"], 2 * (100 * 0.1 + 900 * 0.01 + 20 * 0.5) / 1e6)
         self.assertEqual(len(self.out["spent"]), 4)
         self.assertAlmostEqual(sum(self.out["spent"]), 4 * (100 * 0.1 + 900 * 0.01 + 20 * 0.5) / 1e6, msg="the shared count has what it cost")
+
+    def test_what_isnt_held_says_what_is(self):
+        self.assertEqual(self.out["lacking"]["text"], "I don't have planned outages. I do have what each unit is putting out.")
+        self.assertIn("Tools:", self.out["lacking"]["read"][0][1], "checked against the list of tools")
+        self.assertEqual(self.out["lackingRefused"]["text"], self.out["lines"]["not_in_data"], "the plain line when the second reading won't have it")
+
+    def test_the_trading_day(self):
+        a = self.out["day"]["answer"]
+        self.assertEqual([a["trading_day"], a["from"], len(a["regions"]), self.out["daySeen"]], ["2026-12-25", "2026-12-25T04:00", 6, 5])
+        self.assertEqual(a["regions"][0]["volume_weighted_price"], 30, "(10 x 6,000 + 40 x 12,000) / 18,000")
+        self.assertEqual([a["regions"][0]["average_price"], a["regions"][5]["region"], a["regions"][5]["volume_weighted_price"], a["finished"]], [25, "the NEM", 30, False])
+        late = self.out["afterMidnight"]["answer"]
+        self.assertEqual([late["trading_day"], late["to"], late["regions"][0]["volume_weighted_price"], len(late["regions"])], ["2026-12-25", "2026-12-26T00:05", 47.5, 1], "at 2 am it's still the day before's")
+        self.assertTrue(all("error" in x for x in self.out["dayBad"]))
 
     def test_sums_are_done_by_code_on_the_datas_own_numbers(self):
         s = self.out["sums"]

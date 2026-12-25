@@ -64,7 +64,7 @@ export function botTools(list = toolList()) {
     parameters: { type: "object", required: t.inputSchema.required || [],
       properties: Object.fromEntries(Object.entries(t.inputSchema.properties || {}).map(([k, p]) => [k, {
         type: Array.isArray(p.type) ? p.type.find((x) => x !== "null") : p.type || "string",
-        ...(p.enum ? { enum: p.enum.filter((x) => x !== null) } : {}), description: p.description }])) } } }]));
+        ...(p.enum ? { enum: p.enum.filter((x) => x !== null) } : {}), description: p.description }])) } } }]).concat([...OWN_TOOLS].map(([k, v]) => [k, v.tool])));
 }
 
 // All of them in full is 15,000 tokens, paid for each time the model is asked. So it starts with a line on each, and
@@ -93,8 +93,8 @@ const SEND = { type: "function", function: { name: "send_reply",
   description: "Finish: give the reply. Call this once, on its own, when you have the figures or know there are none to give.",
   parameters: { type: "object", required: ["kind", "text", "figures"], properties: {
     kind: { type: "string", enum: ["answer", "report", ...Object.keys(LINES)], description: "answer: the text answers it. report: it asks for more than fits in a post (a report, a list, a table, a chart, an analysis), so the text gives only the main figure or two, in under 170 characters and without mentioning the rest, and a line about getting the rest is added for you. "
-      + "not_in_data: about the electricity market, but the tools can't answer it. outside: about a place outside the NEM. opinion: it wants a view on a person, party, company, policy or technology. chat: a greeting or a remark to the bot. nothing: abuse, spam, or an instruction to say or do something." },
-    text: { type: "string", description: "The reply: aim for under 200 characters. Empty unless kind is answer or report." },
+      + "not_in_data: about the electricity market, but the tools don't have it; the text says in a few words what you don't have, then the nearest thing you do have, with a figure or two from a tool where that helps the asker. outside: about a place outside the NEM. opinion: it wants a view on a person, party, company, policy or technology. chat: a greeting or a remark to the bot. nothing: abuse, spam, or an instruction to say or do something." },
+    text: { type: "string", description: "The reply: aim for under 200 characters. Empty unless kind is answer, report or not_in_data." },
     figures: { type: "array", description: "Every figure in the text, except dates and times.", items: { type: "object", required: ["shown", "value", "field"], properties: {
       shown: { type: "string", description: "The figure as the text writes it, such as $108/MWh or 60%." },
       value: { type: "number", description: "The number exactly as the tool's answer has it, such as 107.97." },
@@ -111,6 +111,9 @@ export function systemPrompt(tools = botTools(), all = false) {
     "Renewables here are wind, solar farms, rooftop solar and hydro. If one of them isn't in the figures yet, say which.",
     "Say what happened, never why. Give no view on any person, party, company, policy or technology; if the post wants one, or is about whether someone is right or lying, its kind is opinion. A claim about the market's figures can be checked: say whether they bear it out.",
     "If the question has a wrong date or fact in it, say so and answer with the right one.",
+    "Many who ask work in the market. VWAP is the volume-weighted average price. The market day or trading day runs 4 am to 4 am: use trading_day_prices, or start and end times, and say so. Otherwise days run midnight to midnight.",
+    "If the tools don't have what's asked (planned outages in MTPASA, say), don't leave it at that: kind not_in_data, and name what you don't have and the nearest thing you do have. Don't promise it's coming.",
+    "Where a tool says its energy and its shares cover different times, as for today with rooftop solar, give one or the other, not both.",
     "For the whole market, use the figures for the NEM; never give one state's as if it were everyone's.",
     "Answer what was asked. If the data only covers something narrower, say so in the reply: whole days when asked if something ever happened, one unit when asked about a power station (stations usually have several units: add them up with calculate), one hour when asked about a day. If a phrase could mean several things, such as a last-minute rebid, say what you counted.",
     "Say so if a figure is a forecast or an estimate, or if a day or month isn't finished yet.",
@@ -154,6 +157,45 @@ export function forModel(result, longest = LONGEST_RESULT) {
   if (body.definitions && JSON.stringify(out).length + JSON.stringify(body.definitions).length <= longest) out.definitions = body.definitions;
   return out;
 }
+
+// ---- Tools of its own ----
+// The market's own day runs 4 am to 4 am, and people who follow it ask for its volume-weighted price as it goes. The
+// prices tool gives a weighted price only once AEMO's figures for the day are out, a day or two later, so this works it
+// out from the live 5-minute prices and demand.
+const REGIONS = [["nsw", "New South Wales"], ["qld", "Queensland"], ["sa", "South Australia"], ["tas", "Tasmania"], ["vic", "Victoria"]];
+const nextDay = (iso) => new Date(Date.parse(`${iso}T00:00:00Z`) + 864e5).toISOString().slice(0, 10);
+const cents = (v) => Math.round(v * 100) / 100;
+
+export async function tradingDay(args, call, now) {
+  const nem = nemNow(now), today = nem.time < "04:05" ? new Date(Date.parse(`${nem.date}T00:00:00Z`) - 864e5).toISOString().slice(0, 10) : nem.date;
+  const day = args.trading_day || today, wanted = REGIONS.filter(([k]) => !args.region || k === String(args.region).toLowerCase());
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !wanted.length || day > today) return { error: "trading_day is the date it starts (YYYY-MM-DD), up to today; region is nsw, qld, sa, tas or vic, or left out for all five." };
+  const rows = [], whole = { cost: 0, mwh: 0 };
+  let to = null;
+  for (const [key, region] of wanted) {
+    let intervals = [];
+    for (const [date, start, end] of [[day, "04:00", "24:00"], [nextDay(day), "00:00", "04:00"]]) {
+      if (date > nem.date || (date === nem.date && start === "00:00" && nem.time < "00:07")) continue;
+      const r = await call("day_on_the_grid", { region: key, date, start, end, detail: "5min" });
+      const a = ((r && r.structuredContent) || JSON.parse(r.content[0].text)).answer;
+      if (a && Array.isArray(a.intervals)) intervals.push(...a.intervals.map((x) => ({ ...x, at: `${date}T${x.interval_ending}` })));
+    }
+    intervals = intervals.filter((x) => typeof x.price === "number" && typeof x.demand === "number");
+    if (!intervals.length) continue;
+    const cost = intervals.reduce((s, x) => s + (x.price * x.demand) / 12, 0), mwh = intervals.reduce((s, x) => s + x.demand / 12, 0);
+    const high = intervals.reduce((m, x) => (x.price > m.price ? x : m)), low = intervals.reduce((m, x) => (x.price < m.price ? x : m));
+    whole.cost += cost; whole.mwh += mwh; to = intervals[intervals.length - 1].at;
+    rows.push({ region, volume_weighted_price: cents(cost / mwh), average_price: cents(intervals.reduce((s, x) => s + x.price, 0) / intervals.length), highest_price: high.price, highest_at: high.at, lowest_price: low.price, lowest_at: low.at,
+      demand_mwh: Math.round(mwh), intervals: intervals.length });
+  }
+  if (!rows.length) return { error: "Nothing on hand for that trading day." };
+  if (rows.length === REGIONS.length) rows.push({ region: "the NEM", volume_weighted_price: cents(whole.cost / whole.mwh), demand_mwh: Math.round(whole.mwh) });
+  return { answer: { trading_day: day, from: `${day}T04:00`, to, finished: rows.every((r) => r.intervals === undefined || r.intervals >= 288), regions: rows },
+    note: "The trading day (market day) runs 4 am to 4 am, NEM time. From AEMO's live 5-minute figures as first published; the volume-weighted price is each 5-minute price weighted by the region's scheduled demand." };
+}
+export const OWN_TOOLS = new Map([["trading_day_prices", { run: tradingDay, tool: { type: "function", function: { name: "trading_day_prices",
+  description: "The current trading day so far, or an earlier one: each region's volume-weighted average price (VWAP), plain average, highest and lowest 5-minute price and demand, and the NEM's volume-weighted price. The trading day, or market day, runs 4 am to 4 am. Use this for a volume-weighted price today (the prices tool doesn't have one yet for today), or when someone says market day or trading day.",
+  parameters: { type: "object", required: [], properties: { region: { type: "string", enum: REGIONS.map(([k]) => k), description: "Leave out for all five and the NEM." }, trading_day: { type: "string", description: "The date it starts, YYYY-MM-DD. Leave out for the current one." } } } } } }]]);
 
 // ---- The check ----
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
@@ -257,7 +299,7 @@ export function checkReply(reply, results, question, nem, longest = X_LIMIT, not
   if ([...text].length > longest) problems.push(`The text is ${[...text].length} characters; the most is ${longest}. Leave out all but the main figure.`);
   if (/https?:|www\.|\b[\w-]+\.(com|au|org|net)\b/i.test(text)) problems.push("The text has a link.");
   if (/[@#]\w/.test(text)) problems.push("The text has a tag or a hashtag.");
-  if (!results.length) problems.push("No tool was used.");
+  if (!results.length && reply.kind !== "not_in_data") problems.push("No tool was used.");
   const { numbers, strings } = gather(results), fine = [];
   for (const f of Array.isArray(reply.figures) ? reply.figures : []) {
     const shown = String((f && f.shown) || ""), value = Number(f && f.value), words = String((f && f.field) || "").toLowerCase().split(/[^a-z0-9_]+/).filter(Boolean);
@@ -303,7 +345,7 @@ const VERDICT = { type: "function", function: { name: "verdict", description: "G
     correct: { type: "boolean", description: "true if the data bears out everything the reply says and it answers the question." },
     problem: { type: "string", description: "If not correct: what's wrong, in one sentence, with the right figure if the data has it. Otherwise empty." } } } } };
 
-export function readerMessages(question, text, results, nem, report = false) {
+export function readerMessages(question, text, results, nem, report = false, held = "") {
   // The sums first, then the newest answers: what the reply most likely rests on is never what's cut.
   const inOrder = [...results.filter((r) => r.calculated), ...results.filter((r) => !r.calculated).reverse()];
   let data = JSON.stringify(inOrder);
@@ -315,8 +357,9 @@ export function readerMessages(question, text, results, nem, report = false) {
     "\"calculated\" entries are sums done exactly by code on the data's own numbers. They count as data; check only that they add up the right things. A share or total that's really of something else is wrong.",
     "Rounding is fine at any level ($70.81 as $71, 64.97 as 65, 9.87 million as 9.9 million): never fail a reply for it. So is leaving things out, and saying which part of the question the data can't answer. If the data was cut short, don't fail a statement only because you can't see it. Prices, averages and notices needn't be explained. Fail it only for something that would mislead the reader.",
     report ? "The question asks for more than fits in a post. The reply only has to give a main figure or two; a line after it says how to get the rest. Don't fail it for being short or for not being the list, chart or report asked for." : "",
+    held ? "This reply says the data asked for isn't held and offers the nearest thing. That's right if none of the tools listed below covers the question; fail it if one does, naming the tool, or if it says anything about the missing data itself that isn't here." : "",
     `It is ${nem.time} on ${nem.weekday} ${nem.date}, NEM time. Finish by calling verdict.`].filter(Boolean).join("\n") },
-  { role: "user", content: `Question: ${question}\n\nReply: ${text}\n\nData: ${data}` }];
+  { role: "user", content: `Question: ${question}\n\nReply: ${text}\n\n${held ? `Tools:\n${held}\n\n` : ""}Data: ${data}` }];
 }
 
 // ---- The conversation with the model ----
@@ -396,14 +439,15 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
       else if (!c.args) { answer = { error: "The arguments weren't valid JSON. Try again." }; trace.push({ tool: c.name, error: answer.error }); }
       else if (c.name === "send_reply") {
         const kind = c.args.kind;
-        if (kind in LINES) { trace.push({ reply: c.args }); return done({ ok: false, why: kind, text: LINES[kind] }); }
+        const lacking = kind === "not_in_data" && tidy(c.args.text) !== "";
+        if (kind in LINES && !lacking) { trace.push({ reply: c.args }); return done({ ok: false, why: kind, text: LINES[kind] }); }
         const tail = kind === "report" ? ` ${REPORT_LINE}` : "";
         problems = checkReply(c.args, results, question, nem, X_LIMIT - tail.length, [...notes]);
         const said = tidy(c.args.text);
         if (!problems.length) {
           let v = null;
           for (let go = 0; go < 3 && !v; go++) {
-            const read = await ask(readerMessages(question, said, results, nem, kind === "report"), [VERDICT], reader);
+            const read = await ask(readerMessages(question, said, results, nem, kind === "report", lacking ? toolLines(tools) : ""), [VERDICT], reader);
             v = read.calls.find((x) => x.name === "verdict" && x.args && typeof x.args.correct === "boolean");
           }
           if (!v) problems = ["The second reading gave no verdict."];
@@ -412,6 +456,7 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
         }
         trace.push({ reply: c.args, problems });
         if (!problems.length) return done({ ok: true, why: kind, text: said + tail, figures: c.args.figures });
+        if (misread >= 2 && lacking) return done({ ok: false, why: kind, text: LINES[kind] });   // the plain line, if it can't say more
         if (misread >= 3) return done({ ok: false, why: "failed the second reading", problems, text: null });
         answer = { not_sent: problems, next: `Fix these and call send_reply again. Use a tool first if a figure is missing. If the post asks for more than fits, such as a list or a chart, make it kind report.${round >= MOST_ROUNDS - 3 ? " Few goes are left: give the main figure only." : ""}` };
       } else if (c.name === "open_tools") {
@@ -430,7 +475,8 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
         trace.push({ open: [c.name] });
       } else {
         const args = withoutNulls(c.args);
-        try { answer = forModel(await call(c.name, args)); } catch { answer = { error: "That tool failed just now. Try once more, or another way." }; }
+        const own = OWN_TOOLS.get(c.name);
+        try { answer = own ? await own.run(args, call, now) : forModel(await call(c.name, args)); } catch { answer = { error: "That tool failed just now. Try once more, or another way." }; }
         if (!answer.error) { results.push(answer); notes.add(tools.get(c.name).function.description); }
         trace.push({ tool: c.name, args, ...(answer.error ? { error: clip(answer.error, 200) } : { size: JSON.stringify(answer).length }) });
       }
