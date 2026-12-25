@@ -176,7 +176,7 @@ export function flowInWords(name, out) {
   const list = [a, ...(Array.isArray(a.interconnectors) ? a.interconnectors : [])];
   for (const x of list) { const w = say(x); if (w) x.which_way = w; }
   const rows = a.intervals || a.hourly_averages, last = Array.isArray(rows) ? [...rows].reverse().find((x) => typeof (x.flow ?? x.average_flow) === "number") : null;
-  if (last && a.from && a.to) { const f = last.flow ?? last.average_flow; a.newest_in_words = `${Math.abs(f)} MW from ${f >= 0 ? a.from : a.to} to ${f >= 0 ? a.to : a.from}, at ${last.interval_ending || last.hour_ending || "the newest reading"}`; }
+  if (last && a.from && a.to) { const f = last.flow ?? last.average_flow; a.newest_in_words = `${Math.abs(f)} MW from ${f >= 0 ? a.from : a.to} to ${f >= 0 ? a.to : a.from}, ${last.interval_ending ? `at ${last.interval_ending}` : `on average in the hour ending ${last.hour_ending}${a.live_so_far ? `, which may not be over: figures run ${a.live_so_far}` : ""}`}`; }
   return out;
 }
 
@@ -369,6 +369,8 @@ export function checkReply(reply, results, question, nem, longest = X_LIMIT, not
     // Listed already rounded (55.7 for 55.686): the number it's a rounding of, if that's under the field named.
     if (!same.length && (significant(value) >= 2 || numbers.some((x) => x.path[0] === "calculated"))) same = numbers.filter((x) => (x.path.some((k) => words.includes(k)) || x.path[0] === "calculated") && Math.sign(x.value) === Math.sign(value) && Math.abs(x.value - value) <= 0.5 * 10 ** -(String(value).split(".")[1] || "").length + 1e-9);
     // The field has to be the one named, unless the number is long enough to be known by itself.
+    // A fall or a flow the other way, given without its minus sign: which way it went is for the second reading.
+    if (!same.length && value > 0) same = numbers.filter((x) => x.value < 0 && Math.abs(x.value + value) <= Math.max(1e-9 * value, 0.051));
     const there = same.filter((x) => x.path.some((k) => words.includes(k)) || (x.path[0] === "calculated" && x.path[x.path.length - 1] === "result"));
     const found = there.length ? there : significant(value) >= 3 ? same : [];
     if (found.length) fine.push(...found);
