@@ -8,7 +8,7 @@
 // Nothing here posts anything: src/xbot.js does, for the X account. serveBotTry() is a trial on the development site only.
 
 import { LONGEST_MARK, MARKERS, markReply } from "./botmark.js";
-import { toolList, runTool } from "./mcp.js";
+import { LINK_LABELS, toolList, runTool } from "./mcp.js";
 import { CHART_TOOL, drawChart } from "./botchart.js";
 import { FACT_TOOL, aboutTheMarket } from "./botfacts.js";
 import { STATS_CHART, chartStats } from "./botstats.js";
@@ -23,6 +23,7 @@ export const BOT_MODELS = {
   // Other companies' models, through Cloudflare's AI Gateway and paid from credit bought there. "first" is the price of
   // text it's asked to remember.
   "anthropic/claude-haiku-5.5": { in: 0.1, out: 0.5, again: 0.01, first: 0.125 },
+  "anthropic/claude-sonnet-5.6": { in: 2, out: 10, again: 0.1, first: 2.5 },
   "openai/gpt-6-luna": { in: 0.1, out: 0.5, again: 0.01, first: 0.125 },
   "@cf/google/gemma-4-26b-a4b-it": { in: 0.1, out: 0.3, again: 0.05 },
   "@cf/mistralai/mistral-small-3.1-24b-instruct": { in: 0.351, out: 0.555 },
@@ -174,12 +175,12 @@ export function flowInWords(name, out) {
   if (!a || !["power_flows", "interconnector_flows"].includes(name)) return out;
   const say = (x) => (x && x.from && x.to ? `Above zero: from ${x.from} to ${x.to}. Below zero: from ${x.to} to ${x.from}, and the figure without its minus sign is how much.` : null);
   const list = [a, ...(Array.isArray(a.interconnectors) ? a.interconnectors : [])];
-  for (const x of list) { const w = say(x); if (w) x.which_way = w; }
+  for (const x of list) { const w = say(x), label = LINK_LABELS[String(x.interconnector || "").toLowerCase()]; if (w) x.which_way = w; if (label && !x.name) x.name = label; }
   const rows = a.intervals || a.hourly_averages, last = Array.isArray(rows) ? [...rows].reverse().find((x) => typeof (x.flow ?? x.average_flow) === "number") : null;
   if (last && a.from && a.to) { const f = last.flow ?? last.average_flow; a.newest_in_words = `${Math.abs(f)} MW from ${f >= 0 ? a.from : a.to} to ${f >= 0 ? a.to : a.from}, ${last.interval_ending ? `at ${last.interval_ending}` : `on average in the hour ending ${last.hour_ending}${a.live_so_far ? `, which may not be over: figures run ${a.live_so_far}` : ""}`}`; }
   if (last && typeof last.flow === "number" && typeof last.export_limit === "number" && typeof last.import_limit === "number") {
     const { flow: f, export_limit: e, import_limit: m } = last;
-    a.newest_limit_in_words = !e && !m ? "AEMO's limits are zero both ways: it can carry nothing, so it is held at its limit" : f >= e - 1 ? `at its limit towards ${a.to}` : f <= m + 1 ? `at its limit towards ${a.from}` : `not at a limit: it could carry up to ${e} MW towards ${a.to}, or ${Math.abs(m)} MW towards ${a.from}`;
+    a.newest_limit_in_words = !e && !m ? "AEMO's limits are zero both ways: it can carry nothing just now, so say that instead of calling it maxed out or not at a limit" : f >= e - 1 ? `at its limit towards ${a.to}` : f <= m + 1 ? `at its limit towards ${a.from}` : `not at a limit: it could carry up to ${e} MW towards ${a.to}, or ${Math.abs(m)} MW towards ${a.from}`;
   }
   return out;
 }
@@ -298,8 +299,8 @@ export const OWN_TOOLS = new Map([["fleet_capacity_factor", { run: fleetCapacity
 
 // ---- The check ----
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
-const REGION_WORDS = { "New South Wales": /\bNSW\b|New South Wales|New South Welsh/i, Queensland: /\bQld\b|Queensland/i, Victoria: /\bVic\b|Victoria/i,
-  "South Australia": /\bSA\b|South Australia/i, Tasmania: /\bTas\b|Tasmania/i };
+const REGION_WORDS = { "New South Wales": /\bNSW1?\b|New South Wales|New South Welsh/i, Queensland: /\bQld1?\b|Queensland/i, Victoria: /\bVic1?\b|Victoria/i,
+  "South Australia": /\bSA1?\b|South Australia/i, Tasmania: /\bTas1?\b|Tasmania/i };
 
 // Every number in the tools' answers with the names above it (its field, the field's parents, its column) and the region
 // it's for; and every string.
