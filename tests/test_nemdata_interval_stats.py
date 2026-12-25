@@ -43,6 +43,8 @@ out.since = await ask({ measure: "price", region: "nsw", from: "2026-12-25 23:00
 out.limit = await ask({ measure: "at_limit", link: "QNI", from: "2026-12-01", to: "2026-12-01", only_when: "coal share of demand nsw > 10" });
 out.daily = await ask({ measure: "price", region: "nsw", from: "2026-12-01", to: "2026-12-24", top: "3 highest price", top_by: "one_a_day" });
 out.sunday = await ask({ measure: "price", region: "nsw", from: "2026-12-01", to: "2026-12-14", days: "sundays" });
+out.gap = await ask({ measure: "price", region: "nsw", from: "2026-12-01", to: "2026-12-01", only_when: "price_gap nsw qld > 5" });
+out.apart = await ask({ measure: "price", region: "nsw", from: "2026-12-01", to: "2026-12-01", only_when: "price_gap_either_way nsw qld > 20" });
 out.bad = []; for (const a of [{ measure: "vibes" }, { measure: "price", hours: "evening" }, { measure: "price", only_when: "sunny" }, { measure: "output" }, { measure: "net_imports", region: "nem" }]) out.bad.push((await ask({ from: "2026-12-01", ...a })).error);
 const c = await chartStats({ kind: "bars", inputs: { measure: "price", region: "nsw, qld", from: "2026-12-01", to: "2026-12-04", group_by: "day" }, title: "Prices <b>" }, call);
 out.chart = { bars: (c.chart.svg.match(/<rect /g) || []).length, alt: c.chart.alt, rows: c.answer.rows.length, bad: (await chartStats({ kind: "bars", plot: "vibes", inputs: { measure: "price", region: "nsw", from: "2026-12-01" } }, call)).error };
@@ -93,6 +95,10 @@ class IntervalStats(unittest.TestCase):
         self.assertEqual(self.row("sunday")["days"], 2)
         self.assertEqual({k: v for k, v in self.row("limit").items() if "limit" in k}, {"hours_at_limit": 3, "hours_at_limit_towards_qld": 3, "hours_at_limit_towards_nsw": 0, "share_of_time_at_limit_pct": 12.5})
         self.assertEqual(self.out["limit"]["counted_only_when"], ["coal as a percentage of demand in New South Wales above 10"])
+
+    def test_a_gap_one_way_and_either_way(self):
+        self.assertEqual((self.row("gap")["hours"], self.row("apart")["hours"]), (2, 22), "NSW is dearer by $10 at midday, and cheaper by $50 or more the rest of the day")
+        self.assertIn("one way only", self.out["gap"]["counted_only_when"][0])
 
     def test_the_newest_days(self):
         self.assertEqual((self.row("live")["average_price"], self.row("live")["intervals"], self.out["live"]["to"]), (7, 300, "2026-12-26 (so far)"))
