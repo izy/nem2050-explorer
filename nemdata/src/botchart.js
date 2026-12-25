@@ -1,28 +1,27 @@
 // Charts for replies on X (src/bot.js): the model says what to draw and for when, and this gets the figures from the
 // server's own tools and draws them, so no number on a chart ever comes from the model. Colours and stacking order are
 // the site's (public/assets/daychart.js, prices.js). SVG here; src/botpng.js makes the picture.
+import { MONTHS, clock, fit, inFont, widthOf, wrap } from "./botlabels.js";
 
 export const REGIONS = { nsw: "New South Wales", qld: "Queensland", sa: "South Australia", tas: "Tasmania", vic: "Victoria", nem: "the NEM" };
 export const FUELS = [["coal", "Coal", "#a6561c"], ["gas", "Gas", "#6dd3bd"], ["hydro", "Hydro", "#178a4c"], ["other", "Other", "#8a8f93"], ["battery", "Batteries", "#5a64c8"],
   ["wind", "Wind", "#7fa6e3"], ["solar", "Solar farms", "#eea23a"], ["rooftop", "Rooftop solar", "#fff59e"]];
 export const LINES = { nsw: "#7fa6e3", qld: "#e05c8a", sa: "#eea23a", tas: "#6dd3bd", vic: "#b79cf2", nem: "#f4f5f6" };
-export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 export const DAY = 864e5, W = 1200, H = 675, BOX = { l: 104, r: 36, t: 136, b: 142 };
 
 const ms = (date) => Date.parse(`${date}T00:00:00Z`);
 const iso = (t) => new Date(t).toISOString().slice(0, 10);
 const words = (date) => { const [y, m, d] = date.split("-").map(Number); return `${d} ${MONTHS[m - 1]} ${y}`; };
-export const clock = (min) => { const h = Math.floor(min / 60) % 24, m = min % 60; return `${h % 12 || 12}${m ? `:${String(m).padStart(2, "0")}` : ""} ${h < 12 ? "am" : "pm"}`; };
-const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const esc = (s) => inFont(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 export const f1 = (v) => (Math.round(v * 10) / 10).toString();
 export const round = (v, n = 2) => Math.round(v * 10 ** n) / 10 ** n;
 
 export const CHART_TOOL = { type: "function", function: { name: "draw_chart",
-  description: "Draw a chart, which is attached to your reply as a picture. Use it when the post asks for a chart, graph or plot, or to be shown something over time. It draws generation (stacked by fuel, with rooftop solar, for one region or the NEM), price or demand (a line for each region). "
+  description: "Draw a chart, which is attached to your reply as a picture. Use it when the post asks for a chart, graph or plot, or to be shown something over time. It draws generation (stacked by fuel, with rooftop solar, for one region or the NEM), price or demand (a line for each region), or price_and_demand, one above the other. "
     + "Up to two days is drawn every 5 minutes; up to two months, by day; longer, by month. Its answer gives the main figures on it. Then call send_reply with one short sentence to go with the picture: don't list what it shows. For anything else (shares, one fuel, a power station, hours below zero, an average day, only some hours) use chart_stats.",
   parameters: { type: "object", required: ["what", "regions"], properties: {
-    what: { type: "string", enum: ["generation", "price", "demand"] },
-    regions: { type: "array", items: { type: "string", enum: Object.keys(REGIONS) }, description: "One for generation; one to five for price or demand. nem is all five added up (not for price)." },
+    what: { type: "string", enum: ["generation", "price", "demand", "price_and_demand"] },
+    regions: { type: "array", items: { type: "string", enum: Object.keys(REGIONS) }, description: "One for generation; one to five for the others. nem is all five added up (not for price)." },
     period: { type: "string", enum: ["trading_day", "today", "last_24_hours", "dates"], description: "trading_day: the market day so far, from 4 am. today: from midnight. dates: use from and to." },
     from: { type: "string", description: "First day, YYYY-MM-DD, when period is dates." },
     to: { type: "string", description: "Last day, YYYY-MM-DD, when period is dates." } } } } };
@@ -62,20 +61,52 @@ export function ticks(lo, hi, n = 5) {
   for (let v = Math.floor(lo / step + 1e-9) * step; ; v += step) { out.push(round(v, 6)); if (v >= hi - 1e-9) break; }
   return out;
 }
-const T = (x, y, size, text, { fill = "#e8eaed", anchor = "start", weight = 400 } = {}) => `<text x="${f1(x)}" y="${f1(y)}" font-family="Inter" font-size="${size}" font-weight="${weight}" fill="${fill}" text-anchor="${anchor}">${esc(text)}</text>`;
+export const T = (x, y, size, text, { fill = "#e8eaed", anchor = "start", weight = 400 } = {}) => `<text x="${f1(x)}" y="${f1(y)}" font-family="Inter" font-size="${size}" font-weight="${weight}" fill="${fill}" text-anchor="${anchor}">${esc(text)}</text>`;
 const shown = (v) => (Math.abs(v) >= 1000 ? Math.round(v).toString().replace(/\B(?=(\d{3})+$)/g, ",") : String(round(v)));
+export const GREY = "#b4bbc0";
+const right = W - BOX.r;
+
+// What every picture has: a title that fits, a line or more under it, and where the figures are from. extra is how far a long
+// second line pushes the rest down; the picture is that much taller.
+export function sheet({ title, sub, height = H, body }) {
+  const lines = wrap(inFont(sub), 22, right - 40, 3), extra = (lines.length - 1) * 28, size = [36, 34, 32, 30, 28].find((s) => widthOf(inFont(title), s, true) <= right - 40) || 28, tall = height + extra, site = "nemdata.gencost2050.au";
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${tall}" width="${W}" height="${tall}"><rect width="${W}" height="${tall}" fill="#0f1113"/>${T(40, 54, size, fit(inFont(title), size, right - 40, true), { weight: 600, fill: "#ffffff" })}${lines.map((l, i) => T(40, 89 + i * 28, 22, l, { fill: GREY })).join("")}`
+    + `${T(right, tall - 18, 20, site, { fill: "#f5b841", anchor: "end", weight: 600 })}${T(right - widthOf(site, 20, true) - 14, tall - 18, 20, "Data: AEMO", { fill: GREY, anchor: "end" })}${extra ? `<g transform="translate(0 ${extra})">${body}</g>` : body}</svg>`;
+}
+const money = (v, dollars) => (dollars ? `${v < 0 ? "\u2212" : ""}$${shown(Math.abs(v))}` : shown(v).replace("-", "\u2212"));
+export const rules = (ys, y, dollars) => ys.map((v) => `<line x1="${BOX.l}" x2="${right}" y1="${f1(y(v))}" y2="${f1(y(v))}" stroke="${v === 0 ? "#7d858b" : "#2b3034"}" stroke-width="${v === 0 ? 2 : 1.5}"/>${T(BOX.l - 12, y(v) + 7, 22, money(v, dollars), { fill: GREY, anchor: "end" })}`).join("");
+export const along = (xs, y) => xs.map(([x, label, anchor]) => { const over = anchor !== "end" && x + widthOf(label, 22) / 2 > W - 8; return T(over ? W - 8 : x, y, 22, label, { fill: GREY, anchor: over ? "end" : anchor || "middle" }); }).join("");
+// The key, spread over one line, or two if it's long.
+function legend(key, top) {
+  const lines = [[]];
+  let w = 0;
+  for (const [colour, name] of key) {
+    const label = fit(inFont(name), 22, right - 80), wide = 28 + widthOf(label, 22) + 32;
+    if (w + wide - 32 > right - 40 && lines[lines.length - 1].length) { lines.push([]); w = 0; }
+    lines[lines.length - 1].push([colour, label, w]); w += wide;
+  }
+  return lines.map((l, i) => l.map(([colour, label, x]) => `<rect x="${f1(40 + x)}" y="${top + i * 30}" width="20" height="20" rx="4" fill="${colour}"/>${T(40 + x + 28, top + 17 + i * 30, 22, label)}`).join("")).join("");
+}
 
 export function frame({ title, sub, unit, ys, y, xs, key, marks, dollars }) {
-  const right = W - BOX.r, grid = ys.map((v) => `<line x1="${BOX.l}" x2="${right}" y1="${f1(y(v))}" y2="${f1(y(v))}" stroke="${v === 0 ? "#7d858b" : "#2b3034"}" stroke-width="${v === 0 ? 2 : 1.5}"/>${T(BOX.l - 12, y(v) + 7, 20, dollars ? `${v < 0 ? "\u2212" : ""}$${shown(Math.abs(v))}` : shown(v).replace("-", "\u2212"), { fill: "#b4bbc0", anchor: "end" })}`).join("");
-  const under = xs.map(([x, label, anchor]) => T(x, H - BOX.b + 32, 20, label, { fill: "#b4bbc0", anchor: anchor || "middle" })).join("");
-  // The key, spread over one line, or two if it's long.
-  const widths = key.map(([, label]) => 34 + label.length * 11.4 + 22), lines = [[]];
-  let w = 0;
-  key.forEach((k, i) => { if (w + widths[i] > right - 40 && lines[lines.length - 1].length) { lines.push([]); w = 0; } lines[lines.length - 1].push([k, w]); w += widths[i]; });
-  const legend = lines.map((l, i) => l.map(([[colour, label], x]) => `<rect x="${f1(40 + x)}" y="${H - 88 + i * 28}" width="20" height="20" rx="4" fill="${colour}"/>${T(40 + x + 28, H - 71 + i * 28, 20, label)}`).join("")).join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="#0f1113"/>`
-    + `${T(40, 54, 34, title, { weight: 600, fill: "#ffffff" })}${T(40, 88, 21, sub, { fill: "#b4bbc0" })}${T(right, H - 18, 18, "nemdata.gencost2050.au", { fill: "#f5b841", anchor: "end", weight: 600 })}${T(right - 232, H - 18, 18, "Data: AEMO", { fill: "#b4bbc0", anchor: "end" })}`
-    + `${T(BOX.l - 12, BOX.t - 20, 18, unit, { fill: "#b4bbc0", anchor: "end" })}${marks.under || ""}${grid}${marks.over || ""}${under}${legend}</svg>`;
+  return sheet({ title, sub, body: `${T(BOX.l - 12, BOX.t - 20, 20, unit, { fill: GREY, anchor: "end" })}${marks.under || ""}${rules(ys, y, dollars)}${marks.over || ""}${along(xs, H - BOX.b + 34)}${legend(key, H - 90)}` });
+}
+
+// Two measures with different units, such as price and demand: a chart for each, one above the other, with the same time along
+// the bottom. Never two scales on one chart: where the lines would cross there is only down to how the scales were chosen.
+// room(i, all, unit) gives a chart's ticks and heights; panels are { name, unit, colour, ys, y, marks, dollars }.
+const PANELS = [[166, 430], [512, 776]], TALL = 900;
+export function room(i, lo, hi) {
+  const ys = ticks(lo, hi, 4), [top, foot] = PANELS[i];
+  return { ys, y: (v) => foot - ((v - ys[0]) / (ys[ys.length - 1] - ys[0])) * (foot - top) };
+}
+export function pair({ title, sub, xs, panels, key = [] }) {
+  const body = panels.map((p, i) => {
+    const [top, foot] = PANELS[i], name = `${p.name}, ${p.unit}`;
+    return `${p.colour ? `<rect x="40" y="${top - 39}" width="20" height="20" rx="4" fill="${p.colour}"/>` : ""}${T(p.colour ? 68 : 40, top - 21, 24, name, { weight: 600 })}`
+      + `${xs.map(([x]) => `<line x1="${f1(x)}" x2="${f1(x)}" y1="${top}" y2="${foot}" stroke="#1f2427" stroke-width="1.5"/>`).join("")}${rules(p.ys, p.y, p.dollars)}${p.marks}`;
+  }).join("");
+  return sheet({ title, sub, height: TALL + (key.length ? 20 : -20), body: `${body}${along(xs, PANELS[1][1] + 34)}${key.length ? legend(key, PANELS[1][1] + 56) : ""}` });
 }
 
 const times = (start, end, x) => {
@@ -114,20 +145,34 @@ function labels(rows, x) {
   return out;
 }
 
+// A line, broken where a figure is missing.
+export const lineOf = (points, x, y, colour) => { let d = "", on = false; for (const p of points) { if (typeof p.v !== "number") { on = false; continue; } d += `${on ? "L" : "M"}${f1(x(p.at))} ${f1(y(p.v))}${on ? "" : "h0.1"}`; on = true; } return d ? `<path d="${d}" fill="none" stroke="${colour}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>` : ""; };
+const values = (series) => series.flatMap((s) => s.points.map((p) => p.v)).filter((v) => typeof v === "number");
+// Price over demand, for the same places and times.
+export const BLUE = "#7fa6e3";
+const AMBER = "#eea23a";
+function priceOverDemand(sets, info, xs, x) {
+  const one = sets[0].length === 1, panels = sets.map((series, i) => {
+    const all = values(series), big = i === 1 && Math.max(...all) >= 20000, k = big ? 1000 : 1, r = room(i, Math.min(0, ...all) / k, Math.max(1, ...all) / k), colour = one ? [BLUE, AMBER][i] : null;
+    return { ...r, name: ["Price", "Demand"][i], unit: i ? (big ? "GW" : "MW") : "$/MWh", dollars: !i, colour, marks: series.map((s) => lineOf(s.points, x, (v) => r.y(v / k), colour || s.colour)).join("") };
+  });
+  return pair({ ...info, xs, panels, key: one ? [] : sets[0].map((s) => [s.colour, s.name]) });
+}
+
 function lines(series, info, xs, x, dollars) {
-  const all = series.flatMap((s) => s.points.map((p) => p.v)).filter((v) => typeof v === "number"), hi = Math.max(...all, dollars ? 1 : 1), lo = Math.min(...all, 0), big = !dollars && hi >= 20000, k = big ? 1000 : 1;
+  const all = values(series), hi = Math.max(...all, 1), lo = Math.min(...all, 0), big = !dollars && hi >= 20000, k = big ? 1000 : 1;
   const ys = ticks(lo / k, hi / k), y = (v) => H - BOX.b - ((v - ys[0]) / (ys[ys.length - 1] - ys[0])) * (H - BOX.t - BOX.b);
-  const marks = series.map((s) => { let d = "", on = false; s.points.forEach((p) => { if (typeof p.v !== "number") { on = false; return; } d += `${on ? "L" : "M"}${f1(x(p.at))} ${f1(y(p.v / k))}`; on = true; }); return `<path d="${d}" fill="none" stroke="${s.colour}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>`; }).join("");
+  const marks = series.map((s) => lineOf(s.points, x, (v) => y(v / k), s.colour)).join("");
   return frame({ ...info, unit: dollars ? "$/MWh" : big ? "GW" : "MW", ys, y, xs, key: series.map((s) => [s.colour, s.name]), marks: { over: marks }, dollars });
 }
 
 // ---- The tool ----
 export async function drawChart(args, call, now) {
-  const nem = now + 10 * 3600e3, today = ms(iso(nem)), what = args.what, period = args.period || (args.from ? "dates" : "today");
+  const nem = now + 10 * 3600e3, today = ms(iso(nem)), what = args.what, two = what === "price_and_demand", period = args.period || (args.from ? "dates" : "today");
   const regions = [...new Set((Array.isArray(args.regions) ? args.regions : [args.regions]).map((r) => String(r || "").toLowerCase()))].filter((r) => REGIONS[r]);
-  if (!["generation", "price", "demand"].includes(what) || !regions.length) return { error: "what is generation, price or demand; regions are nsw, qld, sa, tas, vic or nem." };
+  if (!["generation", "price", "demand", "price_and_demand"].includes(what) || !regions.length) return { error: "what is generation, price, demand or price_and_demand; regions are nsw, qld, sa, tas, vic or nem." };
   if (what === "generation" && regions.length > 1) return { error: "Generation is drawn for one region at a time, or nem for all five added up." };
-  if (what === "price" && regions.includes("nem")) return { error: "There's no one price for the NEM: name the regions." };
+  if ((what === "price" || two) && regions.includes("nem")) return { error: "There's no one price for the NEM: name the regions." };
   let start, end, trading = false;
   if (period === "dates") {
     if (![args.from, args.to || args.from].every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d || ""))) return { error: "from and to are dates, YYYY-MM-DD." };
@@ -137,7 +182,7 @@ export async function drawChart(args, call, now) {
   else if (period === "trading_day") { trading = true; start = today + 4 * 3600e3; if (nem < start + 6 * 60e3) start -= DAY; end = start + DAY; }
   else { start = today; end = today + DAY; }
   const place = regions.length === 1 ? REGIONS[regions[0]].replace("the NEM", "The NEM") : regions.length === 5 && !regions.includes("nem") ? "All five regions" : regions.map((r) => r.toUpperCase().replace("TAS", "Tas").replace("VIC", "Vic").replace("QLD", "Qld")).join(", ");
-  const name = { generation: "generation by fuel", price: "wholesale price", demand: "demand" }[what], title = `${place}: ${name}`;
+  const name = { generation: "generation by fuel", price: "wholesale price", demand: "demand", price_and_demand: "price and demand" }[what], title = `${place}: ${name}`;
   try {
     if (end - start <= 2 * DAY) {
       const stop = Math.min(end, nem), got = {};
@@ -159,12 +204,14 @@ export async function drawChart(args, call, now) {
         return { chart: { svg, alt: `${title}. ${said}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}. ${said}`, energy_mwh: mwh, most_generation: { mw: Math.round(peak.v), at: new Date(peak.t).toISOString().slice(0, 16) }, ...(roof ? { rooftop_solar: roof } : {}) } };
       }
       const x = (t) => BOX.l + ((t - start) / (end - start)) * (W - BOX.l - BOX.r), k = what;
-      const svg = lines(regions.map((r) => ({ name: REGIONS[r].replace("the NEM", "The NEM"), colour: LINES[r], points: got[r].flatMap((p, i) => [...(i && p.t - got[r][i - 1].t > 3e5 ? [{ at: p.t - 3e5, v: null }] : []), { at: p.t, v: p[k] }]) })), { title, sub: `${said}. NEM time, every 5 minutes` }, times(start, end, x), x, k === "price");
-      const of = regions.map((r) => { const l = got[r].filter((p) => typeof p[k] === "number"), hi = l.reduce((m, p) => (p[k] > m[k] ? p : m)), lo = l.reduce((m, p) => (p[k] < m[k] ? p : m)), at = (p) => new Date(p.t).toISOString().slice(0, 16); return { region: REGIONS[r], average: round(l.reduce((s, p) => s + p[k], 0) / l.length), highest: hi[k], highest_at: at(hi), lowest: lo[k], lowest_at: at(lo), latest: l[l.length - 1][k] }; });
+      const setOf = (f) => regions.map((r) => ({ name: REGIONS[r].replace("the NEM", "The NEM"), colour: LINES[r], points: got[r].flatMap((p, i) => [...(i && p.t - got[r][i - 1].t > 3e5 ? [{ at: p.t - 3e5, v: null }] : []), { at: p.t, v: p[f] }]) }));
+      const info = { title, sub: `${said}. NEM time, every 5 minutes` }, svg = two ? priceOverDemand([setOf("price"), setOf("demand")], info, times(start, end, x), x) : lines(setOf(k), info, times(start, end, x), x, k === "price");
+      const of = (two ? ["price", "demand"] : [k]).flatMap((f) => regions.map((r) => { const l = got[r].filter((p) => typeof p[f] === "number"), hi = l.reduce((m, p) => (p[f] > m[f] ? p : m)), lo = l.reduce((m, p) => (p[f] < m[f] ? p : m)), at = (p) => new Date(p.t).toISOString().slice(0, 16); return { region: REGIONS[r], ...(two ? { measure: f } : {}), average: round(l.reduce((s, p) => s + p[f], 0) / l.length), highest: hi[f], highest_at: at(hi), lowest: lo[f], lowest_at: at(lo), latest: l[l.length - 1][f] }; }));
       return { chart: { svg, alt: `${title}. ${said}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}. ${said}`, regions: of } };
     }
     const monthly = end - start > 62 * DAY, detail = monthly ? "monthly" : "daily", from = iso(start), to = iso(Math.min(end - DAY, today - DAY));
-    const { rows } = await coarse(call, what === "price" ? "prices" : "fuel_mix", { from, to, detail, region: regions.includes("nem") ? "all" : regions.join(",") });
+    const get = async (tool) => (await coarse(call, tool, { from, to, detail, region: regions.includes("nem") ? "all" : regions.join(",") })).rows;
+    const rows = await get(what === "price" || two ? "prices" : "fuel_mix"), more = two ? await get("fuel_mix") : [];
     const wanted = regions.map((r) => REGIONS[r]), of = (r) => rows.filter((x) => x.region === r), keys = [...new Set(rows.filter((x) => wanted.includes(x.region)).map((x) => x.period))].sort();
     if (!keys.length) return { error: "Nothing on hand for those dates." };
     const said = `${monthly ? `${MONTHS[Number(keys[0].slice(5, 7)) - 1]} ${keys[0].slice(0, 4)} to ${MONTHS[Number(keys[keys.length - 1].slice(5, 7)) - 1]} ${keys[keys.length - 1].slice(0, 4)}${keys[keys.length - 1] === iso(nem).slice(0, 7) ? " so far" : ""}, by month` : `${words(keys[0])} to ${words(keys[keys.length - 1])}, by day`}`;
@@ -173,9 +220,11 @@ export async function drawChart(args, call, now) {
       const noRoof = list.filter((r) => r.v.rooftop == null).length, note = noRoof === list.length ? ". No rooftop solar estimate for these dates" : noRoof ? ". Rooftop solar only where AEMO has an estimate" : "";
       return { chart: { svg: bars(list, { title, sub: `${said}${note}` }), alt: `${title}. ${said}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}. ${said}${note}`, first: { period: keys[0], energy_mwh: list[0].v }, last: { period: keys[keys.length - 1], energy_mwh: list[list.length - 1].v }, energy_mwh_in_all: Object.fromEntries(FUELS.map(([k]) => [k, Math.round(list.reduce((s, r) => s + (r.v[k] || 0), 0))])) } };
     }
-    const k = what === "price" ? "average" : "demand_average_mw", x = (i) => BOX.l + (keys.length === 1 ? 0.5 : i / (keys.length - 1)) * (W - BOX.l - BOX.r - 24) + 12;
-    const series = regions.map((r) => { const at = new Map(of(REGIONS[r]).map((q) => [q.period, q[k] ?? (k !== "average" && q.demand_mwh ? round(q.demand_mwh / ((q.days || 1) * 24), 1) : undefined)])); return { r, name: REGIONS[r].replace("the NEM", "The NEM"), colour: LINES[r], points: keys.map((key, i) => ({ at: i, key, v: at.get(key) })) }; });
-    const svg = lines(series, { title: what === "price" ? `${place}: average wholesale price` : `${place}: average demand`, sub: said }, labels(keys.map((key) => ({ key })), x), x, what === "price");
-    return { chart: { svg, alt: `${title}. ${said}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}, the average for each ${monthly ? "month" : "day"}. ${said}`, regions: series.map((s) => { const l = s.points.filter((p) => typeof p.v === "number"), hi = l.reduce((m, p) => (p.v > m.v ? p : m)), lo = l.reduce((m, p) => (p.v < m.v ? p : m)); return { region: REGIONS[s.r], first: l[0].v, last: l[l.length - 1].v, highest: hi.v, highest_period: hi.key, lowest: lo.v, lowest_period: lo.key }; }) } };
+    const x = (i) => BOX.l + (keys.length === 1 ? 0.5 : i / (keys.length - 1)) * (W - BOX.l - BOX.r - 24) + 12, under = labels(keys.map((key) => ({ key })), x);
+    const seriesOf = (list, k) => regions.map((r) => { const at = new Map(list.filter((q) => q.region === REGIONS[r]).map((q) => [q.period, q[k] ?? (k !== "average" && q.demand_mwh ? round(q.demand_mwh / ((q.days || 1) * 24), 1) : undefined)])); return { r, name: REGIONS[r].replace("the NEM", "The NEM"), colour: LINES[r], points: keys.map((key, i) => ({ at: i, key, v: at.get(key) })) }; });
+    const price = what === "price" || two, series = seriesOf(rows, price ? "average" : "demand_average_mw"), second = two ? seriesOf(more, "demand_average_mw") : [];
+    const svg = two ? priceOverDemand([series, second], { title: `${place}: average price and demand`, sub: said }, under, x) : lines(series, { title: price ? `${place}: average wholesale price` : `${place}: average demand`, sub: said }, under, x, price);
+    const sum = (s, measure) => { const l = s.points.filter((p) => typeof p.v === "number"), hi = l.reduce((m, p) => (p.v > m.v ? p : m)), lo = l.reduce((m, p) => (p.v < m.v ? p : m)); return { region: REGIONS[s.r], ...(measure ? { measure } : {}), first: l[0].v, last: l[l.length - 1].v, highest: hi.v, highest_period: hi.key, lowest: lo.v, lowest_period: lo.key }; };
+    return { chart: { svg, alt: `${title}. ${said}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}, the average for each ${monthly ? "month" : "day"}. ${said}`, regions: [...series.map((s) => sum(s, two ? "price" : null)), ...second.map((s) => sum(s, "demand"))] } };
   } catch (e) { return { error: `The chart couldn't be drawn: ${String((e && e.message) || e).slice(0, 200)}` }; }
 }
