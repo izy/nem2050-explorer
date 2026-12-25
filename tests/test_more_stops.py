@@ -21,7 +21,7 @@ class Stops(unittest.TestCase):
         self.assertEqual(stops.find(up + off + [5] + up, 600), [(9, 1, 22)])
         self.assertEqual(stops.find(up + [250] + off + up, 600), [(9, 2, 23)], "through one reading on the way down")
         self.assertEqual(stops.find(up + [500, 400, 300, 200, 100] + off, 600), [], "a stop that ran down first")
-        self.assertEqual(stops.find([200] * 10 + off, 600), [], "at under half its highest")
+        self.assertEqual(stops.find([350] * 10 + off, 600), [], "at under 60% of its highest")
         self.assertEqual(stops.find(up + [0, 0, 600] + up, 600), [], "two readings of nought and back: not a stop")
         self.assertEqual(stops.find(up + [None] * 3 + off, 600), [], "no readings as it went")
         self.assertEqual(stops.find(up + off, 600), [(9, 1, None)], "not back yet")
