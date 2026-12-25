@@ -17,6 +17,7 @@ figures are the ones the other tools give. A missing figure is null, never zero.
 from __future__ import annotations
 
 import json
+import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 
@@ -52,12 +53,16 @@ def day_series(doc: dict | None) -> dict[str, list]:
         return {}
     out = {k: fit(doc.get(k), PER_DAY) for k in ("price", "demand", "net_imports", "charging")}
     out.update({f: fit((doc.get("output") or {}).get(f), PER_DAY) for f in FUELS})
+    if any(x is not None for f in FUELS for x in out[f]):   # a fuel the state has none of is written as null all day: here it's nought
+        seen = [any(out[f][i] is not None for f in FUELS) for i in range(PER_DAY)]
+        for k in FUELS + ("charging",):
+            if all(x is None for x in out[k]):
+                out[k] = [0 if x else None for x in seen]
     roof = doc.get("rooftop_solar") or {}
     out["rooftop"] = fit(roof.get("mw"), HALVES)
     fine = spread(out["rooftop"])
-    parts = [out[f] for f in FUELS if any(x is not None for x in out[f])]   # a fuel the state doesn't have is all null
-    blank = not parts
-    out["generation"] = [None if blank or r is None or any(p[i] is None for p in parts) else round(sum(p[i] for p in parts) + r, 1) for i, r in enumerate(fine)]
+    parts = [out[f] for f in FUELS]
+    out["generation"] = [None if r is None or any(p[i] is None for p in parts) else round(sum(p[i] for p in parts) + r, 1) for i, r in enumerate(fine)]
     return out
 
 
@@ -73,9 +78,6 @@ def whole(states: dict[str, dict[str, list]]) -> dict[str, list]:
         if k == "price":
             dem = list(zip(*(states[s]["demand"] for s in STATES)))
             out[k] = [None if any(x is None for x in p + d) or sum(d) <= 0 else round(sum(a * b for a, b in zip(p, d)) / sum(d), 2) for p, d in zip(rows, dem)]
-        elif k in FUELS or k == "charging":   # a state without the fuel is all null, and adds nothing
-            has = [any(x is not None for x in states[s][k]) for s in STATES]
-            out[k] = [None if not any(has) or any(x is None and h for x, h in zip(r, has)) else round(sum(x or 0 for x in r), 1) for r in rows]
         else:
             out[k] = [None if any(x is None for x in r) else round(sum(r), 1) for r in rows]
     return out
@@ -200,7 +202,7 @@ def grid(ctx, y: int, days: list[str], now: datetime, whole_year: bool) -> int:
 
 
 def slug(unit: str) -> str:
-    return "".join(c if c.isalnum() else "-" for c in unit.lower()).strip("-")
+    return re.sub(r"[^a-z0-9]+", "-", unit.lower()).strip("-")
 
 
 def units(ctx, m: str, now: datetime) -> int:
