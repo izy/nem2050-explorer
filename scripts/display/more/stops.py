@@ -20,10 +20,10 @@ from .. import build
 PREFIX = ("stops/",)
 FIRST_DAY = date(2010, 11, 1)
 STATES = ("nsw", "qld", "sa", "vic")      # Tasmania has no coal
-PER_DAY, SHARE, LEAST, OFF, STAY = 288, 0.6, 30, 1, 6
+PER_DAY, SHARE, LEAST, OFF, STAY = 288, 0.6, 50, 1, 6
 AFTER = 45      # days of the next year read as well, for when a unit came back
 SOURCE = "AEMO NEMWEB: DISPATCH_UNIT_SCADA; registration: DUDETAILSUMMARY, DUALLOC, GENUNITS, STATION"
-METHOD = ("From AEMO's reading of each coal unit's output every 5 minutes: a unit at 60% or more of its highest output of the year (and at least 30 MW) that was at 1 MW or less within ten minutes, "
+METHOD = ("From AEMO's reading of each coal unit's output every 5 minutes: a unit at 60% or more of its highest output of the year (and at least 50 MW, which leaves out a coal station's own small gas turbine) that was at 1 MW or less within ten minutes, "
           "and stayed there for half an hour. A planned stop runs down over an hour or more first, to the least the unit can run at. AEMO doesn't publish a list of trips, and the readings don't say why a unit stopped.")
 
 
