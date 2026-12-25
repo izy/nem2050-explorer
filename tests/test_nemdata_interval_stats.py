@@ -23,7 +23,7 @@ const year = (r, s, values, a_day = 288) => { files[`fives/${r}/${s}/2026.json`]
 year("nem", "price", per(() => 60)); year("nem", "coal", per(() => 1500)); year("nem", "generation", per((d, i) => 5 * (300 + (evening(i) ? 0 : 120) + (midday(i) ? 180 : 0))));
 files["fives/link/nsw1-qld1/2026.json"] = { link: "nsw1-qld1", from: "nsw", to: "qld", days: D, a_day: 288, flow: per((d, i) => (evening(i) ? 200 : -100)), at_limit: per((d, i) => (evening(i) ? 1 : 0)) };
 files["bids/units.json"] = { units: { "bat-1": { duid: "BAT1", station: "Big Battery", region: "SA1", type: "BIDIRECTIONAL" } } };
-files["fives/unit/bat-1/2026-12.json"] = { unit: "BAT1", kind: "bidirectional", first_day: "2026-12-01", days: 24, a_day: 288, values: Array.from({ length: 24 * 288 }, (_, k) => (midday(k % 288) ? -60 : evening(k % 288) ? 40 : 0)) };
+files["fives/unit/bat-1/2026-12.json"] = { unit: "BAT1", kind: "bidirectional", first_day: "2026-12-01", days: 25, a_day: 288, values: Array.from({ length: 25 * 288 }, (_, k) => (k >= 24 * 288 ? null : midday(k % 288) ? -60 : evening(k % 288) ? 40 : 0)) };   // the 25th there, but empty
 files["units/output/sa/2026-12-25.json"] = { about: { BAT1: { kind: "bidirectional" } }, units: { BAT1: Array.from({ length: 288 }, () => -12) } };
 files["status.json"] = { latest_day: "2026-12-25" };
 const get = async (k) => (files[k] ? { text: async () => JSON.stringify(files[k]), json: async () => files[k], size: 1 } : null), env = { SITE: { get, head: get } }, now = Date.parse("2026-12-25T15:02:00Z");
