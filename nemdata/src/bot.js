@@ -55,6 +55,8 @@ export const LINES = {
   danger: "Don't open it or touch it. Keep clear, switch it off at the main switch only if that's safe, and call a licensed electrician or your installer. If there's smoke or fire, call 000.",
   nothing: null,
 };
+// When it has figures but no reply that passes its checks: not the same as not having them.
+export const UNSURE = "I couldn't get an answer to that one I'd stand behind, so I won't guess. The data to check it yourself: link in bio.";
 // Added to a reply when the post asks for more than fits: the same data, for the asker's own AI.
 export const REPORT_LINE = "For the full report, your own AI can use this same data for free: link in bio.";
 // Not a record of the market but a model of 2050, with its own site.
@@ -238,8 +240,19 @@ export async function tradingDay(args, call, now) {
 }
 // The newest figures for each state in one go: price, demand, what each fuel is making, and AEMO's newest estimate of rooftop
 // solar, which comes half an hour or more behind the rest.
-export const NOW_TOOL = { type: "function", function: { name: "right_now", description: "The newest 5-minute figures for one state or all five: price, demand, each fuel's output in MW, batteries charging, net imports, and rooftop solar's newest estimate with its own time.",
-  parameters: { type: "object", properties: { region: { type: "string", enum: REGIONS.map(([k]) => k), description: "Leave out for all five." } } } } };
+export const NOW_TOOL = { type: "function", function: { name: "right_now", description: "The newest 5-minute figures for one state or all five: price, demand, each fuel's output in MW, batteries charging, net imports, and rooftop solar's newest estimate with its own time; and with emissions: true, an estimate of the emissions intensity now.",
+  parameters: { type: "object", properties: { region: { type: "string", enum: REGIONS.map(([k]) => k), description: "Leave out for all five." }, emissions: { type: "boolean", description: "true for the emissions intensity right now, tonnes of CO2-e a MWh." } } } } };
+// Tonnes and MWh sent out for each MWh made of coal and gas, from the newest whole day's figures: a state's stations run alike from one day
+// to the next, so what they are making now gives its intensity to within about 0.01 (0.03 in South Australia).
+async function emissionRates(call, today) {
+  const day = new Date(Date.parse(`${today}T00:00:00Z`) - 864e5).toISOString().slice(0, 10), get = async (name) => { const r = await call(name, { from: day, to: day, region: "all", detail: "daily" }), b = (r && r.structuredContent) || JSON.parse(r.content[0].text); return new Map(((b.answer && b.answer.rows) || []).map((x) => [x.region, x])); };
+  const [e, m] = await Promise.all([get("emissions"), get("fuel_mix")]), out = new Map();
+  for (const [region, x] of e) {
+    const g = m.get(region) && m.get(region).energy_mwh, v = (k) => (g && g[k]) || 0, burnt = v("coal") + v("gas");
+    if (g) out.set(region, { day, coal: v("coal") ? x.tonnes.coal / v("coal") : 0, gas: v("gas") ? x.tonnes.gas / v("gas") : 0, other: v("other") ? x.tonnes.other / v("other") : 0, sent: burnt ? (x.sent_out_mwh - v("hydro") - v("wind") - v("solar") - v("other")) / burnt : 1 });
+  }
+  return out;
+}
 export async function rightNow(args, call, now) {
   const nem = nemNow(now), wanted = REGIONS.filter(([k]) => !args.region || k === String(args.region).toLowerCase()), rows = [];
   if (!wanted.length) return { error: "region is nsw, qld, sa, tas or vic, or left out for all five." };
@@ -258,7 +271,19 @@ export async function rightNow(args, call, now) {
       ...(roof ? { rooftop_solar_mw: roof.rooftop, rooftop_solar_as_of: `${date} ${roof.interval_ending}` } : {}) });
   }
   if (!rows.length) return { error: "No live figures on hand just now." };
-  return { answer: { regions: rows }, note: "AEMO's figures as first published. solar is solar farms; rooftop solar is AEMO's newest estimate, for the time given beside it. Net imports above zero are power coming in." };
+  let whole = {};
+  if (args.emissions) {
+    const rates = await emissionRates(call, nem.date).catch(() => new Map()), r3 = (v) => Math.round(v * 1000) / 1000, sums = [0, 0];
+    for (const x of rows) {
+      const k = rates.get(x.region), o = x.output_mw, mw = (f) => o[f] || 0;
+      if (!k) continue;
+      const tonnes = ["coal", "gas", "other"].reduce((a, f) => a + mw(f) * k[f], 0), sent = (mw("coal") + mw("gas")) * k.sent + mw("hydro") + mw("wind") + mw("solar") + mw("other");
+      x.emissions_intensity = sent > 0 ? r3(tonnes / sent) : null; sums[0] += tonnes; sums[1] += sent;
+    }
+    if (rows.length === 5 && rows.every((x) => x.emissions_intensity !== undefined)) whole = { the_nem: { emissions_intensity: r3(sums[0] / sums[1]) } };
+    whole.emissions_intensity_is = rates.size ? "our estimate, tonnes of CO2-e for each MWh sent out, rooftop solar not counted: what each fuel is making now at yesterday's emissions for each MWh of it" : "not on hand just now";
+  }
+  return { answer: { regions: rows, ...whole }, note: "AEMO's figures as first published. solar is solar farms; rooftop solar is AEMO's newest estimate, for the time given beside it. Net imports above zero are power coming in." };
 }
 
 // A fleet's capacity factor by month, quarter or over the whole time: every unit's energy over every unit's capacity,
@@ -636,7 +661,7 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
         }
         trace.push({ reply: c.args, problems });
         if (!problems.length) return done({ ok: true, why: kind, text: said + tail, figures: c.args.figures, ...(chart && !lacking ? { chart } : {}) });
-        if (misread >= 2 && lacking) return done({ ok: false, why: kind, text: LINES[kind] });   // the plain line, if it can't say more
+        if (misread >= 2 && lacking) return done({ ok: false, why: kind, text: UNSURE });
         if (misread >= 4) return done({ ok: false, why: "failed the second reading", problems, text: null });
         answer = { not_sent: problems, next: `${misread >= 2 ? "Give only the main figure or fact asked for, in one sentence, and nothing else. " : misread ? "Drop anything it objects to that wasn't asked for. " : ""}Fix these and call send_reply again. Use a tool first if a figure is missing. If the post asks for more than fits, such as a list or a chart, make it kind report only if neither chart tool can show it.${round >= MOST_ROUNDS - 3 ? " Few goes are left: give the main figure only." : ""}` };
       } else if (c.name === "open_tools") {

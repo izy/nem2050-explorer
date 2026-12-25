@@ -180,6 +180,11 @@ const saidNo = [{ tool: "who_set_the_price", said: "No price-setter figures for 
 const lack = { kind: "not_in_data", text: "AEMO publishes who set the price 2 to 6 weeks after a month ends; the newest is November 2026.", figures: [] };
 out.refused = [b.checkReply(lack, [], "who set qld's price in the last hour?", at26, 280, [], saidNo), b.checkReply(lack, [], "who set qld's price in the last hour?", at26).length > 0,
   b.readerMessages("q", lack.text, [], at26, false, "- who_set_the_price: x", saidNo)[1].content.includes("Asked, and not on hand (this counts as data):\n- who_set_the_price: No price-setter"), b.readerMessages("q", "x", [], at26)[1].content.includes("not on hand")];
+// The emissions intensity now, from yesterday's tonnes and MWh sent out for each MWh of coal and gas.
+const five = ["New South Wales", "Queensland", "South Australia", "Tasmania", "Victoria"], ei = async (n, a) => ({ structuredContent: { answer: n === "emissions" ? { rows: five.map((region) => ({ region, tonnes: { coal: 900, gas: 50, other: 0 }, sent_out_mwh: 1450 })) }
+  : n === "fuel_mix" ? { rows: five.map((region) => ({ region, energy_mwh: { coal: 1000, gas: 100, hydro: 100, wind: 200, solar: 160, battery: 50, other: 0 } })) }
+  : { intervals: [{ interval_ending: "06:00", price: 5, demand: 1000, coal: 500, gas: 0, hydro: 0, wind: 550, solar: 0, battery: 70, other: 0 }] } } });
+out.intensity = [(await b.rightNow({ emissions: true }, ei, Date.parse("2026-12-25T20:02:00Z"))).answer, (await b.rightNow({ region: "nsw", emissions: true }, async (n, a) => (n === "day_on_the_grid" ? ei(n, a) : { structuredContent: { error: "none" } }), Date.parse("2026-12-25T20:02:00Z"))).answer];
 // Marking a reply: only by the models on its own list, and only in its own words.
 const mk = await import(process.argv[1].replace("bot.js", "botmark.js"));
 const deep = "@cf/deepseek-ai/deepseek-v4.1-flash-1214", put = { question: "Qld price?", reply: "$75/MWh", good: "the price", used: "prices", data: "[]", when: "10:00 on Friday 2026-12-25" };
@@ -214,6 +219,9 @@ class Bot(unittest.TestCase):
         self.assertIn("call it that", c[3][0])
         self.assertIn("name the state", c[5][0])
         self.assertEqual([c[1], c[2], c[4], c[6]], [[], [], [], []])
+        live, none = self.out["intensity"]
+        self.assertEqual((live["regions"][0]["emissions_intensity"], live["the_nem"]["emissions_intensity"]), (0.45, 0.45), "450 tonnes over 450 MW of coal sent out and 550 of wind; a battery makes none")
+        self.assertEqual((none["emissions_intensity_is"], "emissions_intensity" in none["regions"][0]), ("not on hand just now", False))
         self.assertEqual(self.out["refused"], [[], True, True, False])
         self.assertEqual([w[:32] for w in self.out["limits"]], ["AEMO's limits were zero both way", "at its limit towards South Austr", "at its limit towards Victoria", "not at a limit: it could carry u"])
 
@@ -346,7 +354,7 @@ class Bot(unittest.TestCase):
     def test_what_isnt_held_says_what_is(self):
         self.assertEqual(self.out["lacking"]["text"], "I don't have planned outages. I do have what each unit is putting out.")
         self.assertIn("Tools:", self.out["lacking"]["read"][0][1], "checked against the list of tools")
-        self.assertEqual(self.out["lackingRefused"]["text"], self.out["lines"]["not_in_data"], "the plain line when the second reading won't have it")
+        self.assertIn("I won't guess", self.out["lackingRefused"]["text"], "not that it isn't in the data, which may be what was wrong with the reply")
 
     def test_the_trading_day(self):
         a = self.out["day"]["answer"]
