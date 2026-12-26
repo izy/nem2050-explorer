@@ -143,6 +143,9 @@ out.lackingRefused = await run([reply("I don't have prices.", [], "not_in_data")
   out.dayBad = [await b.tradingDay({ trading_day: "2027-01-01" }, call, at("2026-12-25T10:00:00Z")), await b.tradingDay({ region: "wa" }, call, at("2026-12-25T10:00:00Z"))];
 }
 { const t = b.botTools(); out.unwrapped = [b.unwrapped({ inputs: { measure: "price", region: "sa", from: null }, kind: "lines" }, t.get("interval_stats")), b.unwrapped({ inputs: { a: 1 }, kind: "lines" }, t.get("chart_stats")), b.unwrapped({ region: "sa" }, t.get("prices"))]; }
+out.asks = [b.calculate({ what: "a", sum: "quotient", numbers: [200, 0.85] }, [{ answer: { price: 1 } }], "a 100MW/200MWh battery, assume 85% round trip"), b.calculate({ what: "a", sum: "product", numbers: [133.88, 200] }, [{ answer: { price: 133.8812 } }], "200MWh"), b.calculate({ what: "a", sum: "difference", numbers: [13, 10] }, [{ answer: { price: 13.4, low: 10 } }])];
+{ const rec = [{ answer: { regions: [{ region: "Victoria", records: [{ record: "Highest demand in a 5-minute interval", unit: "MW", value: 10783.7, date: "2026-01-27", since: "2010-11-01" }] }] } }], say = (text) => b.checkReply({ kind: "answer", text, figures: [{ shown: "10,784 MW", value: 10783.7, field: "value" }] }, rec, "whats the most power victoria has ever used", nem); out.records = [say("Victoria's highest demand ever is 10,784 MW, on 27 January 2026."), say("Victoria's highest demand since records here began in November 2010 is 10,784 MW, on 27 January 2026.")]; }
+out.emergency = b.checkReply({ kind: "answer", text: "I can't see street outages. If anyone is in danger call 000.", figures: [] }, [{ answer: {} }], "is the power out in Cairns", nem);
 out.sums = { total: b.calculate({ what: "wind and gas", sum: "total", numbers: [7924411, 1728507] }, DATA), change: b.calculate({ what: "x", sum: "percent_change", numbers: [53.64, 70.6] }, DATA),
   share: b.calculate({ what: "x", sum: "share_percent", numbers: [1728507, 7924411] }, DATA), invented: b.calculate({ what: "x", sum: "total", numbers: [7924411, 12] }, DATA), three: b.calculate({ what: "x", sum: "difference", numbers: [53.64, 70.6, 77.93] }, DATA) };
 out.summed = await run([open, get, say("calculate", { what: "wind and gas", sum: "total", numbers: [7924411, 1728507] }), reply("Wind and gas made 9.7 million MWh.", [f("9.7 million MWh", 9652918, "result")])]);
@@ -489,7 +492,7 @@ class Bot(unittest.TestCase):
         self.assertEqual([len(g) for g in self.out["allTools"]["given"]], [len(t["names"]) + 2] * 2, "or all of them every time, where a model charges little for what it has just read")
         self.assertTrue(self.out["steady"], "nothing in the first words changes")
         self.assertAlmostEqual(self.out["usd"], (5000 * 0.3 + 15000 * 0.006 + 100 * 1.2) / 1e6)
-        self.assertLess(self.out["prompt"], 14700, "sent every time the model is asked")
+        self.assertLess(self.out["prompt"], 15000, "sent every time the model is asked")
         self.assertIn("prices", t["names"])
         self.assertNotIn("model_2050", t["names"], "a model of 2050, not the market's records")
         self.assertEqual(t["nulls"], 0, "plain types only")
@@ -637,6 +640,23 @@ class Bot(unittest.TestCase):
         late = self.out["afterMidnight"]["answer"]
         self.assertEqual([late["trading_day"], late["to"], late["regions"][0]["volume_weighted_price"], len(late["regions"])], ["2026-12-25", "2026-12-26T00:05", 47.5, 1], "at 2 am it's still the day before's")
         self.assertTrue(all("error" in x for x in self.out["dayBad"]))
+
+    def test_sums_take_the_askers_assumptions_and_rounded_figures(self):
+        a = self.out["asks"]
+        self.assertAlmostEqual(a[0]["calculated"]["result"], 200 / 0.85, places=3)
+        self.assertAlmostEqual(a[1]["calculated"]["result"], 26776, places=3)
+        self.assertIn("13", a[2]["error"], "two digits are too few to tell a figure by")
+
+    def test_a_record_says_since_when(self):
+        self.assertIn("since November 2010", " ".join(self.out["records"][0]))
+        self.assertEqual(self.out["records"][1], [])
+        self.assertEqual(self.out["emergency"], [], "000 isn't a figure")
+
+    def test_a_generator_or_medical_equipment_has_its_own_line(self):
+        line = self.out["lines"]["danger_power_out"]
+        self.assertLessEqual(len(line), 270)
+        for words in ("Never feed a generator into a power point", "outdoors only", "medical equipment", "call 000 now"):
+            self.assertIn(words, line)
 
     def test_inputs_given_the_way_the_chart_tools_take_them(self):
         self.assertEqual(self.out["unwrapped"], [{"measure": "price", "region": "sa"}, {"inputs": {"a": 1}, "kind": "lines"}, {"region": "sa"}])
