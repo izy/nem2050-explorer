@@ -132,6 +132,7 @@ out.summed = await run([open, get, say("calculate", { what: "wind and gas", sum:
 const talk = [{ role: "system", content: "S" }, { role: "user", content: "Q" }, { role: "assistant", content: "", tool_calls: [{ id: "a", type: "function", function: { name: "prices", arguments: '{"region":"sa"}' } }, { id: "b", type: "function", function: { name: "records", arguments: "{}" } }] },
   { role: "tool", tool_call_id: "a", name: "prices", content: "{}" }, { role: "tool", tool_call_id: "b", name: "records", content: "{}" }];
 out.claude = b.modelInput("anthropic/claude-haiku-5.5", talk, [tools.get("prices")]);
+out.claudeOdd = b.modelInput("anthropic/claude-haiku-5.5", [{ role: "user", content: "Q" }, { role: "assistant", content: " \n", tool_calls: [{ id: "a", type: "function", function: { name: "prices", arguments: "[]" } }] }, { role: "tool", tool_call_id: "a", content: "{}" }], [tools.get("prices")])[0].messages[1].content;
 out.openai = b.modelInput("openai/gpt-6-luna", talk, [tools.get("prices")]);
 out.claudeSays = b.readModel({ content: [{ type: "text", text: "Looking." }, { type: "tool_use", id: "x", name: "prices", input: { region: "sa" } }] });
 out.claudeUsage = b.readUsage({ usage: { input_tokens: 10, cache_read_input_tokens: 90, cache_creation_input_tokens: 5, output_tokens: 7 } });
@@ -364,6 +365,7 @@ class Bot(unittest.TestCase):
         self.assertEqual([m["role"] for m in body["messages"]], ["user", "assistant", "user"], "both results in one turn")
         self.assertEqual([c["type"] for c in body["messages"][1]["content"]], ["tool_use", "tool_use"])
         self.assertEqual([c["tool_use_id"] for c in body["messages"][2]["content"]], ["a", "b"])
+        self.assertEqual(self.out["claudeOdd"], [{"type": "tool_use", "id": "a", "name": "prices", "input": {}}], "text of spaces only, or inputs that aren't an object, would be refused")
         self.assertIn("input_schema", body["tools"][0])
         self.assertEqual(body["system"][0]["text"], "S")
         self.assertIn("gateway", options)

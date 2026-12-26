@@ -243,6 +243,8 @@ out.same = await Promise.all(["12,1,2", "Dec-Feb", "summer", "february, december
 out.years = await ask({ measure: "price", region: "nsw", from: "2025-07", to: "2026", months: "1,2", group_by: "year" });
 out.cut = await ask({ measure: "price", region: "nsw", from: "2026-01-10", to: "2026-12-24", months: "12,1,2", group_by: "season" });
 out.run = await ask({ measure: "price", region: "nsw", from: "2026-01", to: "2026-12-10", months: "12,2", days: "weekdays", only_when: "demand nsw > 0" });
+const { drawTable: drawn } = await import(process.argv[1].replace("mcp.js", "bottable.js")), words = async (more) => (await drawn({ tool: "interval_stats", inputs: { measure: "temperature", region: "nsw", from: "2026-12", top: "3 highest temperature nsw", ...more } }, call)).chart.svg.replace(/<[^>]*>/g, " ");
+out.tables = [await words({}), await words({ top_by: "one_a_day" })];
 const chart = async (inputs) => { const c = await chartStats({ kind: "bars", inputs }, call); return { svg: c.chart.svg, alt: c.chart.alt }; };
 out.charts = [await chart({ measure: "raise_6_second", region: "sa", from: "2026-12-01", to: "2026-12-04", group_by: "day" }), await chart({ measure: "temperature", region: "nsw", from: "2026", to: "2026", months: "1,2", group_by: "month" })];
 const { drawTable } = await import(process.argv[1].replace("mcp.js", "bottable.js"));
@@ -319,6 +321,7 @@ class ServicesTemperaturesAndMonths(unittest.TestCase):
         self.assertEqual([(x["interval_ending"], x["temperature"]) for x in hours["listed"]], [("2026-12-02 15:00", 37), ("2026-12-06 15:00", 37), ("2026-12-10 15:00", 37)], "an hour each, named by its end")
         self.assertIn("hourly", hours["ranked"])
         self.assertEqual([x["interval_ending"] for x in days["listed"]], ["2026-12-02 15:00", "2026-12-06 15:00"])
+        self.assertTrue("The 3 highest hours" in self.out["tables"][0] and "Each day's highest hour, for the 3 highest days" in self.out["tables"][1], self.out["tables"])
 
     def test_some_months_of_every_year(self):
         a, *rest = self.out["same"]
