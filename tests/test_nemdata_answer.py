@@ -79,6 +79,9 @@ round = 0; out.stream = (await go("", { method: "POST", body: { ...Q, stream: tr
 db.prepare("INSERT INTO answers (id, who, at, question, status) VALUES (?, 'pilot', ?, 'q', 'working')").run("1".repeat(32), now); out.working = [(await go("/" + "1".repeat(32))).status, (await go("/" + "1".repeat(32), { when: now + 7 * 60e3 })).j.status];
 set("draft_service", { url: "https://drafts.example", secrets: "DRAFTS", a_day: 9 }); out.writers = [(await go("/writers")).j, (await go("/writers", { key: null })).status];
 out.kept = db.prepare("SELECT status, writer, usd, length(trace) AS t FROM answers WHERE id = ?").get(id);
+// One writer on its own, with its workings.
+const trial = async (writer) => { round = 0; const r = await B.serveBotTry(new Request("https://dev.example/api/bot-try", { method: "POST", headers: { "X-Nemdata-Test": "1" }, body: JSON.stringify({ ...Q, writer }) }), env, null, now); return [r.status, await r.json()]; };
+out.trial = [await trial("anthropic/claude-haiku-5.5"), await trial("nobody"), await trial("draft")];
 // The bot's tools, beside the server's.
 const rpc = async (method, params, extra) => { const r = await M.serveMcp(new Request("https://dev.example/mcp", { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) }), env, now, {}, null, extra); return (await r.json()); };
 const names = async (extra) => (await rpc("tools/list", {}, extra)).result.tools.map((t) => t.name); const plain = await names(null), more = await names(EXTRA); out.tools = { same: plain.every((n, i) => more[i] === n), added: more.slice(plain.length).sort() };
@@ -165,6 +168,12 @@ class Answer(unittest.TestCase):
         self.assertGreater(self.out["kept"]["usd"], 0)
         got, no_key = self.out["writers"]
         self.assertEqual((got["writers"], got["draft"]["set_up"], got["draft"]["a_day"], got["draft"]["service"], no_key), (["anthropic/claude-haiku-5.5"], True, 9, {"ok": True, "job": None}, 401))
+
+    def test_one_writer_on_its_own(self):
+        (status, haiku), (bad, _), (_, draft) = self.out["trial"]
+        self.assertEqual((status, haiku["writer"], bad), (200, "anthropic/claude-haiku-5.5", 400))
+        self.assertTrue(haiku["steps"] and isinstance(haiku["results"], list) and haiku["trace"])
+        self.assertEqual((draft["status"], draft["fallback"][0]["writer"]), ("failed", "draft"), "nobody else answers for it")
 
     def test_step_by_step(self):
         lines = self.out["stream"]["lines"]
