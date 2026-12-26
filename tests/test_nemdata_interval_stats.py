@@ -1,6 +1,7 @@
 """The MCP server's interval_stats (nemdata/src/more/interval_stats.js) and its chart, on made-up figures."""
 import json
 import shutil
+import statistics
 import subprocess
 import unittest
 from pathlib import Path
@@ -44,6 +45,7 @@ out.received = await ask({ measure: "price", region: "nsw", from: "2026-12-01", 
 out.flow = await ask({ measure: "flow, at_limit", link: "QNI", towards: "qld", from: "2026-12-01", to: "2026-12-01" });
 out.when = await ask({ measure: "price", region: "nsw", from: "2026-12-01", to: "2026-12-03", only_when: "flow qni towards qld > 0" });
 out.days = await ask({ measure: "price", region: "nsw", from: "2026-12-01", to: "2026-12-24", only_days_when: "average price 17:00-20:00 >= 120" });
+out.medians = [await ask({ measure: "price, demand", region: "nsw, qld", from: "2026-12-01", to: "2026-12-04", group_by: "day" }), await ask({ measure: "price", region: "nsw", from: "2026-12-01", to: "2026-12-04", group_by: "hour" })];
 out.first = [await ask({ measure: "price", region: "nsw", from: "2026-12", only_when: "price > 105" }), await ask({ measure: "price", region: "nsw", from: "2026-12", only_days_when: "highest price > 105", group_by: "day" }), await ask({ measure: "price", region: "nsw", from: "2026", only_days_when: "highest price > 105", group_by: "day" }), await ask({ measure: "price", region: "nsw", from: "2026", group_by: "day" })];
 out.top = await ask({ measure: "price, output", unit: "Big Battery", region: "sa", from: "2026-12-01", to: "2026-12-24", top: "2 highest price", top_by: "hour" });
 out.battery = await ask({ measure: "charged, sold", unit: "Big Battery", from: "2026-12-01", to: "2026-12-01" });
@@ -90,6 +92,17 @@ class IntervalStats(unittest.TestCase):
 
     def row(self, k, i=0):
         return self.out[k]["rows"][i]
+
+    def test_medians_of_the_days(self):
+        days, hours = self.out["medians"]
+        self.assertEqual(len(days["whole_period"]), 4)
+        for whole in days["whole_period"]:
+            mine = [r for r in days["rows"] if (r["region"], r["measure"]) == (whole["region"], whole["measure"])]
+            self.assertEqual(len(mine), 4)
+            self.assertIn("average_price" if whole["measure"] == "price" else "average_mw", whole["medians_of_the_days"])
+            for k, v in whole["medians_of_the_days"].items():
+                self.assertAlmostEqual(v, statistics.median(r[k] for r in mine), delta=0.0051)
+        self.assertNotIn("medians_of_the_days", hours["whole_period"][0], "only days have a middle day")
 
     def test_hours_and_days(self):
         r = self.row("evening")
