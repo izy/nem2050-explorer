@@ -287,6 +287,7 @@ out.plainNumbers = [says("South Australia's highest was $23,200/MWh at 6:35 am o
 const day25 = { coal: 69204, gas: 1027, hydro: 1636, wind: 38903, solar: 27415, battery: 7994, other: 0, rooftop: 20482 }, about = (text, answer) => b.checkReply({ kind: "answer", text, figures: [] }, [{ answer }], "NSW generation by fuel?", at26).filter((x) => /leaves out|isn't known/.test(x));
 out.skipped = ["Coal was the largest source, then wind and rooftop solar.", "Coal was the largest source, then wind, solar farms and rooftop solar.", "Coal was the largest source, then wind.", "Coal, wind and rooftop solar are in the chart."].map((t) => about(t, { energy_mwh: day25 }));
 out.skipped.push(about("Coal was the largest source, then wind and rooftop solar.", { rows: [{ energy_mwh: day25 }, { energy_mwh: day25 }], more: { energy_mwh: day25 } }));
+out.stops = ["33 coal units stopped suddenly in the NEM in 2026.", "There were 33 sudden stops by coal units in 2026.", "19 coal units stopped suddenly in 2026."].map((text) => b.checkReply({ kind: "answer", text, figures: [] }, [{ answer: { stops: 33, units: 19 } }], "coal trips in 2026?", at26).filter((x) => /how many times/.test(x)));
 out.noneUsed = [["Hydro led, then wind. Tasmania used no coal.", 359565], ["Hydro led, then wind. Tasmania used no coal.", -5], ["Tasmania's own stations made no coal power.", 359565]].map(([t, net_imports_mwh]) => about(t, { energy_mwh_in_all: { hydro: 7199270, wind: 1754720, rooftop: 484991, gas: 250328 }, net_imports_mwh }));
 // A post answered long after it was written: "current" is from then. One answered within minutes isn't told.
 out.late = []; for (const ago of [14 * 3600e3, 5 * 60e3]) { const now = Date.parse("2026-12-26T03:00:00Z"); await b.answerQuestion("price for the current market day?", { now, tools, model: "anthropic/claude-haiku-5.5", before: { asked: now - ago }, ai: async (m) => { out.late.push(JSON.stringify(m)); return reply("", [], "stop"); }, call: async () => ({ structuredContent: {} }) }); }
@@ -462,6 +463,11 @@ class Bot(unittest.TestCase):
         self.assertEqual(built["by_state"], [{"region": "Queensland", "capacity_added_mw": 60.5, "units": 2}, {"region": "Victoria", "capacity_added_mw": 100, "units": 1}])
         self.assertEqual(built["by_year"], [{"year": "2025", "capacity_added_mw": 100}, {"year": "2026", "capacity_added_mw": 60.5}])
         self.assertIn("flow between qld and nsw", self.out["oneOfTwo"])
+
+    def test_stops_are_not_units(self):
+        wrong, right, units = self.out["stops"]
+        self.assertEqual((len(wrong), right, units), (1, [], []))
+        self.assertIn("33 sudden stops by coal units", wrong[0])
 
     def test_fuels_in_order_of_size(self):
         skipped, whole, top, listed, many = self.out["skipped"]

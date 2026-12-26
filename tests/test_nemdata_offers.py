@@ -32,6 +32,11 @@ out.charts = [one, price, both].map((x) => ({ error: x.error || null, shows: x.a
 // A single figure is given without a picture, and in words by the bot's interval_stats.
 const single = await chartStats({ kind: "bars", inputs: { measure: "coal_available", region: "vic", from: "2026-01", to: "2026-01", group_by: "month" } }, call, now); out.single = [!!single.chart, single.answer.chart, single.answer.rows[0].average_mw];
 const { serverTool } = await import(process.argv[1].replace("botoffers", "bot")), said = await serverTool("interval_stats", { measure: "coal_available", region: "vic", from: "2026-01", to: "2026-01" }, call); out.said = said.answer.rows;
+// A line for each year, January to December along the bottom.
+const monthly = (years) => async (n, a) => ({ structuredContent: { answer: { from: "2010-11-01", to: "2026-12-31", group_by: a.group_by, rows: a.group_by === "none" ? [] : years.flatMap((y) => Array.from({ length: y === 2010 ? 2 : 12 }, (_, i) => ({ region: "New South Wales", measure: a.measure, period: `${y}-${String(y === 2010 ? i + 11 : i + 1).padStart(2, "0")}`, average_mw: (y - 2009) * 10 + i, days: 30 }))) } } });
+const apart = (years, more = {}) => chartStats({ kind: "lines", years_apart: true, inputs: { measure: "wind", region: "nsw", from: "2010-11", to: "2026-12", group_by: "month", ...more } }, monthly(years), now), seventeen = Array.from({ length: 17 }, (_, i) => 2010 + i);
+const wide = await apart(seventeen), few = await apart([2024, 2025, 2026]);
+out.years17 = { lines: (wide.chart.svg.match(/<path[^>]*fill="none"/g) || []).length, svg: wide.chart.svg, years: wide.answer.years }; out.years3 = few.chart.svg; out.yearsWrong = [await apart([2026]), await apart(seventeen, { group_by: "quarter" })].map((x) => x.error);
 console.log(JSON.stringify(out));
 """
 
@@ -71,6 +76,17 @@ class Offers(unittest.TestCase):
         self.assertIn("Coal available (MAXAVAIL)", one["svg"])
         self.assertIn("Left: Coal available (MAXAVAIL). Right: Price", price["shows"])
         self.assertNotIn("stroke-dasharray", both["svg"], "a colour each, beside output")
+
+    def test_a_line_for_each_year(self):
+        wide = self.out["years17"]
+        self.assertEqual([y["year"] for y in wide["years"]], [str(y) for y in range(2010, 2027)])
+        self.assertEqual((wide["years"][0]["months"], wide["years"][0]["highest_month"], wide["years"][1]["average_mw"]), (2, "2010-12", 25.5))
+        for month in ("Jan", "Dec"):
+            self.assertIn(f">{month}</text>", wide["svg"])
+        self.assertEqual(wide["svg"].count("#f5b841"), self.out["years3"].count("#f5b841"), "the newest year alone has its colour")
+        one, quarters = self.out["yearsWrong"]
+        self.assertIn("one year", one)
+        self.assertIn("group_by month", quarters)
 
     def test_one_figure(self):
         self.assertEqual(self.out["single"], [False, "none drawn: it is a single figure", 450])
