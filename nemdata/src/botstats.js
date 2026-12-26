@@ -1,16 +1,17 @@
 // A chart of anything interval_stats works out (src/more/interval_stats.js), for replies on X: bars or lines, a mark for each
 // row, or a scatter of one measure against another. As in botchart.js, the model says what to draw and never gives a number.
 import { BACK, LOAD, edgeOf, hasPumps, linkColour, measureColour, plainFor, textured, unitColour } from "./botcolours.js";
-import { BLUE, BOX, GREY, H, LINES, REGIONS, T, W, along, f1, frame, lineOf, pair, room, rules, sheet, ticks } from "./botchart.js";
+import { BLUE, BOX, FAR, GREY, H, LINES, REGIONS, T, W, along, f1, frame, lineOf, pair, room, rules, sheet, ticks, twoScales, twoSided } from "./botchart.js";
 import { MONTHS, STATES, asObject, capital, clock, figure, headOf, hoursSaid, placesFor, plant, spanSaid, titleOf, unitOf, widthOf, words, wrap } from "./botlabels.js";
 
 export const STATS_CHART = { type: "function", function: { name: "chart_stats",
-  description: "Draw a chart of what interval_stats works out, attached to your reply as a picture: for any measure, share, power station, condition or hours of the day; or a scatter of one measure against another. Give the inputs you'd give interval_stats (use group_by for what goes along the bottom: hour for an average day, each_hour for hours one after another, day, week, month, quarter, year), and which figure to plot. A line or colour for each region, measure or span of hours, six at most; two measures with different units (price and demand, or a battery's output and the price) become two charts, one above the other. Its answer has the figures too, so you needn't call interval_stats as well. Then call send_reply with one short sentence that gives the main figure.",
+  description: "Draw a chart of what interval_stats works out, attached to your reply as a picture: for any measure, share, power station, condition or hours of the day; or a scatter of one measure against another. Give the inputs you'd give interval_stats (use group_by for what goes along the bottom: hour for an average day, each_hour for hours one after another, day, week, month, quarter, year), and which figure to plot. A line or colour for each region, measure or span of hours, six at most; two measures with different units (price and demand, or coal's output and the price) share one chart with a scale on each side, the first measure's on the left. Its answer has the figures too, so you needn't call interval_stats as well. Then call send_reply with one short sentence that gives the main figure.",
   parameters: { type: "object", required: ["inputs", "kind"], properties: {
     inputs: { type: "object", description: "interval_stats inputs, such as {\"measure\": \"coal share\", \"region\": \"nem\", \"from\": \"2015\", \"to\": \"2026\", \"group_by\": \"year\"}. For a scatter: two measures and one state, such as {\"measure\": \"residual_demand, price\", \"region\": \"nsw\", \"from\": \"2026-07\", \"to\": \"2026-09\", \"days\": \"weekdays\", \"group_by\": \"each_hour\"}: the first goes along the bottom, with a dot for each hour, each day (group_by day) or each 5 minutes (no group_by)." },
     kind: { type: "string", enum: ["bars", "lines", "scatter", "duration"], description: "bars for up to about 40 things to compare; lines for something over time or through the day; scatter for one measure against another; duration for a duration curve (one measure, such as price or demand, highest to lowest, against the share of the time), a line for each state." },
     against: { type: "object", description: "Optional: a second time to set beside the first, such as last December beside this one: {\"from\": \"2025-12\", \"to\": \"2025-12\"}. Goes with group_by hour, day_of_week, weekday_or_weekend, month, quarter or none, each time within one year.", properties: { from: { type: "string" }, to: { type: "string" } } },
     plot: { type: "string", description: "Optional: the figure to plot, as the rows name it, such as average_price, hours, share_of_time_pct, energy_mwh, average_daily_gap. Defaults to the average, or the share." },
+    separate: { type: "boolean", description: "true only when the post asks for two measures on two charts, one above the other." },
     title: { type: "string", description: "A plain title of up to 60 characters, without figures, such as: South Australia: hours below zero, by month." } } } } };
 
 export const MAIN = ["average_price", "share_pct", "average_gap", "tonnes_per_mwh", "hours_at_limit", "average_mw", "average_change_mw", "average_price_change", "average_gap_change", "average_change_pct_points", "average_change_tonnes_per_mwh", "average_temperature_change", "cap_payout_average", "average_temperature", "hours"];
@@ -130,6 +131,9 @@ async function duration(args, inputs, call, now) {
 export const dataOf = (a) => (a.weather_credit ? "AEMO, Open-Meteo.com" : undefined);
 // A year or month as its first or last day; a date as it is.
 const wholeDate = (d, last) => { const m = /^(\d{4})(?:-(\d{2}))?$/.exec(d || ""); return !m ? d : !last ? `${m[1]}-${m[2] || "01"}-01` : m[2] ? new Date(Date.UTC(m[1], +m[2], 0)).toISOString().slice(0, 10) : `${m[1]}-12-31`; };
+// Too dark a colour for figures on the picture's background.
+const dim = (c) => { const [r, g, b] = [1, 3, 5].map((i) => (parseInt(c.slice(i, i + 2), 16) / 255) ** 2.2); return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.2; };
+const monthsOf = ([a, b]) => (b.slice(0, 4) - a.slice(0, 4)) * 12 + Number(b.slice(5, 7)) - a.slice(5, 7) + 1;
 export async function chartStats(args, call, now = 0) {
   const inputs = asObject(args.inputs);
   if (!inputs || !["bars", "lines", "scatter", "duration"].includes(args.kind)) return { error: "Give inputs (an object with interval_stats' inputs) and kind (bars, lines, scatter or duration)." };
@@ -145,6 +149,9 @@ export async function chartStats(args, call, now = 0) {
     if ((Date.parse(ends[1]) - Date.parse(ends[0])) / 864e5 / piece > 12) return { error: `That's too many ${{ each_hour: "hours", day: "days", week: "weeks" }[inputs.group_by]} for one chart: group by ${{ each_hour: "day", day: "week", week: "month" }[inputs.group_by]}.` };
     for (let d = ends[0], next; d <= ends[1]; d = next) { next = at(per === 7 ? monday(d) : d, piece); const x = await get({ ...inputs, from: d, to: [at(next, -1), ends[1]].sort()[0] }); if (x.error || !x.answer) { b = b || x; continue; } if (!b || !b.answer) b = x; else { b.answer.rows.push(...x.answer.rows); b.answer.to = x.answer.to; } }
     // The figures for the whole time are asked for by themselves: an average of the pieces' averages would count part of a week as a whole one.
+    if (b.answer) { const all = await get({ ...inputs, group_by: "none" }); if (all.answer) b.answer.whole_period = all.answer.rows; else delete b.answer.whole_period; }
+  } else if (inputs.group_by === "month" && !inputs.sort && !inputs.limit && ends.every((d) => isDate.test(d || "")) && monthsOf(ends) > Math.floor(200 / lines)) {
+    for (let d = ends[0], next; d <= ends[1]; d = next) { next = new Date(Date.UTC(d.slice(0, 4), d.slice(5, 7) - 1 + Math.floor(200 / lines), 1)).toISOString().slice(0, 10); const x = await get({ ...inputs, from: d, to: [new Date(Date.parse(next) - 864e5).toISOString().slice(0, 10), ends[1]].sort()[0] }); if (x.error || !x.answer) { b = x; break; } if (!b) b = x; else { b.answer.rows.push(...x.answer.rows); b.answer.to = x.answer.to; } }
     if (b.answer) { const all = await get({ ...inputs, group_by: "none" }); if (all.answer) b.answer.whole_period = all.answer.rows; else delete b.answer.whole_period; }
   } else b = await get(inputs);
   if (b.error || !b.answer) return { error: String(b.error || "no figures").slice(0, 400) };
@@ -162,7 +169,9 @@ export async function chartStats(args, call, now = 0) {
   const differIn = (list) => Object.keys(parts).filter((k) => new Set(list.map(parts[k])).size > 1), flat = b.answer.group_by === "none", along1 = !flat ? null : rows.every((x) => x.units) && differIn(rows).includes("station") ? "station" : differIn(rows)[0] || "region";
   let xs = [...new Set(rows.map((x) => (flat ? parts[along1](x) : x.period)))];
   if (!flat && !inputs.sort) xs = spans && b.answer.group_by === "month" ? MONTHS.map((m) => m.slice(0, 3)).filter((m) => xs.includes(m)) : inOrder(xs);
-  const wide = (W - BOX.l - BOX.r) / xs.length, mid = (i) => BOX.l + (i + 0.5) * wide;
+  // Two units, over time: one chart with a scale on each side, where one side has a single line and there are three at most.
+  const linesIn = (k) => new Set(rows.filter((x) => fieldOf.has(x.measure) && axisUnit(fieldOf.get(x.measure), x.measure)[0] === k).map((x) => Object.values(parts).map((f) => f(x)).join("|"))).size, held = kinds.map(linesIn), sided = kinds.length === 2 && !flat && !args.separate && Math.min(...held) === 1 && held[0] + held[1] <= 3;
+  const wide = ((sided ? FAR : W - BOX.r) - BOX.l) / xs.length, mid = (i) => BOX.l + (i + 0.5) * wide;
   // Colours: a fuel's, a station's by its fuel, an interconnector's; a state's, where only the state differs; and for the rest, others that
   // can't be taken for those. The same name has the same one in both charts.
   const fuels = await fuelsOf(rows, call), own = rows.map((x) => ownColour(x, fuels)).filter(Boolean), plain = plainFor(own.flatMap((c) => [c.up, ...(c.down ? [c.down] : [])])), taken = new Map();
@@ -186,18 +195,18 @@ export async function chartStats(args, call, now = 0) {
   const most = Math.max(...charts.map((c) => c.names.length));
   if (most > 6) return { error: `That is ${most} lines; a chart holds six. Ask for fewer regions, measures or hours.` };
   if (args.kind === "bars" && xs.length * most > 80) return { error: `That is ${xs.length * most} bars: use lines, or group by something longer.` };
-  const two = (c, j) => (c.below && c.colours[j].down ? [c.colours[j].up, c.colours[j].down] : c.colours[j].up), swatches = (c, j) => (args.kind === "bars" && !Array.isArray(two(c, j)) ? [textured(two(c, j), c.colours[j].dash)] : [two(c, j)]);
-  const dashOf = (c, j) => (args.kind === "bars" ? 0 : c.colours[j].dash);
-  const marksOf = (c, y) => (args.kind === "bars"
+  const two = (c, j) => (c.below && c.colours[j].down ? [c.colours[j].up, c.colours[j].down] : c.colours[j].up), asBars = (c) => args.kind === "bars" && !(sided && c === charts[1]), swatches = (c, j) => (asBars(c) && !Array.isArray(two(c, j)) ? [textured(two(c, j), c.colours[j].dash)] : [two(c, j)]);
+  const dashOf = (c, j) => (asBars(c) ? 0 : c.colours[j].dash);
+  const marksOf = (c, y) => (asBars(c)
     ? xs.map((p, i) => c.names.map((n, j) => { const v = c.at(n, p), each = (wide * 0.82) / c.names.length; if (v === null) return ""; const from = y(0), to = y(v), paint = c.each.get(p) || c.colours[j], fill = v < 0 && paint.down ? paint.down : paint.up, light = edgeOf(fill) && Math.abs(from - to) >= 4 && each >= 8; return `<rect x="${f1(BOX.l + i * wide + wide * 0.09 + j * each)}" y="${f1(Math.min(from, to))}" width="${f1(Math.max(1, each - 1))}" height="${f1(Math.abs(from - to))}" fill="${textured(fill, paint.dash)}"${light ? ` stroke="${edgeOf(fill)}" stroke-width="1.5"` : ""}/>`; }).join("")).join("")
     : c.names.map((n, j) => lineOf(xs.map((p, i) => ({ at: i, v: c.at(n, p) })), mid, y, two(c, j), c.colours[j].dash)).join(""));
   // Hours one after another are marked at each midnight, where there are a few days of them; anything else, as many as fit.
   const nights = b.answer.group_by === "each_hour" ? xs.map((p, i) => [p, i]).filter(([p]) => / 00:00-/.test(p)) : [], marked = nights.length > 2 ? nights.map(([p, i]) => [mid(i), short(p.slice(0, 10)), "middle"]) : xs.map((p, i) => [mid(i), short(p), "middle"]);
   const longest = Math.max(...marked.map((x) => widthOf(x[1], 22))), step = (marked.length > 1 ? marked[1][0] - marked[0][0] : W), every = Math.max(1, Math.ceil((longest + 22) / step)), under = marked.filter((x, i) => i % every === 0);
   const only = (k) => { const v = [...new Set(rows.map(parts[k]).filter(Boolean))]; return v.length === 1 ? v[0] : ""; };
-  const plants = [...new Set(rows.map((x) => (x.station || x.units ? plant(x.station || x.units[0]) : "")))], place = only("station") || (plants.length === 1 && plants[0]) || only("interconnector") || only("region"), what = [...new Set(rows.map((x) => words(x.measure)))].slice(0, 2).join(" and ").toLowerCase();
+  const plants = [...new Set(rows.map((x) => (x.station || x.units ? plant(x.station || x.units[0]) : "")))], place = only("station") || (plants.length === 1 && plants[0]) || only("interconnector") || only("region"), what = [...new Set(rows.map((x) => words(x.measure)))].slice(0, sided ? 3 : 2).join(", ").replace(/, ([^,]*)$/, " and $1").toLowerCase();
   const title = titleOf(args.title, [inputs, xs.length], place ? `${place}: ${what}` : `${capital(what)}${new Set(rows.map(parts.region)).size > 1 ? " by state" : ""}`);
-  const figureSaid = fields.length > 1 ? "" : fields[0] === "share_pct" ? shareSaid(rows[0]) : fields[0] === "tonnes_per_mwh" ? "emissions intensity" : fields[0].replace(/_/g, " ").replace(/ mwh$| mw$| pct$/, "");
+  const figureSaid = fields.length > 1 ? (sided && fields.every((f) => f.startsWith("average_") && MAIN.includes(f)) && { hour: "each hour's average", day: "daily averages", week: "weekly averages", month: "monthly averages", quarter: "quarterly averages", year: "yearly averages" }[b.answer.group_by]) || "" : fields[0] === "share_pct" ? shareSaid(rows[0]) : fields[0] === "tonnes_per_mwh" ? "emissions intensity" : fields[0].replace(/_/g, " ").replace(/ mwh$| mw$| pct$/, "");
   const sub = [...(spans ? [capital(spans.join(" and "))] : []), ...covers(b.answer, only("hours_of_day") ? rows[0].hours_of_day : "", now).slice(spans ? 1 : 0), capital(figureSaid), ...(b.answer.group_by === "week" ? ["Weeks are Monday to Sunday"] : []), ...holds(rows), ...(charts.length === 1 && charts[0].below && (charts[0].names.length > 1 || charts[0].each.size > 1) ? [`Below zero is ${charts[0].below}`] : []), ...(charts.some((c) => c.back) ? ["Below zero is the other way"] : [])].filter(Boolean).join(". "), info = { title, sub: `${sub}. NEM time`, xs: under, data: dataOf(b.answer) };
   let svg;
   if (charts.length === 1) {
@@ -207,11 +216,15 @@ export async function chartStats(args, call, now = 0) {
     const key = c.names.length > 1 ? c.names.map((n, i) => [...swatches(c, i), c.labels[i], dashOf(c, i)]) : many ? [] : c.below ? [...(c.any ? [[c.colours[0].up, c.below === "charging" ? "Discharging" : "Generating"]] : []), [c.colours[0].down, capital(c.below)]] : [[c.colours[0].up, named]];
     if (many) info.xs = xs.map((p, i) => [mid(i), wrap(c.under(p).replace(/ \([A-Z0-9_/#-]+\)$/, ""), 22, wide - 10, 2).join("\n"), "middle"]);
     svg = frame({ ...info, unit: c.unit, ys, y, key, marks: { over: marksOf(c, y) }, dollars: c.dollars });
+  } else if (sided) {
+    const scales = twoScales(...charts.map((c) => [c.lo, c.hi])), side = ["left", "right"], light = (c) => { const own = [two(c, 0)].flat()[0]; return c.names.length > 1 || edgeOf(own) || dim(own) ? GREY : own; };
+    svg = twoSided({ ...info, sides: charts.map((c, i) => ({ ...scales[i], unit: c.unit, dollars: c.dollars, colour: light(c) })), marks: charts.map((c, i) => marksOf(c, scales[i].y)).join(""),
+      key: charts.flatMap((c, i) => c.names.map((n, j) => [...swatches(c, j), `${c.names.length > 1 ? c.labels[j] : c.name}, ${c.unit} (${side[i]})`, dashOf(c, j)])) });
   } else {
     const key = new Map(charts.flatMap((c) => (c.names.length > 1 ? c.names.map((n, i) => [n, [...swatches(c, i), c.labels[i], dashOf(c, i)]]) : [])));
     svg = pair({ ...info, key: [...key.values()], panels: charts.map((c, i) => { const r = room(i, c.lo, c.hi); return { ...r, name: c.name, unit: c.unit, dollars: c.dollars, colour: c.names.length > 1 ? null : two(c, 0), marks: marksOf(c, r.y) }; }) });
   }
-  return { chart: { svg, alt: `${title}. ${sub}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}. ${sub}${charts.length > 1 ? `. Two charts, one above the other: ${charts.map((c) => c.name).join("; ")}` : ""}`, plotted: fields.join(", "), ...(runsTo(b.answer, now) ? { figures_run_to: `${runsTo(b.answer, now)}: the rest of the day hasn't happened yet` } : {}), ...b.answer, ...(rows.length > 200 ? { rows: measures.filter((m) => fieldOf.has(m)).flatMap((m) => brief(rows.filter((x) => x.measure === m), fieldOf.get(m), b.answer.whole_period)) } : {}) } };
+  return { chart: { svg, alt: `${title}. ${sub}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}. ${sub}${sided ? `. One chart with two scales. Left: ${charts[0].name}. Right: ${charts[1].name}` : charts.length > 1 ? `. Two charts, one above the other: ${charts.map((c) => c.name).join("; ")}` : ""}`, plotted: fields.join(", "), ...(runsTo(b.answer, now) ? { figures_run_to: `${runsTo(b.answer, now)}: the rest of the day hasn't happened yet` } : {}), ...b.answer, ...(rows.length > 200 ? { rows: measures.filter((m) => fieldOf.has(m)).flatMap((m) => brief(rows.filter((x) => x.measure === m), fieldOf.get(m), b.answer.whole_period)) } : {}) } };
 }
 
 // ---- A scatter: a dot for each 5 minutes, hour or day, by two measures (up to a year of 5 minutes, which takes about 0.1 seconds) ----
