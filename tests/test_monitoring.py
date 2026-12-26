@@ -296,6 +296,8 @@ class Monitor(unittest.TestCase):
         def gh(method, path, token, body=None):
             if "/actions/workflows/aemo-daily.yml/runs" in path:
                 return {"workflow_runs": [{"conclusion": self.daily, "updated_at": "2026-12-19T21:00:00Z", "html_url": "https://github.com/x/actions/runs/1"}]}
+            if "/actions/workflows/display-more.yml/runs" in path:
+                return {"workflow_runs": self.more}
             if method == "GET" and "/issues?" in path:
                 return [i for i in self.issues.values() if i["state"] == "open"]
             if method == "POST" and path.endswith("/issues"):
@@ -310,6 +312,7 @@ class Monitor(unittest.TestCase):
                 return {}
             raise AssertionError(path)
         self.m.gh = gh
+        self.more = []
         self.emails, self.email_ok = [], True
 
         def email(state, alert, issue, post=None):
@@ -335,6 +338,17 @@ class Monitor(unittest.TestCase):
         self.assertEqual(self.run_once(), 0)
         self.assertEqual(self.issues, {})
         self.assertTrue(all(h for _, h in self.calls), "every request carries the test header")
+
+    def test_the_mornings_second_update(self):
+        run = lambda title, end, at: {"display_title": title, "conclusion": end, "updated_at": at, "html_url": f"https://github.com/x/actions/runs/{at[8:10]}"}  # noqa: E731
+        now = datetime(2026, 12, 28, 0, tzinfo=timezone.utc)
+        ask = lambda runs: setattr(self, "more", runs) or self.m.daily_update("r", "t", now)  # noqa: E731
+        good, other = run("display-more daily live", "success", "2026-12-27T21:30:00Z"), run("display-more stops dev", "failure", "2026-12-27T23:00:00Z")
+        self.assertIsNone(ask([other, good]), "a build on development, or one by hand, isn't the morning's")
+        bad = ask([run("display-more daily live", "failure", "2026-12-27T21:30:00Z"), good])
+        self.assertIn("second data update (display-more) failed at 7:30 am, 28 Dec", bad["text"])
+        old = ask([run("display-more daily live", "success", "2026-12-26T17:00:00Z")])
+        self.assertIn("hasn't run since 3:00 am, 27 Dec", old["text"])
 
     def test_one_issue_per_alert_kept_open_then_closed(self):
         self.down = {"nemdata.gencost2050.au/data/status.json"}
