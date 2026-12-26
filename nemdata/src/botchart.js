@@ -112,7 +112,7 @@ export function frame({ title, sub, unit, ys, y, xs, key, marks, dollars, data }
 }
 
 // Two measures with different units, such as price and demand: a chart for each, one above the other, with the same time along
-// the bottom. Never two scales on one chart: where the lines would cross there is only down to how the scales were chosen.
+// the bottom. For more lines than one chart with two scales can hold, or when two charts are asked for.
 // room(i, all, unit) gives a chart's ticks and heights; panels are { name, unit, colour, ys, y, marks, dollars }.
 const PANELS = [[166, 430], [512, 776]], TALL = 900;
 export function room(i, lo, hi) {
@@ -126,6 +126,28 @@ export function pair({ title, sub, xs, panels, key = [], data }) {
       + `${xs.map(([x]) => `<line x1="${f1(x)}" x2="${f1(x)}" y1="${top}" y2="${foot}" stroke="#1f2427" stroke-width="1.5"/>`).join("")}${rules(p.ys, p.y, p.dollars)}${p.marks}`;
   }).join("");
   return sheet({ title, sub, data, height: TALL + (key.length ? 20 : -20), body: `${body}${along(xs, PANELS[1][1] + 34)}${key.length ? legend(key, PANELS[1][1] + 56).svg : ""}` });
+}
+
+// Two measures with different units on one chart: a scale each, the first's on the left and the second's on the right, sharing the
+// same lines across and the same zero, so neither starts part way up. FAR is where the lines across stop, with room for the second's figures.
+export const FAR = W - 108;
+const NICE = [1, 2, 2.5, 5, 10], stepFor = (v) => { const p = 10 ** Math.floor(Math.log10(v)); return NICE.find((n) => n * p >= v - 1e-9 * p) * p; };
+export function twoScales(...of) {
+  const deepest = of.some(([lo]) => lo < 0) ? 4 : 0;
+  let best = null;
+  // How many steps up and down from zero suit both: the pair that leaves the least of the height empty.
+  for (let up = 3; up <= 6; up++) for (let down = deepest ? 1 : 0; down <= deepest; down++) {
+    if (up + down > 7) continue;
+    const steps = of.map(([lo, hi]) => stepFor(Math.max(hi / up, down ? -lo / down : 0) || 1)), full = steps.reduce((s, step, i) => s * ((of[i][1] - Math.min(0, of[i][0])) / ((up + down) * step)), 1);
+    if (!best || full > best.full + 1e-9) best = { full, steps, up, down };
+  }
+  const foot = H - BOX.b, high = H - BOX.t - BOX.b, { up, down } = best;
+  return best.steps.map((step) => ({ ys: Array.from({ length: up + down + 1 }, (_, i) => Math.round((i - down) * step * 1e6) / 1e6), y: (v) => foot - ((v / step + down) / (up + down)) * high }));
+}
+export function twoSided({ title, sub, xs, sides, key, marks, data }) {
+  const k = legend(key, H - 90), [l, r] = sides, unit = (s, x, anchor) => T(x, BOX.t - 20, 20, s.unit, { fill: s.colour, anchor }), figures = (s, x, anchor) => s.ys.map((v) => T(x, s.y(v) + 7, 22, money(v, s.dollars), { fill: s.colour, anchor })).join("");
+  const lines = l.ys.map((v) => `<line x1="${BOX.l}" x2="${FAR}" y1="${f1(l.y(v))}" y2="${f1(l.y(v))}" stroke="${v === 0 ? "#7d858b" : "#2b3034"}" stroke-width="${v === 0 ? 2 : 1.5}"/>`).join("");
+  return sheet({ title, sub, data, height: H + 30 * Math.max(0, k.lines - 2), body: `${unit(l, BOX.l - 12, "end")}${unit(r, FAR + 12, "start")}${lines}${marks}${figures(l, BOX.l - 12, "end")}${figures(r, FAR + 12, "start")}${along(xs, H - BOX.b + 34)}${k.svg}` });
 }
 
 const times = (start, end, x) => {

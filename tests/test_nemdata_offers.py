@@ -1,0 +1,81 @@
+"""The capacity a fuel's units offered (nemdata/src/botoffers.js), for the bot's charts, on made-up figures."""
+import json
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+HARNESS = r"""
+const { offered, splitOffers } = await import(process.argv[1]), { chartStats } = await import(process.argv[1].replace("botoffers", "botstats"));
+const now = Date.parse("2026-12-26T06:00:00Z"), asked = [], out = {};
+// Two Victorian units and one in NSW; one Victorian unit stops offering in 2026, and December has 26 days so far.
+const call = async (n, a) => {
+  asked.push([n, a.month || a.from, a.region || null]);
+  if (n === "interval_stats") return { structuredContent: { answer: { from: `${a.from}-01`, to: `${a.to}-31`, group_by: a.group_by, rows: a.group_by === "none" ? [] : ["2025-12", "2026-01", "2026-12"].map((period) => ({ region: "Victoria", measure: a.measure, period, [a.measure === "price" ? "average_price" : "average_mw"]: 80 })) } } };
+  if (a.month < "2025-12" || (a.month > "2026-01" && a.month < "2026-12")) return { structuredContent: { error: "No unit figures" } };
+  const row = (unit, region, mw, kind = "generator") => ({ unit, region, kind, offered_mw_by_range: mw });
+  return { structuredContent: { answer: { months: [{ month: a.month, offers_to: a.month === "2026-12" ? "2026-12-27T00:00" : a.month === "2025-12" ? "2026-01-01T00:00" : "2026-02-01T00:00" }], next_page: null,
+    rows: [row("A1", "Victoria", [300, 100, 0, 0, 0, 0, 50]), row("A2", "Victoria", a.month < "2026" ? [200, 0, 0, 0, 0, 0, 0] : [0, 0, 0, 0, 0, 0, 0]), row("P1", "Victoria", [999, 0, 0, 0, 0, 0, 0], "load"), ...(a.region ? [] : [row("N1", "New South Wales", [600, 0, 0, 0, 0, 0, 0])])] } } };
+};
+out.split = ["coal_available, price", "price, coal max availability", "coal MAXAVAIL", "gas available capacity", "coal", "wind_capacity"].map(splitOffers);
+const ask = (inputs) => offered(["coal"], inputs, call, now);
+out.months = await ask({ region: "vic", from: "2025-12", to: "2026", group_by: "month" });
+out.years = (await ask({ region: "vic, nem", from: "2025", to: "2026", group_by: "year" })).answer.rows;
+out.early = (await ask({ region: "vic", from: "2005", to: "2006", group_by: "month" })).error || null;
+out.wrong = [await ask({ region: "vic", from: "2025-12", to: "2026-01", group_by: "day" }), await ask({ region: "vic", from: "2025-12", to: "2026-01", group_by: "month", hours: "16:00-20:00" }), await ask({ region: "wa", from: "2025-12", to: "2026-01", group_by: "month" })].map((x) => x.error);
+asked.length = 0;
+const draw = (measure) => chartStats({ kind: "lines", inputs: { measure, region: "vic", from: "2025-12", to: "2026-12", group_by: "month" } }, call, now);
+const one = await draw("coal_available"); out.ranks = asked.filter(([n]) => n === "rank_units").length;
+const price = await draw("coal_available, price"), both = await draw("coal_available, coal");
+out.charts = [one, price, both].map((x) => ({ error: x.error || null, shows: x.answer && x.answer.shows, svg: x.chart && x.chart.svg }));
+// A single figure is given without a picture, and in words by the bot's interval_stats.
+const single = await chartStats({ kind: "bars", inputs: { measure: "coal_available", region: "vic", from: "2026-01", to: "2026-01", group_by: "month" } }, call, now); out.single = [!!single.chart, single.answer.chart, single.answer.rows[0].average_mw];
+const { serverTool } = await import(process.argv[1].replace("botoffers", "bot")), said = await serverTool("interval_stats", { measure: "coal_available", region: "vic", from: "2026-01", to: "2026-01" }, call); out.said = said.answer.rows;
+console.log(JSON.stringify(out));
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "node isn't here")
+class Offers(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        run = subprocess.run(["node", "--input-type=module", "-e", HARNESS, str(ROOT / "nemdata/src/botoffers.js")], capture_output=True, text=True, timeout=60)
+        assert run.returncode == 0, run.stderr[-3000:]
+        cls.out = json.loads(run.stdout)
+
+    def test_which_measures(self):
+        self.assertEqual([(x["offers"], x["rest"], x["first"]) for x in self.out["split"]], [
+            (["coal"], ["price"], True), (["coal"], ["price"], False), (["coal"], [], True), (["gas"], [], True), ([], ["coal"], False), ([], ["wind_capacity"], False)])
+
+    def test_added_up_by_month(self):
+        a = self.out["months"]["answer"]
+        self.assertEqual([(r["period"], r["average_mw"], r["days"]) for r in a["rows"]], [("2025-12", 650, 31), ("2026-01", 450, 31), ("2026-12", 450, 26)], "what a load takes isn't counted")
+        self.assertEqual((a["from"], a["to"]), ("2025-12-01", "2026-12-26"))
+        self.assertIn("MAXAVAIL", a["about_available"])
+
+    def test_years_and_the_nem(self):
+        self.assertEqual([(r["region"], r["period"], r["average_mw"]) for r in self.out["years"]], [("Victoria", "2025", 650), ("Victoria", "2026", 450), ("the NEM", "2025", 1250), ("the NEM", "2026", 1050)])
+
+    def test_what_it_cannot_do(self):
+        self.assertTrue(self.out["early"])
+        day, hours, place = self.out["wrong"]
+        self.assertIn("whole months", day)
+        self.assertIn("no hours", hours)
+        self.assertIn("region is", place)
+
+    def test_charts(self):
+        one, price, both = self.out["charts"]
+        self.assertEqual([x["error"] for x in (one, price, both)], [None, None, None])
+        self.assertEqual(self.out["ranks"], 13, "each month is read once")
+        self.assertIn("Coal available (MAXAVAIL)", one["svg"])
+        self.assertIn("Left: Coal available (MAXAVAIL). Right: Price", price["shows"])
+        self.assertNotIn("stroke-dasharray", both["svg"], "a colour each, beside output")
+
+    def test_one_figure(self):
+        self.assertEqual(self.out["single"], [False, "none drawn: it is a single figure", 450])
+        self.assertEqual([(r["measure"], r["average_mw"]) for r in self.out["said"]], [("coal_available", 450)])
+
+
+if __name__ == "__main__":
+    unittest.main()

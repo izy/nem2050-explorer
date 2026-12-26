@@ -18,7 +18,7 @@ export const linkColour = (name) => LINKS[String(name || "").split(" and ")[0]] 
 
 // A measure's, where it is one fuel's: coal's is the state's own kind (for the NEM, black: the most of it).
 const MEASURE = { battery_charging: "battery_charging", charging: "battery_charging", pumping: "pumping" }, BROWN = new Set(["vic", "sa", "Victoria", "South Australia"]);   // every coal station registered in those two burned brown coal
-export const measureColour = (measure, region) => COLOUR[measure === "coal" ? (BROWN.has(region) ? "brown_coal" : "black_coal") : MEASURE[measure] || measure] || (/(^|_)demand$/.test(measure) ? LOAD : null);
+export const measureColour = (named, region, measure = String(named).replace(/_available$/, "")) => COLOUR[measure === "coal" ? (BROWN.has(region) ? "brown_coal" : "black_coal") : MEASURE[measure] || measure] || (/(^|_)demand$/.test(measure) ? LOAD : null);
 
 // A unit's or station's, by its fuel, as the search tool has it; and what it is below zero, for one that takes power as well.
 export function unitColour(measure, u) {
