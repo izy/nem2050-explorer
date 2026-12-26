@@ -384,8 +384,17 @@ for (const [name, how] of Object.entries({ slow: "slow", slowDone: "slow, but do
     tokens: "eNQNZC05WnTz4A3Q.Ehl71hc27vUTEY4wfiPubYbAAXIEexD8/G9Uu3BH+Y2CO26g+YuT5I2dk9Vmn9XCeBuXh+yin9VuKcZWQGgsVdgsmdmHswt7SWWLLpCHEQ==" })) db.prepare("INSERT INTO xbot_state VALUES (?, ?, ?)").run(k, v, NOW);
   x.resetForTests(); const before = JSON.stringify(rows(w.env)[a.id]), page = await (await go(w.env, "/admin/x")).text();
   const f = w.X.post("ann", "And Victoria?", { to: ar.id }), z = w.X.post("zed", "@NEMdata price in SA?"); await w.run(2, 3);
-  out.upgraded = { page: [/Waiting for you: 1/, /Connected\./, /@ann ✕/, /Answering: Wind made 80%/, />Yes\.</].map((re) => re.test(page)), is: w.is(a, s, d, f, z), asked: w.asked.length, sent: w.X.sent.length, given: lines(w.asked[0]), same: JSON.stringify({ ...rows(w.env)[a.id], about: undefined }) === JSON.stringify({ ...JSON.parse(before), about: undefined }), signIns: w.X.renewals };
+  out.upgraded = { page: [/Waiting for you: 1/, /Connected\./, /@ann ✕/, /Answering: Wind made 80%/, />Yes\.</].map((re) => re.test(page)), is: w.is(a, s, d, f, z), asked: w.asked.length, sent: w.X.sent.length, given: lines(w.asked[0]), same: JSON.stringify({ ...rows(w.env)[a.id], about: undefined, replaces: undefined }) === JSON.stringify({ ...JSON.parse(before), about: undefined, replaces: undefined }), signIns: w.X.renewals };
   out.upgraded.edited = [await press(w.env, { do: "send", id: d.id, text: "No, 60%." }, w.X.now), w.to(d), w.last().picture]; w.X.post("bob", "@NEMdata price in SA?", { at: NOW + 115 * MIN }); await w.run(120); out.upgraded.renewed = [w.X.renewals, w.X.sent.length]; w.check("upgraded"); }
+{ // A new reply in place of one that's on X: it waits for a person, even for someone answered by itself, and the old one goes only once the new one is there.
+  const w = await world({ auto: ["ann"] }), p = w.X.post("ann", "@NEMdata price in SA?"); await w.run(); const first = w.last(), o = out.again = { first: [w.is(p), w.to(p).length] };
+  o.press = await press(w.env, { do: "again", id: p.id }, w.X.now); o.twice = await press(w.env, { do: "again", id: p.id }, w.X.now); await w.run(2, 2); o.waits = [w.is(p), w.X.sent.length];
+  const page = await (await go(w.env, "/admin/x", { now: w.X.now })).text(); o.page = [page.includes("In place of the reply on X now"), page.includes("Send, and delete the old one"), page.includes("Keep the old one")];
+  o.keep = [await press(w.env, { do: "skip", id: p.id }, w.X.now), w.is(p), w.row(p).reply === first.text, w.row(p).reply_id === first.id, w.X.sent.length];
+  await press(w.env, { do: "again", id: p.id }, w.X.now); await w.run(2, 2); o.sent = [await press(w.env, { do: "send", id: p.id, text: "The right figure." }, w.X.now), w.to(p), w.is(p), w.row(p).replaces]; w.check("again");
+  await press(w.env, { do: "again", id: p.id }, w.X.now); await w.run(2, 2); w.X.fail("delete", 500); o.stays = [await press(w.env, { do: "send", id: p.id, text: "Better still." }, w.X.now), w.to(p).length, w.is(p)];
+  const q = w.X.post("bob", "@NEMdata price in SA?"); await w.run(); await press(w.env, { do: "send", id: q.id, text: "One." }, w.X.now); const old = w.last().id; await press(w.env, { do: "again", id: q.id }, w.X.now); await w.run(2, 2);
+  w.X.fail("send", "slow"); w.X.fail("send", 403); o.refused = [await press(w.env, { do: "send", id: q.id, text: "Two." }, w.X.now), w.X.posts.has(old)]; }
 { // Someone whose posts ask nothing, as only the AI can tell, over and over: twenty a day, and they don't hold everyone else up for long.
   const w = await world({ brain: (q) => (/price/.test(q) ? "answer" : "nothing") }); for (let i = 0; i < 60; i++) w.X.post("chatty", `@NEMdata my cousin number ${i} is cleverer than you`);
   w.X.now += MIN; const p = w.X.post("ann", "@NEMdata price in SA?"); await w.run(2, 9); out.chatty = [w.asked.length, w.is(p)]; w.check("chatty"); }
@@ -662,6 +671,21 @@ class Conversations(unittest.TestCase):
     def test_the_ai_fails_half_way(self):
         self.assertEqual(self.out["aiHalf"], ["new", True, "The AI failed: overloaded", ["sent"], 1], "what it cost is counted")
         self.assertEqual(self.out["aiSlow"], [["failed"], "The AI failed: it took too long to answer", ["ALERT: the X bot: the AI isn't answering"]])
+
+    def test_a_new_reply_in_place_of_one_on_x(self):
+        o = self.out["again"]
+        self.assertEqual(o["first"], [["sent"], 1])
+        self.assertIn("A new reply is being written", o["press"])
+        self.assertIn("can't be answered again", o["twice"])
+        self.assertEqual(o["waits"], [["draft"], 1], "it waits for a person, and the old one is still there")
+        self.assertEqual(o["page"], [True, True, True])
+        self.assertIn("Kept the reply", o["keep"][0])
+        self.assertEqual(o["keep"][1:], [["sent"], True, True, 1])
+        self.assertIn("the old reply is deleted", o["sent"][0])
+        self.assertEqual(o["sent"][1:], [["The right figure."], ["sent"], None], "one reply on X: the new one")
+        self.assertIn("The old reply is still there", o["stays"][0])
+        self.assertEqual(o["stays"][1:], [2, ["sent"]], "said plainly, with where to delete it")
+        self.assertTrue(o["refused"][1], "nothing is deleted when the new one didn't go")
 
     def test_a_database_from_the_first_version(self):
         u = self.out["upgraded"]

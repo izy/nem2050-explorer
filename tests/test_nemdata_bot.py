@@ -274,6 +274,8 @@ out.far = [lim(-406.4, -200, -416.8), lim(-416.5, -200, -416.8), lim(-200, -200,
 }
 const nowRows = { "05:55": 21, "06:00": 12 }, nowCall = async (n, a) => ({ structuredContent: a.date === "2026-12-26" ? { answer: { intervals: Object.entries(nowRows).map(([k, v]) => ({ interval_ending: k, price: v, demand: 1000, net_imports: -5, coal: 1, charging: -3, rooftop: k === "05:55" ? 90 : null })) } } : { error: "none" } });
 out.rightNow = (await b.rightNow({ region: "sa" }, nowCall, Date.parse("2026-12-25T20:02:00Z"))).answer.regions;
+// A post answered long after it was written: "current" is from then. One answered within minutes isn't told.
+out.late = []; for (const ago of [14 * 3600e3, 5 * 60e3]) { const now = Date.parse("2026-12-26T03:00:00Z"); await b.answerQuestion("price for the current market day?", { now, tools, model: "anthropic/claude-haiku-5.5", before: { asked: now - ago }, ai: async (m) => { out.late.push(JSON.stringify(m)); return reply("", [], "stop"); }, call: async () => ({ structuredContent: {} }) }); }
 // Rooftop solar up to now: AEMO's estimate runs to 00:30, its forecast stands in for the last 5 minutes. All five states alike.
 { const day = Array.from({ length: 7 }, (_, i) => ({ interval_ending: `00:${String(5 * (i + 1)).padStart(2, "0")}`, price: 1, demand: 100, coal: 60, gas: 0, hydro: 0, wind: 0, solar: 20, battery: 0, other: 0, charging: 0, rooftop: i < 6 ? 120 : null }));
   const c = (forecast) => async (n, a) => ({ structuredContent: n === "day_on_the_grid" ? (a.date === "2026-12-26" ? { answer: { intervals: day } } : { error: "none" }) : n === "fuel_parts" ? { answer: { rows: [{ pumping: [], ...(forecast ? { rooftop_forecast: Array(288).fill(80) } : {}) }] } } : { error: "none" } });
@@ -440,6 +442,10 @@ class Bot(unittest.TestCase):
     def test_right_now(self):
         r = self.out["rightNow"][0]
         self.assertEqual((r["region"], r["interval_ending"], r["price"], r["batteries_charging_mw"], r["rooftop_solar_mw"], r["rooftop_solar_as_of"]), ("South Australia", "2026-12-26 06:00", 12, 3, 90, "2026-12-26 05:55"))
+
+    def test_an_old_post_is_answered_as_of_when_it_was_written(self):
+        self.assertIn("The post was written at 23:00 on Friday 2026-12-25", self.out["late"][0])
+        self.assertEqual([len(self.out["late"]), "was written at" in self.out["late"][1]], [2, False])
 
     def test_rooftop_solar_runs_to_now_with_aemos_forecast(self):
         r, without = self.out["upToNow"]

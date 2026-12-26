@@ -9,7 +9,7 @@
 //     "slow"        no answer, and nothing done        "slow, but done"   the same, and it was done
 //     "lost"        cut off, and nothing done          "lost, but done"   cut off after it was done
 //     "unreadable"  done, but the answer is garbled    503                X's own fault; any status, or [status, detail]
-//   The kinds: "read" (new posts), "send", "picture", "sign-in".
+//   The kinds: "read" (new posts), "send", "delete", "picture", "sign-in".
 
 const later = (signal) => new Promise((_, no) => { const awake = setInterval(() => {}, 1000); const stop = () => { clearInterval(awake); no(signal.reason); }; if (signal.aborted) stop(); else signal.addEventListener("abort", stop); });
 
@@ -52,7 +52,7 @@ export class PretendX {
 
   async fetch(url, init = {}) {
     url = new URL(String(url));
-    const path = url.pathname.replace(/^\/2/, ""), body = init.body, kind = path === "/oauth2/token" ? "sign-in" : path === "/tweets" ? "send" : path === "/media/upload" ? "picture" : path.endsWith("/mentions") ? "read" : "other";
+    const path = url.pathname.replace(/^\/2/, ""), body = init.body, kind = path === "/oauth2/token" ? "sign-in" : path === "/tweets" ? "send" : path === "/media/upload" ? "picture" : path.endsWith("/mentions") ? "read" : init.method === "DELETE" && path.startsWith("/tweets/") ? "delete" : "other";
     if (url.origin !== "https://api.x.com") throw new Error(`unexpected ${url}`);
     this.calls.push(kind);
     await new Promise((ok) => setTimeout(ok, 2));   // so runs at the same time do overlap
@@ -82,6 +82,7 @@ export class PretendX {
     if (kind === "read") return say(200, this.mentions(q));
     if (kind === "picture") return say(200, { data: { id: `7${this.serial}` } });
     if (kind === "send") return this.reply(JSON.parse(body), say);
+    if (kind === "delete") { const id = path.split("/").pop(), p = this.posts.get(id); if (!p || p.author_id !== this.me.id) return say(404, { title: "Not Found", detail: "Not Found", status: 404 }); this.posts.delete(id); return say(200, { data: { deleted: true } }); }
     throw new Error(`unexpected ${path}`);
   }
 
