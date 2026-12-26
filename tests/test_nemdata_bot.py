@@ -292,7 +292,7 @@ out.skipped.push(about("Coal was the largest source, then wind and rooftop solar
   const judged = (text, data = at710, q = post) => b.checkReply({ kind: "answer", text, figures: [] }, data, q, at26).filter((x) => /once rooftop solar is added/.test(x)).length;
   out.otherWay = [judged("Several errors. Demand was 1,186 MW, not the post's figure."), judged("Several errors. Demand was 1,186 MW, not the post's figure.", columns), judged("The figures hold up: demand was about 1,519 MW with rooftop solar."), judged("That's wrong: demand was 1,186 MW.", at710, "was SA demand 2,400 MW at 7:10am?"), judged("Not right: wind was lower.", at710, "was wind 1,503 MW at 7:10?"), judged("Demand holds up at about 1,519 MW with rooftop solar, but wind was 1,930 MW, not 2,500 MW.")];
   const close = (text) => b.checkReply({ kind: "answer", text, figures: [] }, at710, `${post}. Exports 925 MW`, at26).filter((x) => /within 3%/.test(x)).length;
-  out.close = [close("Net exports were 904 MW, not 925 MW, with demand of 1,519 MW counting rooftop solar."), close("Renewables were 162% of demand, not 158.75%, counting rooftop solar."), close("Net exports were 700 MW, not 925 MW, with demand of 1,519 MW counting rooftop solar.")];
+  out.close = [close("Net exports were 904 MW, not 925 MW, with demand of 1,519 MW counting rooftop solar."), close("Renewables were 162% of demand, not 158.75%, counting rooftop solar."), close("Net exports were 700 MW, not 925 MW, with demand of 1,519 MW counting rooftop solar."), close("Exports fit. Demand of 1,503 MW doesn't: it was 1,186 MW, or about 1,536 MW with rooftop solar added.")];
 }
 out.stops = ["33 coal units stopped suddenly in the NEM in 2026.", "There were 33 sudden stops by coal units in 2026.", "19 coal units stopped suddenly in 2026."].map((text) => b.checkReply({ kind: "answer", text, figures: [] }, [{ answer: { stops: 33, units: 19 } }], "coal trips in 2026?", at26).filter((x) => /how many times/.test(x)));
 out.noneUsed = [["Hydro led, then wind. Tasmania used no coal.", 359565], ["Hydro led, then wind. Tasmania used no coal.", -5], ["Tasmania's own stations made no coal power.", 359565]].map(([t, net_imports_mwh]) => about(t, { energy_mwh_in_all: { hydro: 7199270, wind: 1754720, rooftop: 484991, gas: 250328 }, net_imports_mwh }));
@@ -473,7 +473,7 @@ class Bot(unittest.TestCase):
 
     def test_demand_counted_the_other_way(self):
         self.assertEqual(self.out["otherWay"], [1, 1, 0, 0, 0, 0], "an error only if neither way of counting demand fits")
-        self.assertEqual(self.out["close"], [1, 1, 0])
+        self.assertEqual(self.out["close"], [1, 1, 0, 1])
 
     def test_stops_are_not_units(self):
         wrong, right, units = self.out["stops"]
