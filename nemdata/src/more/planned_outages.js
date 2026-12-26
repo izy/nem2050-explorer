@@ -73,7 +73,7 @@ export default function add(kit) {
       // AEMO's file starts tomorrow, so a question about today alone gets its first day.
       const from = asked.from < doc.first_day ? doc.first_day : asked.from, to = asked.to > doc.last_day ? doc.last_day : asked.to < doc.first_day ? doc.first_day : asked.to;
       const mine = Object.entries(doc.units).filter(([u, x]) => (!un || u === un) && (!st || String(x.station || "").toLowerCase().includes(st)) && regs.includes(x.region) && (!fuel || x.fuel === fuel));
-      if (!mine.length) throw new AskError(un || st ? `No unit "${args.unit || args.station}" in what generators have told AEMO${args.region || args.fuel ? ", with that region and fuel" : ""}. Use search to find its code. Loads, and units not registered yet, aren't in it.` : "No units of that kind.");
+      if (!mine.length) throw new AskError(un || st ? `No unit "${args.unit || args.station}" in what generators have told AEMO${args.region || args.fuel ? ", with that region and fuel" : ""}. Use search to find its code. Loads, and units not registered yet, aren't in it.` : /^(wind|solar)$/.test(fuel || "") ? "Wind and solar farms aren't in what generators tell AEMO here: only scheduled units are." : "No units of that kind.");
       const kinds = args.kind === "outages" ? ["out"] : args.kind === "reductions" ? ["reduced"] : ["out", "reduced"], name = (u, x) => ({ unit: u, station: x.station, region: REGIONS[x.region], fuel: x.fuel });
 
       const rows = [], retired = [], days = daysBetween(from, to) + 1, out = {};   // out: fuel -> MW out each day
