@@ -49,6 +49,7 @@ out.top = await ask({ measure: "price, output", unit: "Big Battery", region: "sa
 out.battery = await ask({ measure: "charged, sold", unit: "Big Battery", from: "2026-12-01", to: "2026-12-01" });
 out.hours = await ask({ measure: "price", region: "nsw", from: "2026-12-01", to: "2026-12-02", group_by: "hour", sort: "highest", limit: 1 });
 out.live = await ask({ measure: "price", region: "nsw", from: "2026-12-25" , to: "2026-12-26" });
+out.weeks = await ask({ measure: "price", region: "nsw", from: "2026-12-01", to: "2026-12-20", group_by: "week" });
 out.since = await ask({ measure: "price", region: "nsw", from: "2026-12-25 23:00" });
 out.limit = await ask({ measure: "at_limit", link: "QNI", from: "2026-12-01", to: "2026-12-01", only_when: "coal share of demand nsw > 10" });
 out.daily = await ask({ measure: "price", region: "nsw", from: "2026-12-01", to: "2026-12-24", top: "3 highest price", top_by: "one_a_day" });
@@ -64,6 +65,8 @@ out.newest = await ask({ measure: "charged, sold", unit: "Big Battery", from: "2
 out.weigh = [(await ask({ measure: "price", region: "qld", from: "2026-12", weighted_by: "demand" })).error, (await ask({ measure: "price", region: "qld", from: "2026-12-01", to: "2026-12-02", hours: "17:00-20:00", weighted_by: "demand" })).rows[0]];
 out.bad = []; for (const a of [{ measure: "vibes" }, { measure: "price", hours: "evening" }, { measure: "price", only_when: "sunny" }, { measure: "output" }, { measure: "net_imports", region: "nem" }]) out.bad.push((await ask({ from: "2026-12-01", ...a })).error);
 const c = await chartStats({ kind: "bars", inputs: { measure: "price", region: "nsw, qld", from: "2026-12-01", to: "2026-12-04", group_by: "day" }, title: "Prices <b>" }, call);
+const byWeek = [], w = await chartStats({ kind: "lines", inputs: { measure: "price", region: "all", from: "2025-07", to: "2026-12-20", group_by: "week" } }, async (n, a) => { byWeek.push([a.from, a.to]); return call(n, a); });
+out.chartWeeks = w.error || { asked: byWeek, points: w.answer.rows.length, alt: w.chart.alt, svg: w.chart.svg };
 out.chart = { bars: (c.chart.svg.match(/<rect /g) || []).length, alt: c.chart.alt, rows: c.answer.rows.length, bad: (await chartStats({ kind: "bars", plot: "vibes", inputs: { measure: "price", region: "nsw", from: "2026-12-01" } }, call)).error };
 // A scatter's dots: two measures side by side for each hour, day or 5 minutes kept, from a source of its own that the MCP server doesn't offer.
 const dots = async (inputs) => { const r = await chartStats({ kind: "scatter", inputs: { region: "nsw", from: "2026-12-01", to: "2026-12-10", ...inputs } }, call); return r.error ? { error: r.error } : { n: r.answer.dots, corr: r.answer.correlation, shows: r.answer.shows, quarters: r.answer.quarters, high: r.answer.highest_price }; };
@@ -177,6 +180,19 @@ class IntervalStats(unittest.TestCase):
         self.assertEqual((c["bars"], c["rows"]), (1 + 8 + 2, 8), "the background, a bar a day for each state, and the key")
         self.assertTrue(c["alt"].startswith("Prices b. 1 to 4 December 2026"), c["alt"])
         self.assertIn("no vibes", c["bad"])
+
+    def test_by_week(self):
+        rows = self.out["weeks"]["rows"]
+        self.assertEqual([x["period"] for x in rows], ["week from 2026-11-30", "week from 2026-12-07", "week from 2026-12-14"], "Monday to Sunday")
+        self.assertEqual([(x["days"], x.get("part_of_period")) for x in rows], [(6, "2026-12-01 to 2026-12-06 only"), (7, None), (7, None)])
+
+    def test_a_chart_by_week_is_asked_for_a_piece_at_a_time(self):
+        c = self.out["chartWeeks"]
+        self.assertIsInstance(c, dict, c)
+        self.assertEqual(c["asked"][0], ["2025-07-01", "2026-04-05"], "40 weeks of five states, each piece ending on a Sunday")
+        self.assertEqual(c["asked"][-1], ["2026-04-06", "2026-12-20"])
+        self.assertIn("Weeks are Monday to Sunday", c["alt"])
+        self.assertRegex(c["svg"], r">\d{1,2} [A-Z][a-z]{2} 2026<")
 
     def test_a_scatter_of_two_measures(self):
         s = self.out["scatter"]
