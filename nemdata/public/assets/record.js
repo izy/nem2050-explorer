@@ -1,17 +1,15 @@
 // "What's built and how it runs": the record for the explorer's reality check, from /data/record/
 // (built.json, running.json, stopped.json). Capacity first sending power each year, stacked by kind of
 // plant, with a year slider and tables; capacity factors by year as lines, with a year slider and a
-// table; and the units that have stopped. Fuel colours as on the day chart; brown coal is the coal colour
-// dashed. Nothing happens on hover. Headlines talk about kinds of plant only. No other site is contacted.
+// table; and the units that have stopped. Fuel colours as on the day chart (palette.js). Nothing happens on hover. Headlines talk about kinds of plant only. No other site is contacted.
 (() => {
   const NS = "http://www.w3.org/2000/svg";
   const $ = (id) => document.getElementById(id);
   // Stacking order, bottom first, as on the day chart.
-  const KINDS = [["black_coal", "Black coal", "#a6561c"], ["brown_coal", "Brown coal", "#a6561c", true], ["gas", "Gas", "#6dd3bd"],
-    ["hydro", "Hydro", "#178a4c"], ["other", "Other", "#8a8f93"], ["battery", "Batteries", "#5a64c8"], ["wind", "Wind", "#7fa6e3"],
-    ["solar", "Solar farms", "#eea23a"]];
+  const KINDS = [["black_coal", "Black coal"], ["brown_coal", "Brown coal"], ["gas", "Gas"], ["hydro", "Hydro"], ["other", "Other"],
+    ["battery", "Batteries"], ["wind", "Wind"], ["solar", "Solar farms"]];
+  const P = window.Palette;
   const LABEL = Object.fromEntries(KINDS.map(([k, l]) => [k, l]));
-  const COLOUR = Object.fromEntries(KINDS.map(([k, , c]) => [k, c]));
   const LINES = ["black_coal", "brown_coal", "gas", "hydro", "wind", "solar"];  // batteries cycle, so a capacity factor says little
   const REGION = { NSW1: "NSW", QLD1: "QLD", SA1: "SA", TAS1: "TAS", VIC1: "VIC" };
   let built = null, running = null, stopped = null, year = null, period = "fy", runAt = null;
@@ -58,10 +56,8 @@
     return { W, small, L, R, T, B, y };
   }
   const keyItem = (k, line) => {
-    const li = document.createElement("li"), sw = document.createElement("span");
-    if (line) { sw.className = KINDS.find(([g]) => g === k)[3] ? "ln ln-dashed" : "ln"; sw.style.borderTopColor = COLOUR[k]; }
-    else { sw.className = "sw"; sw.style.background = COLOUR[k]; }
-    li.append(sw, LABEL[k]);
+    const li = document.createElement("li");
+    li.append(P.swatch(k, line), LABEL[k]);
     return li;
   };
 
@@ -79,8 +75,7 @@
       for (const k of kinds) {
         const v = built.by_year[yr][k] || 0;
         if (v <= 0) continue;
-        el("rect", { x: (x + 1).toFixed(1), y: f.y(base + v).toFixed(1), width: Math.max(1, bw - 2).toFixed(1),
-          height: Math.max(0.5, f.y(base) - f.y(base + v)).toFixed(1), fill: COLOUR[k] }, svg);
+        P.bar(svg, k, { x: x + 1, y: f.y(base + v), width: Math.max(1, bw - 2), height: Math.max(0.5, f.y(base) - f.y(base + v)) });
         base += v;
       }
       if (!f.small || (ys.length - 1 - i) % 2 === 0) {   // on a phone every second year, the latest always
@@ -104,9 +99,9 @@
     body.textContent = "";
     const by = built.by_year[year] || {};
     for (const k of [...kinds].reverse()) {
-      const tr = document.createElement("tr"), th = document.createElement("th"), td = document.createElement("td"), sw = document.createElement("span");
+      const tr = document.createElement("tr"), th = document.createElement("th"), td = document.createElement("td");
       if (!(by[k] > 0)) tr.className = "zero";
-      th.scope = "row"; sw.className = "sw"; sw.style.background = COLOUR[k]; th.append(sw, LABEL[k]);
+      th.scope = "row"; th.append(P.swatch(k), LABEL[k]);
       td.className = "num mw"; td.textContent = num(by[k] || 0);
       tr.append(th, td); body.appendChild(tr);
     }
@@ -147,8 +142,7 @@
     for (const k of LINES) {
       const pts = ps.map((p, i) => [i, (by[p][k] || {}).capacity_factor_pct]).filter(([, v]) => v != null);
       if (pts.length < 2) continue;
-      el("path", { d: `M${pts.map(([i, v]) => `${x(i).toFixed(1)},${f.y(v).toFixed(1)}`).join("L")}`, fill: "none", stroke: COLOUR[k], "stroke-width": 2,
-        "stroke-linejoin": "round", ...(KINDS.find(([g]) => g === k)[3] ? { "stroke-dasharray": "6 4" } : {}) }, svg);
+      P.line(svg, k, `M${pts.map(([i, v]) => `${x(i).toFixed(1)},${f.y(v).toFixed(1)}`).join("L")}`);
     }
     ps.forEach((p, i) => {
       if ((ps.length - 1 - i) % Math.ceil(ps.length / (f.small ? 4 : 8)) === 0) {

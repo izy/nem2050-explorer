@@ -8,6 +8,7 @@
 (() => {
   const REGIONS = { nsw: "New South Wales", qld: "Queensland", sa: "South Australia", tas: "Tasmania", vic: "Victoria" };
   const LIMITS = { price_demand: 20, mix: 25 };
+  const P = window.Palette;
   const FUELS = [["coal", "Coal"], ["gas", "Gas"], ["hydro", "Hydro"], ["wind", "Wind"], ["solar", "Solar farms"], ["battery", "Batteries"], ["other", "Other"]];
   const $ = (id) => document.getElementById(id);
   const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -68,15 +69,17 @@
   document.addEventListener("pointerdown", (e) => { if (!e.target.closest(".card-bar")) hideTips(); });
 
   // A region's output by fuel, as shares of what its power stations and batteries send out: a bar, largest three named.
-  function mixBar(m) {
+  // Coal is one figure, all black or all brown in any region (palette.js): the bar's colour and the words on pointing say which.
+  function mixBar(m, region) {
+    const kindOf = (k) => (k === "coal" ? P.coalIn(region) : k);
     const parts = FUELS.map(([k, name]) => [k, name, Math.max(0, m[k] || 0)]), all = parts.reduce((t, [, , v]) => t + v, 0);
     if (!all) return null;
     const share = (v) => (Math.round((v / all) * 100) ? `${Math.round((v / all) * 100)}%` : "under 1%");
     const bar = make("div", "card-bar"), top = parts.slice().sort((a, b) => b[2] - a[2]).filter(([, , v]) => v > 0);
     bar.setAttribute("role", "img");
-    bar.setAttribute("aria-label", top.map(([, name, v]) => `${name} ${share(v)}`).join(", "));
+    bar.setAttribute("aria-label", top.map(([k, , v]) => `${P.LABEL[kindOf(k)]} ${share(v)}`).join(", "));
     const segs = [];
-    for (const [k, name, v] of parts) if (v > 0) { const seg = make("span", `fuel-${k}`); seg.style.width = `${(v / all) * 100}%`; bar.append(seg); if (Math.round((v / all) * 100)) segs.push([seg, `${name} ${share(v)}`]); }
+    for (const [k, , v] of parts) if (v > 0) { const seg = P.paint(make("span"), kindOf(k)); seg.style.width = `${(v / all) * 100}%`; bar.append(seg); if (Math.round((v / all) * 100)) segs.push([seg, `${P.LABEL[kindOf(k)]} ${share(v)}`]); }
     barTip(bar, segs);
     // Each name stays on one line with its share; a share that rounds to 0% isn't named.
     const named = top.slice(0, 3).filter(([, , v]) => Math.round((v / all) * 100) > 0);
@@ -99,7 +102,7 @@
       if (dearest) { tagged = true; head.append(make("span", "card-tag", "Dearest")); }
       if (r.price != null) price.append(make("span", "card-per", "/MWh"));
       card.append(head, price, make("p", "card-cents", r.price == null ? "" : `${cents(r.price)} cents a kWh`));
-      const bar = mix && mix.regions && mix.regions[k] ? mixBar(mix.regions[k]) : null;
+      const bar = mix && mix.regions && mix.regions[k] ? mixBar(mix.regions[k], k) : null;
       if (bar) card.append(...bar);
       const rows = make("dl", "card-rows"), ni = r.net_imports;
       for (const [cls, label, v] of [["card-demand", "Demand", r.demand], ["card-net", ni == null || Math.round(ni) === 0 ? "Net imports" : ni > 0 ? "Bringing in" : "Sending out", ni == null ? null : Math.abs(ni)]]) {
@@ -113,7 +116,7 @@
     }
     const key = $("now-key");
     key.hidden = !mix;
-    if (mix && !key.children.length) for (const [k, name] of FUELS.slice(0, 6)) { const li = make("li", "", name); li.prepend(make("span", `dot fuel-${k}`)); key.append(li); }
+    if (mix && !key.children.length) for (const k of ["black_coal", "brown_coal", "gas", "hydro", "wind", "solar", "battery"]) { const li = make("li", "", k === "hydro" ? P.hydroIn() : P.LABEL[k]); li.prepend(P.paint(make("span", "dot"), k)); key.append(li); }
     const head = $("now-headline");
     head.className = pd ? "kicker live" : "kicker";
     head.textContent = pd ? `Live from AEMO, 5 minutes to ${clock(pd.interval)}` : delayed("price_demand");

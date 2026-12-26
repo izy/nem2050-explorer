@@ -1,22 +1,21 @@
 // "Who set the price": how often each fuel's offers set each region's price, from /data/setters/ (series.json
 // for every month, and the chosen month's file). The month (bars and a table with the average offer),
 // through the day (each hour, a slider and a table) and month by month (a slider and a table). Fuels in
-// the day chart's colours; charging and pumping is the batteries colour with stripes, other loads grey
-// with stripes. Nothing happens on hover. Headlines talk about fuels and regions only, and say what AEMO
+// the day chart's colours (palette.js); coal, and charging and pumping, are striped in the colours of the two
+// kinds these records count as one. Nothing happens on hover. Headlines talk about fuels and regions only, and say what AEMO
 // recorded, never why. No other site is contacted.
 (() => {
   const REGIONS = { all: "the NEM", NSW1: "New South Wales", QLD1: "Queensland", SA1: "South Australia", TAS1: "Tasmania", VIC1: "Victoria" };
   const TABS = [["all", "All"], ["NSW1", "NSW"], ["QLD1", "QLD"], ["SA1", "SA"], ["TAS1", "TAS"], ["VIC1", "VIC"]];
-  // Stacking order and colours, as on the day chart; Basslink's pink stays clear of its neighbours for
-  // normal vision and for red-, green- and blue-blind readers.
-  const GROUPS = [["coal", "Coal", "#a6561c"], ["gas", "Gas", "#6dd3bd"], ["hydro", "Hydro", "#178a4c"], ["other", "Other", "#8a8f93"],
-    ["battery", "Batteries", "#5a64c8"], ["wind", "Wind", "#7fa6e3"], ["solar", "Solar farms", "#eea23a"], ["basslink", "Basslink", "#d87ab4"],
-    ["charging", "Charging and pumping", "#5a64c8", true], ["loads", "Other loads", "#8a8f93", true]];
+  const P = window.Palette;
+  // Stacking order, as on the day chart, with each group's name.
+  const GROUPS = [["coal", "Coal"], ["gas", "Gas"], ["hydro", "Hydro (incl. pumped)"], ["other", "Other"], ["battery", "Batteries generating"], ["wind", "Wind"],
+    ["solar", "Solar farms"], ["basslink", "Basslink"], ["charging", "Charging and pumping"], ["loads", "Other loads"]];
+  const kindOf = (k) => (k === "loads" ? "load" : k);
   const LABEL = Object.fromEntries(GROUPS.map(([k, l]) => [k, l]));
   // How the headline names each group.
   const WHO = { coal: "coal units", gas: "gas units", hydro: "hydro units", other: "units of other fuels", battery: "batteries", wind: "wind farms",
     solar: "solar farms", basslink: "the Basslink cable", charging: "charging batteries and pumps", loads: "other loads" };
-  const GROUND = "#0d0f10";
   const NS = "http://www.w3.org/2000/svg";
   const $ = (id) => document.getElementById(id);
   const cache = new Map();
@@ -45,41 +44,22 @@
     parent.appendChild(e);
     return e;
   }
-  // Each group's fill: its colour, or for loads its colour with stripes (a 6 px tile at 45 degrees with a
-  // 2 px stripe in the page colour, as on the day chart).
-  function fills(svg) {
-    const defs = el("defs", {}, svg), out = {};
-    for (const [k, , colour, striped] of GROUPS) {
-      if (!striped) { out[k] = colour; continue; }
-      const id = `${svg.id}-${k}`;
-      const pat = el("pattern", { id, width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, defs);
-      el("rect", { width: 6, height: 6, fill: colour }, pat);
-      el("rect", { width: 2, height: 6, fill: GROUND }, pat);
-      out[k] = `url(#${id})`;
-    }
-    return out;
-  }
-  const swatch = (k) => {
-    const sw = document.createElement("span");
-    sw.className = k === "charging" ? "sw sw-charge" : k === "loads" ? "sw sw-loads" : "sw";
-    if (k !== "charging" && k !== "loads") sw.style.background = GROUPS.find(([g]) => g === k)[2];
-    return sw;
-  };
+  const swatch = (k) => P.swatch(kindOf(k));
   const present = (share) => GROUPS.filter(([k]) => (share[k] || 0) > 0).map(([k]) => k);
 
   // The month: one bar per group present, in stacking order, with its share and average offer.
   function drawShares() {
     const svg = $("share-chart"), r = doc.regions[region] || { share: {}, avg_offer: {} };
     svg.textContent = "";
-    const fill = fills(svg), keys = present(r.share);
+    const keys = present(r.share);
     const W = Math.max(300, Math.min(960, Math.round(svg.getBoundingClientRect().width) || 960));
-    const small = W < 600, row = 30, H = 20 + keys.length * row + 10, L = small ? 176 : 180, R = small ? 54 : 70;
+    const small = W < 600, row = 30, H = 20 + keys.length * row + 10, L = small ? 176 : 184, R = small ? 54 : 70;
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     const max = Math.max(1, ...keys.map((k) => r.share[k]));
     keys.forEach((k, i) => {
       const y = 20 + i * row, w = ((W - L - R) * r.share[k]) / max;
       el("text", { x: L - 8, y: y + 15, class: "tick", "text-anchor": "end" }, svg).textContent = LABEL[k];
-      el("rect", { x: L, y: y + 3, width: Math.max(1, w).toFixed(1), height: 18, fill: fill[k] }, svg);
+      P.bar(svg, kindOf(k), { x: L, y: y + 3, width: Math.max(1, w), height: 18 });
       el("text", { x: L + w + 6, y: y + 16, class: "tick" }, svg).textContent = pct(r.share[k]);
     });
     $("share-summary").textContent = `${REGIONS[region]}, ${fmtMonth(month)}: ` + keys.map((k) => `${LABEL[k].toLowerCase()} ${pct(r.share[k])}`).join(", ") + ".";
@@ -108,7 +88,6 @@
   // Stacked bars to 100%, one per column (each {group: share}); `mark` is the column marked.
   function bars(svg, cols, labels, mark) {
     svg.textContent = "";
-    const fill = fills(svg);
     const W = Math.max(300, Math.min(960, Math.round(svg.getBoundingClientRect().width) || 960));
     const small = W < 600, H = small ? 260 : 300, L = small ? 50 : 54, R = 10, T = 26, B = H - 34;
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
@@ -126,8 +105,7 @@
       for (const [k] of GROUPS) {
         const v = (100 * (c[k] || 0)) / tot;
         if (v <= 0) continue;
-        el("rect", { x: (x + (bw > 4 ? 0.5 : 0)).toFixed(1), y: y(base + v).toFixed(1), width: Math.max(0.6, bw - (bw > 4 ? 1 : 0)).toFixed(1),
-          height: Math.max(0.3, y(base) - y(base + v)).toFixed(1), fill: fill[k] }, svg);
+        P.bar(svg, kindOf(k), { x: x + (bw > 4 ? 0.5 : 0), y: y(base + v), width: Math.max(0.6, bw - (bw > 4 ? 1 : 0)), height: Math.max(0.3, y(base) - y(base + v)) });
         base += v;
       }
     });

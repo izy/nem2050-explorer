@@ -1012,7 +1012,7 @@ const json = (status, body, extra = {}) => new Response(JSON.stringify(body), { 
 
 // Its spending counts under the same monthly cap as Make a chart's, and it stops short of it, so it can't use that up.
 const LONGEST_READ = 600000;
-export const TRY_LIMITS = { cap: 14, perAddress: Infinity, overall: Infinity };
+export const TRY_LIMITS = { cap: 25, perAddress: Infinity, overall: Infinity };
 
 export async function serveBotTry(request, env, ctx, now = Date.now()) {
   if (!isDev(env) || !request.headers.get("X-Nemdata-Test")) return new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });

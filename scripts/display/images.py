@@ -21,12 +21,20 @@ from datetime import date
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 FONTS = os.path.join(ROOT, "nemdata", "public", "assets", "fonts")
 GROUND, TEXT, MUTED, RULE, BRAND = "#0d0f10", "#f1f3f4", "#a9b1b6", "#2b3338", "#f5b335"
-STACK = [("coal", "Coal", "#a6561c"), ("gas", "Gas", "#6dd3bd"), ("hydro", "Hydro", "#178a4c"), ("other", "Other", "#8a8f93"),
-         ("battery", "Batteries", "#5a64c8"), ("wind", "Wind", "#7fa6e3"), ("solar", "Solar farms", "#eea23a"),
-         ("rooftop", "Rooftop solar", "#fff59e")]
-SETTERS = {"coal": ("Coal", "#a6561c"), "gas": ("Gas", "#6dd3bd"), "hydro": ("Hydro", "#178a4c"), "other": ("Other", "#8a8f93"),
-           "battery": ("Batteries", "#5a64c8"), "wind": ("Wind", "#7fa6e3"), "solar": ("Solar farms", "#eea23a"),
-           "basslink": ("Basslink", "#d87ab4"), "charging": ("Charging and pumping", "#5a64c8"), "loads": ("Other loads", "#8a8f93")}
+# The same colours as the pages (nemdata/public/assets/palette.js); a figure for two kinds is striped in both.
+COLOUR = {"brown_coal": "#8B4513", "black_coal": "#666666", "gas": "#FFA500", "hydro": "#4682B4", "wind": "#008000", "solar": "#FFFF00",
+          "rooftop": "#FFF799", "battery": "#00FFFF", "battery_charging": "#009999", "pumping": "#66C2C2", "load": "#06C2C2",
+          "basslink": "#600060", "other": "#B9C2C8"}
+BOTH = {"coal": ("black_coal", "brown_coal"), "charging": ("battery_charging", "pumping")}
+EDGED = {"brown_coal", "basslink"}  # too dark for the ground on their own: a thin light edge
+BROWN = ("VIC1", "SA1")             # every coal station there burns brown coal, and black in New South Wales and Queensland
+# The figures in a day's file, bottom of the stack first, and the layers drawn from them.
+STACK = [("coal", "Coal"), ("gas", "Gas"), ("hydro", "Hydro"), ("other", "Other"), ("battery", "Batteries"), ("wind", "Wind"),
+         ("solar", "Solar farms"), ("rooftop", "Rooftop solar")]
+LAYERS = [("black_coal", "Black coal"), ("brown_coal", "Brown coal"), ("gas", "Gas"), ("hydro", "Hydro (incl. pumped)"), ("other", "Other"),
+          ("battery", "Batteries generating"), ("wind", "Wind"), ("solar", "Solar farms"), ("rooftop", "Rooftop solar")]
+SETTERS = {"coal": "Coal", "gas": "Gas", "hydro": "Hydro (incl. pumped)", "other": "Other", "battery": "Batteries generating", "wind": "Wind",
+           "solar": "Solar farms", "basslink": "Basslink", "charging": "Charging and pumping", "loads": "Other loads"}
 OFFERS = {"coal": "Coal offers", "gas": "Gas offers", "hydro": "Hydro offers", "other": "Other generators' offers",
           "battery": "Battery offers", "wind": "Wind farm offers", "solar": "Solar farm offers", "basslink": "Basslink's offers",
           "charging": "Offers to charge batteries or pump water", "loads": "Other loads' offers"}
@@ -69,13 +77,22 @@ def font() -> str:
     return family
 
 
+def paint(kind: str) -> dict:
+    """A shape's fill for matplotlib: its colour, or for two kinds in one figure the first kind's with the other's stripes."""
+    a, b = BOTH.get(kind, (kind, None))
+    out = {"facecolor": COLOUR.get(a, MUTED), "linewidth": 0}
+    if b:
+        return {**out, "hatch": "////", "edgecolor": COLOUR[b]}
+    return {**out, "edgecolor": TEXT, "linewidth": 0.6} if kind in EDGED else out
+
+
 def figure():
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    plt.rcParams.update({"font.family": font(), "text.color": TEXT, "axes.labelcolor": MUTED, "xtick.color": MUTED, "ytick.color": MUTED})
+    plt.rcParams.update({"font.family": font(), "text.color": TEXT, "axes.labelcolor": MUTED, "xtick.color": MUTED, "ytick.color": MUTED, "hatch.linewidth": 4.0})
     fig = plt.figure(figsize=(12, 6.3), dpi=100, facecolor=GROUND)
     return plt, fig
 
@@ -105,34 +122,38 @@ def day_words(iso: str) -> str:
 
 
 def nem_day(days: dict[str, dict]) -> dict:
-    """The five regions' day files added up: output by fuel (5-minute), rooftop solar (half-hourly, held for
-    each 5 minutes) and charging. Intervals with no output figures in any region stay empty."""
+    """The five regions' day files added up: output by fuel (5-minute; `layers` has black and brown coal apart), rooftop
+    solar (half-hourly, held for each 5 minutes) and charging. Intervals with no output figures in any region stay empty."""
     n = 288
-    out = {k: [0.0] * n for k, _, _ in STACK}
+    out = {k: [0.0] * n for k, _ in STACK}
+    brown = [0.0] * n
     gap = [False] * n
     charging = [0.0] * n
     roof = all(d.get("rooftop_solar") and len(d["rooftop_solar"].get("mw") or []) == 48 for d in days.values())
     for d in days.values():
         for i in range(n):
-            vals = [d["output"][k][i] for k, _, _ in STACK if k != "rooftop"]
+            vals = [d["output"][k][i] for k, _ in STACK if k != "rooftop"]
             if any(v is None for v in vals) or d["charging"][i] is None:
                 gap[i] = True
                 continue
-            for (k, _, _), v in zip([s for s in STACK if s[0] != "rooftop"], vals):
+            for (k, _), v in zip([s for s in STACK if s[0] != "rooftop"], vals):
                 out[k][i] += v
+            if d["region"] in BROWN:
+                brown[i] += d["output"]["coal"][i]
             charging[i] += d["charging"][i]
             if roof:
                 out["rooftop"][i] += d["rooftop_solar"]["mw"][i // 6] or 0.0
-    return {"out": out, "charging": charging, "gap": gap, "roof": roof}
+    layers = {**out, "black_coal": [c - b for c, b in zip(out["coal"], brown)], "brown_coal": brown}
+    return {"out": out, "layers": layers, "charging": charging, "gap": gap, "roof": roof}
 
 
 def day_headline(nem: dict, day: str) -> str:
-    keys = [k for k, _, _ in STACK if nem["roof"] or k != "rooftop"]
+    keys = [k for k, _ in STACK if nem["roof"] or k != "rooftop"]
     energy = {k: sum(v for v, g in zip(nem["out"][k], nem["gap"]) if not g) for k in keys}
     total = sum(energy.values()) or 1.0
     pct = {k: 100 * v / total for k, v in energy.items()}
     top = max(keys, key=lambda k: pct[k])
-    label = {k: l for k, l, _ in STACK}
+    label = dict(STACK)
     lead = {"other": "Other sources", "solar": "Solar farms"}.get(top, label[top])
     ws = pct["wind"] + pct["solar"] + (pct.get("rooftop", 0.0) if nem["roof"] else 0.0)
     ws_name = "wind and solar (rooftops included)" if nem["roof"] else "wind and solar farms"
@@ -149,14 +170,16 @@ def day_image(days: dict[str, dict]) -> tuple[bytes, str]:
     plt, fig = figure()
     ax = fig.add_axes([0.07, 0.15, 0.9, 0.53], facecolor=GROUND)
     x = [i + 1 for i in range(288)]  # interval ends, in 5-minute steps from midnight
-    keys = [s for s in STACK if nem["roof"] or s[0] != "rooftop"]
-    ys = [[None if g else v / 1000 for v, g in zip(nem["out"][k], nem["gap"])] for k, _, _ in keys]
+    keys = [s for s in LAYERS if nem["roof"] or s[0] != "rooftop"]
     import math
 
-    clean = [[0.0 if v is None else v for v in y] for y in ys]
-    ax.stackplot(x, clean, colors=[c for _, _, c in keys], linewidth=0, edgecolor=GROUND)
-    ax.fill_between(x, [0.0 if g else c / 1000 for c, g in zip(nem["charging"], nem["gap"])], 0, color="#5a64c8", hatch="////",
-                    facecolor=GROUND, edgecolor="#5a64c8", linewidth=0)
+    clean = [[0.0 if g else v / 1000 for v, g in zip(nem["layers"][k], nem["gap"])] for k, _ in keys]
+    base = [0.0] * 288
+    for (k, _), y in zip(keys, clean):
+        above = [a + b for a, b in zip(base, y)]
+        ax.fill_between(x, above, base, **paint(k))
+        base = above
+    ax.fill_between(x, [0.0 if g else c / 1000 for c, g in zip(nem["charging"], nem["gap"])], 0, **paint("charging"))
     for i, g in enumerate(nem["gap"]):
         if g:
             ax.axvspan(i + 0.5, i + 1.5, color="#3a4045", linewidth=0)
@@ -174,12 +197,16 @@ def day_image(days: dict[str, dict]) -> tuple[bytes, str]:
     ax.axhline(0, color=MUTED, linewidth=0.8)
     ax.tick_params(length=0, labelsize=11)
     ax.set_ylabel("GW", fontsize=11)
-    # The key, in one row above the chart, in the stack's order.
-    xk = 0.07
-    for k, label, colour in keys + [("charging", "Charging and pumping (below zero)", "#5a64c8")]:
-        fig.patches.append(plt.Rectangle((xk, 0.718), 0.011, 0.021, transform=fig.transFigure, facecolor=colour, edgecolor="none"))
-        t = fig.text(xk + 0.015, 0.728, label, fontsize=10, color=TEXT, va="center")
+    # The key, above the chart in the stack's order, on a second row where the first is full.
+    xk, yk = 0.07, 0.748
+    for k, label in keys + [("charging", "Charging and pumping (below zero)")]:
+        t = fig.text(xk + 0.015, yk, label, fontsize=10, color=TEXT, va="center")
         fig.canvas.draw()
+        if t.get_window_extent().x1 / fig.bbox.width > 0.97:
+            xk, yk = 0.07, yk - 0.036
+            t.set_position((xk + 0.015, yk))
+            fig.canvas.draw()
+        fig.patches.append(plt.Rectangle((xk, yk - 0.01), 0.011, 0.021, transform=fig.transFigure, **paint(k)))
         xk = t.get_window_extent().x1 / fig.bbox.width + 0.018
     words(fig, headline, f"Output by fuel across the five NEM regions, every 5 minutes, {day_words(day)}. NEM time (AEST, no daylight saving).")
     return png(plt, fig), headline
@@ -207,14 +234,9 @@ def setters_image(doc: dict) -> tuple[bytes, str]:
     plt, fig = figure()
     ax = fig.add_axes([0.25, 0.17, 0.68, 0.56], facecolor=GROUND)
     keys = sorted(share, key=lambda k: share[k])
-    labels = [SETTERS.get(k, (k, MUTED))[0] for k in keys]
-    colours = [SETTERS.get(k, (k, MUTED))[1] for k in keys]
-    bars = ax.barh(range(len(keys)), [share[k] for k in keys], color=colours, height=0.62)
-    for b, k in zip(bars, keys):
-        if k in ("charging", "loads"):
-            b.set_hatch("////")
-            b.set_facecolor(GROUND)
-            b.set_edgecolor(SETTERS[k][1])
+    labels = [SETTERS.get(k, k) for k in keys]
+    for i, k in enumerate(keys):
+        ax.barh(i, share[k], height=0.62, **paint("load" if k == "loads" else k))
     for i, k in enumerate(keys):
         ax.text(share[k] + 0.6, i, "under 0.1%" if share[k] < 0.05 else f"{share[k]:.1f}%", va="center", fontsize=11.5, color=TEXT)
     ax.set_yticks(range(len(keys)), labels)

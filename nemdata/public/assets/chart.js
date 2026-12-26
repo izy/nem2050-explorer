@@ -14,16 +14,28 @@
   const RID = { NSW1: "nsw", QLD1: "qld", SA1: "sa", TAS1: "tas", VIC1: "vic" };
   // Region colours: five categorical slots validated for the dark ground and colour-blind readers, always in this order.
   const RCOLOUR = { nsw: "#338ced", qld: "#e76624", sa: "#00a888", tas: "#d28e05", vic: "#e24d8b", nem: "#d9dde0" };
-  // Fuels in the day chart's colours and stacking order (bottom first).
-  const FUELS = [["coal", "Coal", "#a6561c"], ["gas", "Gas", "#6dd3bd"], ["hydro", "Hydro", "#178a4c"], ["other", "Other", "#8a8f93"],
-    ["battery", "Batteries", "#5a64c8"], ["wind", "Wind", "#7fa6e3"], ["solar", "Solar farms", "#eea23a"], ["rooftop", "Rooftop solar", "#fff59e"]];
+  // Fuels in the day chart's stacking order (bottom first); their colours are in palette.js, by kind.
+  const P = window.Palette;
+  const FUELS = [["coal", "Coal"], ["gas", "Gas"], ["hydro", "Hydro"], ["other", "Other"], ["battery", "Batteries"], ["wind", "Wind"], ["solar", "Solar farms"], ["rooftop", "Rooftop solar"]];
   const FNAME = { ...Object.fromEntries(FUELS.map(([k, l]) => [k, l])), renewables: "Renewables (hydro, wind and solar farms)" };
-  const FCOLOUR = { ...Object.fromEntries(FUELS.map(([k, , c]) => [k, c])), renewables: "#4fb286" };
+  const RENEWABLES = "#4fb286";  // hydro, wind and solar farms in one figure: a colour of its own
   const RENEWABLE = ["hydro", "wind", "solar"];  // grid-scale; rooftop solar is its own choice
-  const fuelOf = (row, fuel) => (fuel === "renewables" ? (row.coal == null && row.wind == null ? null : RENEWABLE.reduce((a, k) => a + (row[k] || 0), 0)) : row[fuel]);
+  // Charging and pumping is power taken from the grid: below zero, whichever way round the file gives it.
+  const fuelOf = (row, fuel) => (fuel === "charging" ? (row.charging == null ? null : -Math.abs(row.charging)) : fuel === "renewables" ? (row.coal == null && row.wind == null ? null : RENEWABLE.reduce((a, k) => a + (row[k] || 0), 0)) : row[fuel]);
   const GRID_FUELS = ["coal", "gas", "hydro", "other", "battery", "wind", "solar"];
-  const SETTER_COLOUR = { ...FCOLOUR, basslink: "#d87ab4", charging: "#5a64c8", loads: "#8a8f93" };
-  const BUILT_COLOUR = { black_coal: "#a6561c", brown_coal: "#7a3f14", gas: "#6dd3bd", hydro: "#178a4c", wind: "#7fa6e3", solar: "#eea23a", battery: "#5a64c8", other: "#8a8f93" };
+  // A fuel's series: its kind (for the colour) and name over the regions it's for. A region's coal is all black or all brown.
+  function fuelSeries(f, regs, to) {
+    const one = regs.length === 1 ? regs[0] : null, coals = new Set(regs.filter((r) => r !== "tas").map(P.coalIn));
+    const kind = f === "coal" ? (coals.size === 1 ? [...coals][0] : "coal") : f === "charging" ? (one ? P.takesIn(one, to) : "charging") : f === "renewables" ? RENEWABLES : f;
+    return { key: f, kind, name: f === "renewables" ? FNAME[f] : f === "hydro" ? P.hydroIn(one) : P.LABEL[kind], regs, fuel: f };
+  }
+  // Output by fuel: every fuel, the NEM's coal split into its two kinds by adding up the regions that burn each, then charging and pumping.
+  const mixSeries = (regs, to) => [...FUELS.flatMap(([k]) => (k !== "coal" ? [fuelSeries(k, regs, to)]
+    : regs.length === 1 ? (regs[0] === "tas" ? [] : [fuelSeries(k, regs, to)])
+      : ["black_coal", "brown_coal"].map((kind) => ({ ...fuelSeries(k, regs.filter((r) => P.coalIn(r) === kind), to), key: kind })))), fuelSeries("charging", regs, to)];
+  // Who set the price: its groups' kinds, and names that say which way a battery was going.
+  const setterKind = (g) => (g === "loads" ? "load" : g);
+  const setterName = (f, g) => (g === "battery" ? P.LABEL.battery : g === "hydro" ? P.hydroIn() : f.labels[g] || FNAME[g]);
   // What can be shown. unit5: the unit in 5-minute detail, where energy is shown as average MW.
   const MEASURES = {
     price: { label: "Price, weighted by demand", unit: "$/MWh" },
@@ -259,6 +271,7 @@
           if (k !== "rooftop" && mw == null) fok = false;
           if (mw != null) f[k] = (f[k] || 0) + mw;
         }
+        if (df.charging && df.charging[i] != null) f.charging = (f.charging || 0) + df.charging[i];
         if (df.net_imports && df.net_imports[i] != null) imp += df.net_imports[i];
       }
       if (!any) { out.push({ p: null, d: null, f: null, imp: null }); continue; }
@@ -267,7 +280,7 @@
     return out;
   }
 
-  // Builds the chart's model: { keys, labels, series: [{key, name, colour, values}], unit, group, type, title, notes }.
+  // Builds the chart's model: { keys, labels, series: [{key, name, kind, values}], unit, group, type, title, notes }.
   async function build(s) {
     const m = s.measure, M = MEASURES[m], regions = s.regions;
     const unit = s.detail && M.unit5 ? M.unit5 : M.unit;
@@ -276,9 +289,9 @@
     if (m === "setters") return setters(s);
     if (m === "built") return built(s);
     // Series: one per region compared, else one per fuel (mix: every fuel; fuel: those chosen), else one.
-    const fuelList = m === "mix" ? FUELS.map(([k]) => k) : ["fuel", "fuel_share"].includes(m) ? s.fuels : [null];
-    const seriesOf = s.regions.length > 1 && m !== "mix" ? s.regions.map((r) => ({ key: r, name: RNAME[r], colour: RCOLOUR[r], regs: [r], fuel: fuelList[0] }))
-      : fuelList.map((f) => ({ key: f || "v", name: f ? FNAME[f] : RNAME[regions[0]], colour: f ? FCOLOUR[f] : RCOLOUR[regions[0]], regs: m === "mix" && s.regions.length > 1 ? [s.regions[0]] : regs, fuel: f }));
+    const fuelList = ["fuel", "fuel_share"].includes(m) ? s.fuels : [null];
+    const seriesOf = m === "mix" ? mixSeries(regs, s.to) : s.regions.length > 1 ? s.regions.map((r) => ({ key: r, name: RNAME[r], kind: RCOLOUR[r], regs: [r], fuel: fuelList[0] }))
+      : fuelList.map((f) => (f ? fuelSeries(f, regs, s.to) : { key: "v", name: RNAME[regions[0]], kind: RCOLOUR[regions[0]], regs, fuel: f }));
     const keys = [], groups = new Map();
     const want = (k) => { if (!groups.has(k)) { groups.set(k, {}); keys.push(k); } return groups.get(k); };
     if (s.detail) {
@@ -357,15 +370,15 @@
     let series;
     const one = s.fuels && !s.fuels.includes("all") ? s.fuels[0] : null;
     if (one && s.type !== "compare") {
-      series = [{ key: one, name: `${f.labels[one] || FNAME[one]}, ${s.regions.includes("nem") ? "the NEM" : RNAME[s.regions[0]]}`, colour: SETTER_COLOUR[one] || "#8a8f93",
+      series = [{ key: one, name: `${setterName(f, one)}, ${s.regions.includes("nem") ? "the NEM" : RNAME[s.regions[0]]}`, kind: setterKind(one),
         values: keys.map((k) => { const v = ids.map((id) => avg(inKey(k), id, one)); return v.reduce((a, b) => a + b, 0) / v.length; }) }];
       return finish({ ...s, type: s.type === "bars" ? "bars" : "line" }, keys, series, "% of the time");
     }
     if (s.type === "compare") {
       const g = one || "coal";
-      series = s.regions.filter((r) => r !== "nem").map((r) => { const id = Object.keys(RID).find((k) => RID[k] === r); return { key: r, name: RNAME[r], colour: RCOLOUR[r], values: keys.map((k) => avg(inKey(k), id, g)) }; });
+      series = s.regions.filter((r) => r !== "nem").map((r) => { const id = Object.keys(RID).find((k) => RID[k] === r); return { key: r, name: RNAME[r], kind: RCOLOUR[r], values: keys.map((k) => avg(inKey(k), id, g)) }; });
     } else {
-      series = f.groups.map((g) => ({ key: g, name: f.labels[g], colour: SETTER_COLOUR[g] || "#8a8f93", striped: g === "charging" || g === "loads",
+      series = f.groups.map((g) => ({ key: g, name: setterName(f, g), kind: setterKind(g),
         values: keys.map((k) => { const v = ids.map((id) => avg(inKey(k), id, g)); return v.reduce((a, b) => a + b, 0) / v.length; }) }))
         .filter((x) => x.values.some((v) => v > 0.05));
     }
@@ -378,11 +391,12 @@
     const keys = Object.keys(f.by_year).filter((y) => y >= s.from.slice(0, 4) && y <= s.to.slice(0, 4)).sort();
     const want = s.fuels && !s.fuels.includes("all") ? s.fuels : null;
     const kinds = f.kinds.filter((k) => !want || want.includes(k) || (k.endsWith("coal") && want.includes("coal")));
-    const series = kinds.map((k) => ({ key: k, name: f.labels[k], colour: BUILT_COLOUR[k], values: keys.map((y) => f.by_year[y][k] || 0) })).filter((x) => x.values.some((v) => v > 0));
+    const series = kinds.map((k) => ({ key: k, name: f.labels[k], kind: k, values: keys.map((y) => f.by_year[y][k] || 0) })).filter((x) => x.values.some((v) => v > 0));
     return finish({ ...s, type: s.type === "line" ? "line" : "stacked" }, keys, series, "MW");
   }
 
   function finish(s, keys, series, unit, daily = null) {
+    if (s.measure === "mix") series = series.filter((x) => x.fuel !== "charging" || x.values.some((v) => v));  // none taken from the grid: no row for it
     return { s, keys, series, unit, group: s.group, type: s.type, daily, notes: s.notes };
   }
 
@@ -450,15 +464,14 @@
           if (stacked) { if (v >= 0) { y0 = up; up += v; y1 = up; } else { y0 = down; down += v; y1 = down; } bx = x(i) - bw / 2; }
           else { y0 = 0; y1 = v; bx = x(i) - (bw * md.series.length) / 2 + j * bw; }
           const top = y(Math.max(y0, y1)), h = Math.max(stacked ? 0 : 1, Math.abs(y(y0) - y(y1)));
-          el("rect", { x: bx.toFixed(1), y: top.toFixed(1), width: Math.max(1, bw - (stacked ? 0 : 1)).toFixed(1), height: h.toFixed(1), fill: s.colour,
-            class: s.striped ? "bar striped" : "bar" }, svg);
+          P.bar(svg, s.kind, { x: bx, y: top, width: Math.max(1, bw - (stacked ? 0 : 1)), height: h, class: "bar" });
         });
       }
     } else {
       for (const s of md.series) {
         let d = "", pen = false;
         s.values.forEach((v, i) => { if (v == null) { pen = false; return; } d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`; pen = true; });
-        el("path", { d, class: "pline", stroke: s.colour, fill: "none", "stroke-width": 2 }, svg);
+        P.line(svg, s.kind, d, { class: "pline" });
       }
     }
     const pick = el("line", { x1: 0, x2: 0, y1: T - 6, y2: B, class: "pickline" }, svg);
@@ -489,7 +502,7 @@
     el("text", { x: 0, y: T - 14, class: "axis" }, svg).textContent = "Days";
     const every = Math.max(1, Math.ceil(n / Math.floor((W - L - R) / (small ? 56 : 70))));
     bs.forEach((b, i) => {
-      el("rect", { x: (L + step * i + 1).toFixed(1), y: y(b.n).toFixed(1), width: Math.max(1, step - 2).toFixed(1), height: (B - y(b.n)).toFixed(1), fill: md.series[0].colour, class: "bar" }, svg);
+      P.bar(svg, md.series[0].kind, { x: L + step * i + 1, y: y(b.n), width: Math.max(1, step - 2), height: B - y(b.n), class: "bar" });
       if (!(i % every)) el("text", { x: L + step * i, y: B + 20, class: "tick", "text-anchor": "middle" }, svg).textContent = num(b.a, Math.abs(bs[1] ? bs[1].a - bs[0].a : 1) < 1 ? 1 : 0);
     });
     const pick = el("line", { x1: 0, x2: 0, y1: T - 6, y2: B, class: "pickline" }, svg);
@@ -499,14 +512,15 @@
 
   // ---- The chosen point, the words, the key ----
   const binLabel = (b, unit) => (b.open === "lo" ? `Below ${fmt(unit, b.b)}` : b.open === "hi" ? `${fmt(unit, b.a)} or more` : `${fmt(unit, b.a)} to ${fmt(unit, b.b)}`);
+  const drawnAsLines = () => ["line", "compare", "hour"].includes(model.type);
   function pointCount() { return model.type === "hist" ? model.bins.length : model.keys.length; }
   function table() {
     const md = model, body = $("point-rows");
     body.textContent = "";
-    const row = (label, value, colour) => {
+    const line = drawnAsLines(), row = (label, value, kind) => {
       const tr = document.createElement("tr"), th = document.createElement("th"), td = document.createElement("td");
       th.scope = "row";
-      if (colour) { const sw = document.createElement("span"); sw.className = "sw"; sw.style.background = colour; th.appendChild(sw); }
+      if (kind) th.appendChild(P.swatch(kind, line));
       th.append(label); td.className = "num"; td.textContent = value; tr.append(th, td); body.appendChild(tr);
     };
     if (md.type === "hist") {
@@ -516,8 +530,11 @@
       row("Share of the days", `${num((100 * b.n) / md.daily.length, 1)}%`);
     } else {
       $("point-caption").textContent = labelOf(md, md.keys[sel]);
-      for (const s of md.series) row(s.name, fmt(md.unit, s.values[sel]), s.colour);
-      if (md.type === "stacked" && md.series.length > 1) row("Total", fmt(md.unit, md.series.reduce((a, s) => a + (s.values[sel] || 0), 0)));
+      for (const s of md.series) row(s.name, fmt(md.unit, s.values[sel]), s.kind);
+      if (md.type === "stacked" && md.series.length > 1) {
+        const out = md.series.filter((s) => s.fuel !== "charging");  // what was sent out: power taken from the grid isn't netted off
+        row(out.length < md.series.length ? "Total output" : "Total", fmt(md.unit, out.reduce((a, s) => a + (s.values[sel] || 0), 0)));
+      }
     }
     if (window.howto) window.howto("chart-howto-now", nowWords());
   }
@@ -532,10 +549,8 @@
     const ul = $("key");
     ul.textContent = "";
     for (const s of model.series) {
-      const li = document.createElement("li"), sw = document.createElement("span");
-      sw.className = model.type === "line" || model.type === "compare" || model.type === "hour" ? "ln" : "sw";
-      sw.style.background = s.colour;
-      li.append(sw, s.name);
+      const li = document.createElement("li");
+      li.append(P.swatch(s.kind, drawnAsLines()), s.name);
       ul.appendChild(li);
     }
     ul.hidden = model.series.length < 2;
@@ -589,6 +604,10 @@
       steps.push(`Along the bottom: ${along}.`);
       steps.push(`Up the side: ${M.label.toLowerCase()}, in ${md.unit}.`);
       if (md.type === "stacked") steps.push("Each colour is a fuel, stacked on the one below: a layer's height is that fuel's figure, and the top is all of them together.");
+      const below = md.series.find((x) => x.fuel === "charging");
+      if (below) steps.push(`Below zero is power taken from the grid: ${below.name.toLowerCase()}.`);
+      const both = md.series.map((x) => ({ coal: "black and brown coal", charging: "batteries charging and pumped hydro pumping" })[x.kind]).filter(Boolean);
+      if (both.length) steps.push(`Two colours in one ${drawnAsLines() ? "line" : "layer or bar"} mean two kinds are counted here as one: ${both.join("; ")}.`);
       if (md.type === "compare") steps.push("Each line is a region, in the colours of the key.");
     }
     const what = {
