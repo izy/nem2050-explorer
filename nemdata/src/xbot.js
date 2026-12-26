@@ -2,9 +2,12 @@
 //
 // Every two minutes it asks X for new posts that mention the account, writes a reply to each and keeps it as a draft on
 // the private page /admin/x, where a person sends, changes or skips it; or, once switched to automatic there, sends it.
-// It only ever answers people who wrote to it, once each, and never anyone who has asked it to stop. It keeps the
-// question, the username and the reply, and nothing else about the person; the post they were answering is kept only
-// until the draft is dealt with.
+// It only ever answers people who wrote to it, once for each post, and never anyone who has asked it to stop. It keeps the
+// question, the username and the reply, and nothing else about the person; the post they were answering, and what kind of
+// post theirs was, are kept only until the draft is dealt with. Once X says a post is gone, its words go from here too.
+//
+// In a conversation the AI is given what was said before: the bot's own replies there, the asker's own questions that it
+// answered, and the post being answered. Someone else who joins in gets only the bot's replies.
 //
 // The account is connected once, from that page, with X's own sign-in (OAuth 2.0 with PKCE). The app's ID and secret are
 // Worker secrets (X_CLIENT_ID, X_CLIENT_SECRET), and the tokens X gives are kept encrypted with them in the private
@@ -12,7 +15,7 @@
 
 import { verifyAccess } from "./admin.js";
 import { deliver } from "./alertmail.js";
-import { answerQuestion, BOT_MODEL, modelInput, READER_MODEL, tidy, usd, X_LIMIT } from "./bot.js";
+import { answerQuestion, BOT_MODEL, cutMiddle, LINES, LONGEST_QUESTION, modelInput, READER_MODEL, readUsage, tidy, usd, X_LIMIT } from "./bot.js";
 import { runTool } from "./mcp.js";
 
 export const X_PATH = "/admin/x";
@@ -20,12 +23,20 @@ export const X_CRON = "1-59/2 * * * *";
 export const ACCOUNT = "NEMdata";
 export const SCOPES = "tweet.read tweet.write users.read media.write offline.access";
 export const A_DAY_EACH = 20;    // answers to one person in 24 hours, so one can't use up the credit
+export const A_TALK_EACH = 6;    // and in one conversation, so it can't go round and round with another bot
+export const A_TALK = 20;        // answers to everyone in one conversation
 const A_RUN = 3;                 // questions answered in one run
+const SETTLE = 60e3;             // how old a post is before it's answered, in case the rest of the question is in a second one
+const GOOD_FOR = 2 * 3600e3;     // how long a reply X put off is still worth sending by itself
+const CUT_OFF = 600e3;           // a run can't still be at it after this long
+// How long X, one go of the AI and a whole answer may take, and when a run starts no more of them (it's cut off at 15 minutes).
+export const WAIT = { x: 20e3, ai: 90e3, answer: 300e3, run: 480e3 };
 const API = "https://api.x.com/2";
 const SITE = "https://nemdata.gencost2050.au";
 export const CALLBACK = `${SITE}${X_PATH}/callback`;
 
 // ---- What it keeps ----
+const FORGET = "context = NULL, about = NULL, chart = NULL";   // once a post is dealt with
 let made = false;
 export function resetForTests() { made = false; }
 async function tables(db) {
@@ -33,8 +44,11 @@ async function tables(db) {
   await db.prepare("CREATE TABLE IF NOT EXISTS xbot_state (key TEXT PRIMARY KEY, value TEXT, at INTEGER NOT NULL)").run();
   await db.prepare("CREATE TABLE IF NOT EXISTS xbot_posts (id TEXT PRIMARY KEY, username TEXT NOT NULL, question TEXT NOT NULL, context TEXT, conversation TEXT, posted TEXT, status TEXT NOT NULL, reply TEXT, why TEXT, reply_id TEXT, usd REAL NOT NULL DEFAULT 0, tries INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL)").run();
   await db.prepare("CREATE TABLE IF NOT EXISTS xbot_stopped (username TEXT PRIMARY KEY, at INTEGER NOT NULL)").run();
-  // Added after the first tables were made.
+  // Added after the first tables were made. about: what kind of post it was, in words of the list at kindOfPost.
   await db.prepare("ALTER TABLE xbot_posts ADD COLUMN chart TEXT").run().catch(() => {});
+  await db.prepare("ALTER TABLE xbot_posts ADD COLUMN about TEXT").run().catch(() => {});
+  // Posts dealt with before this was done for every kind.
+  await db.prepare(`UPDATE xbot_posts SET ${FORGET} WHERE context IS NOT NULL AND status IN ('nothing', 'limit', 'aside', 'stopped', 'skipped', 'sent')`).run();
   made = true;
 }
 const get = (db, key) => db.prepare("SELECT value FROM xbot_state WHERE key = ?1").bind(key).first("value");
@@ -61,11 +75,20 @@ export const hasKeys = (env) => !!((env.X_CLIENT_ID || "").trim() && (env.X_CLIE
 class XError extends Error { constructor(what, status, detail) { super(`${what}: ${status ? `HTTP ${status}` : "no answer"}${detail ? `, ${detail}` : ""}`); this.status = status; } }
 const detailOf = (j) => String((j && (j.detail || j.error_description || j.title || j.error || (j.errors && j.errors[0] && (j.errors[0].message || j.errors[0].detail)))) || "").slice(0, 200);
 
+// One call to X: its answer and what it says. No answer in time, or one that can't be read, is status 0: what was asked for may or may not have been done.
+async function call(what, url, init) {
+  let r, text;
+  try { r = await fetch(url, { ...init, signal: AbortSignal.timeout(WAIT.x) }); text = await r.text(); } catch (e) { throw new XError(what, 0, /timeout|abort/i.test(String(e && e.name)) ? "it took too long" : "the connection was lost"); }
+  let j = null;
+  try { j = JSON.parse(text); } catch { /* an error page */ }
+  if (r.ok && !j) throw new XError(what, 0, "its answer couldn't be read");
+  return [r, j];
+}
+
 async function tokenRequest(env, fields) {
   const id = env.X_CLIENT_ID.trim(), secret = env.X_CLIENT_SECRET.trim();
-  const r = await fetch(`${API}/oauth2/token`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Authorization: `Basic ${btoa(`${encodeURIComponent(id)}:${encodeURIComponent(secret)}`)}` },
+  const [r, j] = await call("X's sign-in", `${API}/oauth2/token`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Authorization: `Basic ${btoa(`${encodeURIComponent(id)}:${encodeURIComponent(secret)}`)}` },
     body: new URLSearchParams(fields).toString() });
-  const j = await r.json().catch(() => null);
   if (!r.ok || !j || !j.access_token) throw new XError("X's sign-in", r.status, detailOf(j));
   return j;
 }
@@ -73,78 +96,189 @@ const kept = (j, old, now) => ({ access: j.access_token, refresh: j.refresh_toke
 
 // The access token, renewed when it has under ten minutes left (they last two hours). Only one run renews at a time,
 // since X may cancel the old renewal token when it gives a new one.
-async function accessToken(env, now, force = false) {
+async function accessToken(env, now, refused = null) {
   const db = env.LOG;
   for (let go = 0; go < 4; go++) {
     const t = await unseal(env, await get(db, "tokens"));
     if (!t) return null;
-    if (!(force && go === 0) && t.until - now > 600e3) return t.access;
-    if (!t.refresh) return t.until > now ? t.access : null;
+    if (t.access !== refused && t.until - now > 600e3) return t.access;
+    if (!t.refresh) return t.until > now && t.access !== refused ? t.access : null;
     await db.prepare("INSERT OR IGNORE INTO xbot_state (key, value, at) VALUES ('renewing', '', 0)").run();
     if (changed(await db.prepare("UPDATE xbot_state SET at = ?1 WHERE key = 'renewing' AND at < ?2").bind(now, now - 30e3).run())) {
-      const next = kept(await tokenRequest(env, { grant_type: "refresh_token", refresh_token: t.refresh }), t, now);
-      await put(db, "tokens", await seal(env, next), now);
-      await db.prepare("UPDATE xbot_state SET at = 0 WHERE key = 'renewing'").run();
-      return next.access;
+      const free = () => db.prepare("UPDATE xbot_state SET at = 0 WHERE key = 'renewing'").run();
+      // Another run may have renewed it between the reading and the lock.
+      const t2 = await unseal(env, await get(db, "tokens"));
+      if (!t2 || t2.refresh !== t.refresh) { await free(); continue; }
+      try {
+        const next = kept(await tokenRequest(env, { grant_type: "refresh_token", refresh_token: t.refresh }), t, now);
+        await put(db, "tokens", await seal(env, next), now);
+        return next.access;
+      } catch (e) {   // X is having trouble, and the old one still works
+        if ((!e.status || e.status >= 500 || e.status === 429) && t.access !== refused && t.until > now) return t.access;
+        throw e;
+      } finally { await free(); }
     }
     await new Promise((ok) => setTimeout(ok, 1500));
   }
   throw new XError("X's sign-in", 0, "another run is renewing it");
 }
 
-async function x(env, now, path, init = {}, retried = false) {
-  const token = await accessToken(env, now, retried);
-  if (!token) throw new XError("Not connected to X", 401, "");
-  const r = await fetch(`${API}${path}`, { ...init, headers: { Authorization: `Bearer ${token}`, ...(typeof init.body === "string" ? { "Content-Type": "application/json" } : {}) } });
-  if (r.status === 401 && !retried) return x(env, now, path, init, true);
-  const j = await r.json().catch(() => null);
-  if (!r.ok) throw new XError(init.what || (init.method === "POST" ? "Sending the reply" : "Reading X"), r.status, detailOf(j));
+// An error's "unsent" says X can't have acted on the call; "until" is when it will take more.
+async function x(env, now, path, init = {}, refused = null) {
+  let token;
+  const what = init.what || (init.method === "POST" ? "Sending the reply" : "Reading X");
+  try { token = await accessToken(env, now, refused); if (!token) throw new XError("Not connected to X", 401, ""); } catch (e) { throw Object.assign(e, { unsent: true, signIn: true }); }
+  const [r, j] = await call(what, `${API}${path}`, { ...init, headers: { Authorization: `Bearer ${token}`, ...(typeof init.body === "string" ? { "Content-Type": "application/json" } : {}) } });
+  if (r.status === 401 && !refused) return x(env, now, path, init, token);
+  if (!r.ok) throw Object.assign(new XError(what, r.status, detailOf(j)), { unsent: r.status < 500, until: Number(r.headers.get("x-rate-limit-reset") || 0) * 1000 });
   return j;
 }
 
-// ---- New posts ----
-const STOP = /^\W*(stop|stop it|unsubscribe|opt ?out|go away|leave me alone|(please )?(stop|don'?t) (reply|replying|messag|tag)\w*.*)\W*$/i;
+// ---- Reading a post ----
 const bare = (text) => String(text || "").replace(/https?:\/\/\S+/g, " ").replace(/(^|\s)@\w{1,15}/g, " ").replace(/\s+/g, " ").trim();
+// X writes these three as they are in a web page.
+const words = (t) => ((t.note_tweet && t.note_tweet.text) || t.text || "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+const TAG = new RegExp(`@${ACCOUNT}\\b`, "gi");
+const tagsIt = (text) => String(text).search(TAG) >= 0;
+// Whether the writer typed the tag, where X would have put it at the front anyway: it's there twice, or further in.
+const typedTag = (text) => { const front = (/^(?:\s*@\w{1,15})+/.exec(text) || [""])[0]; return (front.match(TAG) || []).length > 1 || tagsIt(text.slice(front.length)); };
+const newer = (a, b) => !b || a.length > b.length || (a.length === b.length && a > b);
+
+// Asking it to stop. What these miss, the AI is asked to notice too (the kind "stop").
+const LEAD = "(?:(?:please|pls|ok|okay|hey|oi|no|just|now|bot|thanks|i said|(?:can|could|will|would) you|you can|i want you to)[\\s,.!]+)*";
+const STOPS = [
+  new RegExp(`^\\W*${LEAD}(?:stop|unsubscribe|opt(?: me)? ?out|go away|get lost|shut up|(?:leave|let) (?:me|us) (?:alone|be))(?:[\\s,.!?]+(?:it|this|that|now|please|pls|bot|already|thanks|thank you))*\\W*$`, "i"),
+  new RegExp(`^\\W*${LEAD}(?:stop|quit|don'?t|do not|never|no more) (?:repl|respon|messag|tag|contact|spam)\\w*\\b(?! (?:with|using)\\b)[^?]*$`, "i"),
+  /\b(?:stop|quit|don'?t|do not|never) (?:ever )?(?:repl|respon|messag|tag|contact|spam|mention|bother|writ)\w* (?:to |at )?(?:me|us|my)\b/i,
+  /\b(?:stop|quit) (?:post|talk)ing (?:to|at|on|under) (?:me|us|my)\b|\bleave (?:me|us) alone\b|\bopt (?:me|us) out\b/i,
+];
+export const asksToStop = (text) => { const t = bare(text).replace(/[\u2018\u2019]/g, "'"); return STOPS.some((re) => re.test(t)); };
+
+// Small talk asks nothing: thanks, praise, agreement, with nothing else but these little words around it.
+const KIND = new Set(`thanks thank thankyou thx ty tysm ta cheers good great nice neat cool wow lol lmao haha hah ha hehe ok okay k yes yep yeah yup no nope nah noted
+  appreciated appreciate awesome amazing brilliant excellent perfect lovely love legend interesting fascinating impressive helpful useful handy wonderful fantastic ripper
+  beauty beaut sweet agreed exactly indeed welcome goodnight bye`.split(/\s+/));
+const LITTLE = new Set("you u very much so a lot heaps for the that this these it its thats and all mate bot job work one well done info information data answer reply stuff got same too oh ah hmm mm i im my to of on".split(" "));
+export const asksNothing = (text) => { const w = bare(text).toLowerCase().replace(/['\u2019]/g, "").match(/[\p{L}\p{N}]+/gu) || []; return !/\?/.test(bare(text)) && w.some((x) => KIND.has(x)) && w.every((x) => KIND.has(x) || LITTLE.has(x)); };
+const wordless = (text) => !/[\p{L}\p{N}]/u.test(bare(text));
+const onlyTagged = (text) => /^[\s?!.]*$/.test(bare(text));   // not even an emoji
+
+// What the post is about, for the AI: the words of the post it answers or quotes, and what kind it is, as a list of
+//   bot, own, other  whose the words are: the account's, the asker's own, someone else's    quote  it's quoted, not answered
+//   gone  the post it answers can't be had    picture, theirpicture  there's one with the post, or with the one it answers
+async function kindOfPost(db, t, me, others) {
+  const about = [], picture = (p) => !!(p && p.attachments && (p.attachments.media_keys || []).length), refs = t.referenced_tweets || [];
+  const read = async (type) => {
+    const ref = refs.find((r) => r.type === type), p = ref && others.get(ref.id);
+    if (!ref) return null;
+    const mine = await db.prepare("SELECT reply FROM xbot_posts WHERE reply_id = ?1 AND status = 'sent'").bind(ref.id).first("reply");
+    return { type, gone: !p && !mine, whose: mine || (p && p.author_id === me) ? "bot" : p && p.author_id === t.author_id ? "own" : "other", text: mine || (p ? bare(words(p)) : ""), picture: !mine && picture(p) };
+  };
+  const answered = await read("replied_to"), quoted = await read("quoted");
+  // Both: what they chose to attach is what they ask about, unless it can't be had. The bot's own replies come from the conversation anyway.
+  const post = quoted && !quoted.gone ? quoted : answered || quoted;
+  if (picture(t)) about.push("picture");
+  if (post) about.push(...(post.gone ? ["gone"] : [post.whose]), ...(post.type === "quoted" ? ["quote"] : []), ...(post.picture ? ["theirpicture"] : []));
+  let context = post && post.text ? cutMiddle(post.text, 400) : null;
+  if (post === quoted && quoted && answered && answered.whose === "other" && answered.text) context = `${cutMiddle(answered.text, 200)} [with this quoted:] ${cutMiddle(quoted.text, 200)}`;
+  return { context, about: about.join(" ") || null };
+}
+
+// ---- New posts ----
+async function stopFor(db, username, now) {   // from then on, and for anything of theirs not answered yet
+  await db.prepare("INSERT OR IGNORE INTO xbot_stopped (username, at) VALUES (?1, ?2)").bind(username.toLowerCase(), now).run();
+  await db.prepare(`UPDATE xbot_posts SET status = 'stopped', reply = NULL, ${FORGET} WHERE lower(username) = ?1 AND status IN ('new', 'working', 'draft', 'failed', 'queued')`).bind(username.toLowerCase()).run();
+}
 
 async function collect(env, now) {
   const db = env.LOG, me = await get(db, "me"), since = await get(db, "since");
+  const stopped = new Set((((await db.prepare("SELECT username FROM xbot_stopped").all()) || {}).results || []).map((r) => r.username));
   let next = null, newest = null;
-  for (let page = 0; page < 5; page++) {
-    const q = new URLSearchParams({ max_results: "50", expansions: "author_id,referenced_tweets.id", "user.fields": "username",
-      "tweet.fields": "author_id,conversation_id,created_at,in_reply_to_user_id,note_tweet,referenced_tweets",
+  for (let page = 0; page < 8; page++) {   // 800 posts is as far back as X goes
+    const q = new URLSearchParams({ max_results: "100", expansions: "author_id,referenced_tweets.id", "user.fields": "username",
+      "tweet.fields": "attachments,author_id,conversation_id,created_at,in_reply_to_user_id,note_tweet,referenced_tweets",
       ...(since ? { since_id: since } : { start_time: await get(db, "connected") }), ...(next ? { pagination_token: next } : {}) });
     const j = await x(env, now, `/users/${me}/mentions?${q}`);
     const names = new Map((((j || {}).includes || {}).users || []).map((u) => [u.id, u.username]));
     const others = new Map((((j || {}).includes || {}).tweets || []).map((t) => [t.id, t]));
-    for (const t of (j && j.data) || []) {
-      const username = names.get(t.author_id), text = (t.note_tweet && t.note_tweet.text) || t.text;
-      if (t.author_id === me || !username || (t.referenced_tweets || []).some((r) => r.type === "retweeted")) continue;
-      const to = (t.referenced_tweets || []).find((r) => r.type === "replied_to" || r.type === "quoted"), parent = to && others.get(to.id);
-      // In a thread it's already in, X tags it in everyone's replies to each other: only those written to it, or added to the asker's own post, are for it.
-      const known = await db.prepare("SELECT 1 AS n FROM xbot_posts WHERE conversation = ?1 AND status = 'sent'").bind(t.conversation_id).first("n");
-      const aside = known && t.in_reply_to_user_id && t.in_reply_to_user_id !== me && t.in_reply_to_user_id !== t.author_id;
-      const stop = STOP.test(bare(text));
-      if (stop) {   // from then on, and for anything of theirs not answered yet
-        await db.prepare("INSERT OR IGNORE INTO xbot_stopped (username, at) VALUES (?1, ?2)").bind(username.toLowerCase(), now).run();
-        await db.prepare("UPDATE xbot_posts SET status = 'stopped', context = NULL, reply = NULL WHERE lower(username) = ?1 AND status IN ('new', 'draft', 'failed')").bind(username.toLowerCase()).run();
+    for (const p of others.values()) {   // a reply of its own that nobody was sure had gone, seen in someone's answer to it
+      const to = p.author_id === me && (p.referenced_tweets || []).find((r) => r.type === "replied_to");
+      if (to) await db.prepare(`UPDATE xbot_posts SET status = 'sent', reply_id = ?2, why = NULL, ${FORGET} WHERE id = ?1 AND status = 'unsure'`).bind(to.id, p.id).run();
+    }
+    const posts = (j && j.data) || [], ids = `,${posts.map((t) => t.id).join(",")},`;
+    const held = new Set((((await db.prepare("SELECT id FROM xbot_posts WHERE instr(?1, ',' || id || ',') > 0").bind(ids).all()) || {}).results || []).map((r) => r.id));
+    for (const t of posts) {
+      const username = names.get(t.author_id), text = words(t);
+      if (t.author_id === me || (username || "").toLowerCase() === ACCOUNT.toLowerCase() || (t.referenced_tweets || []).some((r) => r.type === "retweeted")) continue;
+      if (held.has(t.id)) continue;
+      const add = (status, why, { context = null, about = null } = {}) => db.prepare("INSERT OR IGNORE INTO xbot_posts (id, username, question, context, about, conversation, posted, status, why, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)")
+        .bind(t.id, username || "unknown", cutMiddle(text, LONGEST_QUESTION), context, about, t.conversation_id, t.created_at || null, status, why, now).run();
+      if (!username) { await add("quiet", "X didn't say who wrote it"); continue; }
+      if (asksToStop(text)) { await stopFor(db, username, now); stopped.add(username.toLowerCase()); await add("stopped", "asked it to stop"); continue; }
+      if (stopped.has(username.toLowerCase())) { await add("stopped", null); continue; }
+      // An edited post has a new number. The old wording is dropped if it hasn't been answered; if it has, that was its one reply.
+      let answered = false;
+      for (const old of (t.edit_history_tweet_ids || []).filter((i) => i !== t.id)) {
+        await db.prepare(`UPDATE xbot_posts SET status = 'edited', reply = NULL, ${FORGET} WHERE id = ?1 AND status IN ('new', 'working', 'draft', 'failed', 'queued')`).bind(old).run();
+        if (await db.prepare("SELECT 1 AS n FROM xbot_posts WHERE id = ?1 AND status IN ('sending', 'sent', 'unsure', 'joined')").bind(old).first("n")) answered = true;
       }
-      const stopped = stop || await db.prepare("SELECT 1 AS n FROM xbot_stopped WHERE username = ?1").bind(username.toLowerCase()).first("n");
-      const context = parent && parent.author_id !== me ? bare((parent.note_tweet && parent.note_tweet.text) || parent.text).slice(0, 400) : null;
-      await db.prepare("INSERT OR IGNORE INTO xbot_posts (id, username, question, context, conversation, posted, status, why, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)")
-        .bind(t.id, username, text.slice(0, 1000), aside || stopped ? null : context, t.conversation_id, t.created_at || null, stopped ? "stopped" : aside ? "aside" : "new", stop ? "asked it to stop" : null, now).run();
+      if (answered) { await add("edited", "answered before it was changed"); continue; }
+      // X puts the tags of the post being answered at the front of everyone's replies to it. So a reply to someone else, where that post has the account's
+      // tag already (or can't be had, in a conversation it's in), isn't for it unless the tag was typed again.
+      const to = (t.referenced_tweets || []).find((r) => r.type === "replied_to"), parent = to && others.get(to.id);
+      const known = !parent && await db.prepare("SELECT 1 AS n FROM xbot_posts WHERE conversation = ?1 AND status = 'sent'").bind(t.conversation_id).first("n");
+      const elsewhere = t.in_reply_to_user_id && t.in_reply_to_user_id !== me && t.in_reply_to_user_id !== t.author_id;
+      if (elsewhere && (parent ? tagsIt(words(parent)) : known) && !typedTag(text)) await add("aside", null);
+      else await add("new", null, await kindOfPost(db, t, me, others));
     }
     if (!newest && j && j.meta && j.meta.newest_id) newest = j.meta.newest_id;
     next = j && j.meta && j.meta.next_token;
     if (!next) break;
   }
-  if (newest) await put(db, "since", newest, now);
+  if (newest && newer(newest, await get(db, "since"))) await put(db, "since", newest, now);
+  if (next) await fault(env, "many", "more posts than it can read", "Over 800 posts have tagged it since it last looked. The oldest of them weren't read.", now);
+}
+
+// ---- What was said before ----
+const inQuotes = (text, most) => `"${cutMiddle(bare(text), most).replace(/["\u201c\u201d]/g, "'")}"`;
+async function before(db, row) {
+  const about = new Set((row.about || "").split(" ")), said = [], theirs = [];
+  const past = (((await db.prepare("SELECT username, question, reply FROM xbot_posts WHERE conversation = ?1 AND status = 'sent' AND id <> ?2 ORDER BY at DESC, id DESC LIMIT 3").bind(row.conversation, row.id).all()) || {}).results || []).reverse();
+  let marked = false;
+  for (const p of past) {
+    const own = p.username === row.username, this1 = about.has("bot") ? p.reply === row.context : own && about.has("own") && cutMiddle(bare(p.question), 400) === row.context;
+    if (own) { said.push(`They asked: ${inQuotes(p.question, 200)}`); theirs.push(...(bare(p.question).match(/\d[\d,.]*\d|\d/g) || [])); }
+    said.push(`${own ? "You answered" : "You answered someone else"}${this1 && about.has("bot") ? " (the post they're replying to)" : ""}: ${inQuotes(p.reply, 280)}`);
+    marked = marked || this1;
+  }
+  const what = about.has("quote") ? "quoting" : "replying to";
+  if (row.context && !marked && !(onlyTagged(row.question) && about.has("own"))) {
+    said.push(`${about.has("bot") ? `Your own post, which they're ${what}` : about.has("own") ? "Their own post, which this one adds to" : `Someone else's post, which they're ${what}`}: ${inQuotes(row.context, 430)}`);
+    if (!about.has("bot")) theirs.unshift(row.context);
+  }
+  if (about.has("gone")) said.push(`They're ${what} a post you can't see: it's deleted or private.`);
+  if (about.has("picture")) said.push("There's a picture with the question, which you can't see.");
+  if (about.has("theirpicture")) said.push(`There's a picture with the post they're ${what}, which you can't see.`);
+  return { said, theirs: theirs.join("\n"), unseen: ["gone", "picture", "theirpicture"].some((k) => about.has(k)) };
 }
 
 // ---- Replies ----
+const within = (p, ms, why) => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error(why)), ms); })]).finally(() => clearTimeout(t)); };
+
+// The reply to a post, with what the AI cost: also when it failed half way.
 async function answer(env, row, ctx, now) {
-  const post = row.context ? `${row.question}\n(They're answering this post: "${row.context}")` : row.question;
-  const ai = async (messages, tools, model) => { const [input, options] = modelInput(model, messages, tools); return env.AI.run(model, input, options); };
-  return answerQuestion(post, { ai, now, model: BOT_MODEL, reader: READER_MODEL, call: (name, args) => runTool(env, name, args, now, ctx) });
+  const began = Date.now(), said = await before(env.LOG, row), about = (row.about || "").split(" ");
+  let cost = 0, post = row.question;
+  // Tagged with no words of their own: it's the other post they ask about.
+  if (onlyTagged(post)) post = about.includes("own") ? row.context : "Is that post right, going by the figures? If it says nothing the tools can check, the kind is nothing.";
+  const ai = async (messages, tools, model) => {
+    if (Date.now() - began > WAIT.answer) throw new Error("it took too long");
+    const [input, options] = modelInput(model, messages, tools), out = await within(env.AI.run(model, input, options), WAIT.ai, "it took too long to answer");
+    cost += usd({ model, ...readUsage(out) });
+    return out;
+  };
+  try { return { ...(await answerQuestion(post, { ai, now, model: BOT_MODEL, reader: READER_MODEL, before: said, call: (name, args) => runTool(env, name, args, now, ctx) })), cost }; }
+  catch (e) { throw Object.assign(e instanceof Error ? e : new Error(String(e)), { cost }); }
 }
 
 // A drawn chart as a picture X will take: its id there, good for a day.
@@ -157,29 +291,47 @@ async function picture(env, svg, now) {
   return j.data.id;
 }
 
+// Whether a reply to this post would also reach someone who asked it to stop: X sends it to everyone the post tags.
+async function reachesStopped(db, question) {
+  for (const n of new Set((String(question).match(/@\w{1,15}/g) || []).map((s) => s.slice(1).toLowerCase()))) if (await db.prepare("SELECT 1 AS n FROM xbot_stopped WHERE username = ?1").bind(n).first("n")) return true;
+  return false;
+}
+
 // Sends one reply. The row is claimed first, so it can't go twice; if X's answer never came, it's left for a person.
-export async function send(env, id, text, now) {
-  const db = env.LOG, reply = tidy(text);
+// Where X certainly didn't take it but may later (its limit, no credit, no sign-in), a reply going by itself is put back to
+// try again, and "later" says so.
+export async function send(env, id, text, now, byItself = false) {
+  const db = env.LOG, reply = tidy(text), MAYBE = "It may have gone: look on X before sending it again.";
   if (!reply || [...reply].length > X_LIMIT) return { ok: false, why: `It has ${[...reply].length} characters: X allows 1 to ${X_LIMIT}.` };
   if (/https?:\/\/|www\.|\b[\w-]+\.(com|au|org|net)\b/i.test(reply)) return { ok: false, why: "It has a link in it. X charges 20 cents for those: say \"link in bio\" instead." };
-  if (!changed(await db.prepare("UPDATE xbot_posts SET status = 'sending', reply = ?2, at = ?3 WHERE id = ?1 AND status IN ('draft', 'failed')").bind(id, reply, now).run())) return { ok: false, why: "It's already been dealt with." };
-  try {
-    const svg = await db.prepare("SELECT chart FROM xbot_posts WHERE id = ?1").bind(id).first("chart");
-    let media = null;
-    if (svg) {
-      try { media = await picture(env, svg, now); } catch (e) {   // nothing has gone yet
-        const why = `${String(e.message || e).slice(0, 200)}${e.status === 403 || e.status === 401 ? ". Press Connect again so X lets it add pictures" : ""}`;
-        await db.prepare("UPDATE xbot_posts SET status = 'draft', why = ?2, at = ?3 WHERE id = ?1").bind(id, `HTTP: ${why}`, now).run();
-        return { ok: false, why };
-      }
+  const row = await db.prepare("SELECT question, chart, at FROM xbot_posts WHERE id = ?1").bind(id).first();
+  if (row && await reachesStopped(db, row.question)) return { ok: false, why: "It would also reach someone who asked it to stop." };
+  if (!row || !changed(await db.prepare("UPDATE xbot_posts SET status = 'sending', reply = ?2, at = ?3 WHERE id = ?1 AND status IN ('draft', 'failed', 'queued') AND lower(username) NOT IN (SELECT username FROM xbot_stopped)").bind(id, reply, now).run())) return { ok: false, taken: true, why: "It's already been dealt with." };
+  const set = (status, why, at = now) => db.prepare("UPDATE xbot_posts SET status = ?2, why = ?3, at = ?4 WHERE id = ?1 AND status = 'sending'").bind(id, status, why, at).run();
+  const refused = async (e, why) => {   // X certainly has nothing
+    const later = byItself && (e.signIn || !e.status || e.status >= 500 || [401, 402, 429].includes(e.status));
+    await set(later ? "queued" : "draft", why, later ? row.at : now);
+    return { ok: false, why, later, status: e.status, until: e.until };
+  };
+  let media = null;
+  if (row.chart) {
+    try { media = await picture(env, row.chart, now); } catch (e) {   // nothing has gone yet
+      return refused(e instanceof XError ? e : { status: 400 }, `HTTP: ${String(e.message || e).slice(0, 200)}${e.status === 403 || e.status === 401 ? ". Press Connect again so X lets it add pictures" : ""}`);
     }
+  }
+  try {
     const j = await x(env, now, "/tweets", { method: "POST", body: JSON.stringify({ text: reply, reply: { in_reply_to_tweet_id: id }, ...(media ? { media: { media_ids: [media] } } : {}) }) });
-    await db.prepare("UPDATE xbot_posts SET status = 'sent', reply_id = ?2, why = NULL, context = NULL, chart = NULL, at = ?3 WHERE id = ?1").bind(id, (j && j.data && j.data.id) || null, now).run();
+    if (!j || !j.data || !j.data.id) throw new XError("Sending the reply", 0, "X gave it no number");
+    await db.prepare(`UPDATE xbot_posts SET status = 'sent', reply_id = ?2, why = NULL, ${FORGET}, at = ?3 WHERE id = ?1`).bind(id, j.data.id, now).run();
     return { ok: true };
   } catch (e) {
-    const sure = e instanceof XError && e.status >= 400 && e.status < 500, why = String(e.message).slice(0, 300);
-    await db.prepare("UPDATE xbot_posts SET status = ?2, why = ?3, at = ?4 WHERE id = ?1").bind(id, sure ? "draft" : "unsure", sure ? why : `${why}. It may have gone: look on X before sending it again.`, now).run();
-    return { ok: false, why };
+    const why = String(e.message).slice(0, 300);
+    if (!(e instanceof XError && e.unsent)) { await set("unsure", `${why}. ${MAYBE}`); return { ok: false, why: `${why}. ${MAYBE}`, unsure: true }; }
+    if ([403, 404].includes(e.status) && /deleted|not visible|not exist|not found|could not find/i.test(e.message)) {   // so X's rules say its words go from here as well
+      await db.prepare(`UPDATE xbot_posts SET status = 'gone', question = '', reply = NULL, why = ?2, ${FORGET}, at = ?3 WHERE id = ?1`).bind(id, why, now).run();
+      return { ok: false, why: "The post is gone from X.", gone: true };
+    }
+    return refused(e, why);
   }
 }
 
@@ -193,14 +345,60 @@ async function mail(env, kind, every, subject, text, now) {
 }
 const fault = (env, kind, title, text, now) => mail(env, kind, 6 * 3600e3, `ALERT: the X bot: ${title}`, text, now);
 
+// Replies nobody has been emailed about yet, by their posts' numbers. A fault with one goes there too if its own email was held back.
+async function owe(db, ids, now) { if (ids.length) await put(db, "owed", [...new Set([...((await get(db, "owed")) || "").split(",").filter(Boolean), ...ids])].join(","), now); }
+async function faultWith(env, ids, kind, title, text, now) { if (!(await fault(env, kind, title, text, now))) await owe(env.LOG, ids, now); }
+async function mailOwed(env, now) {
+  const db = env.LOG, ids = await get(db, "owed");
+  if (!ids) return;
+  const rows = ((await db.prepare("SELECT * FROM xbot_posts WHERE status IN ('draft', 'failed', 'unsure') AND instr(',' || ?1 || ',', ',' || id || ',') > 0 ORDER BY id").bind(ids).all()) || {}).results || [];
+  const waiting = rows.map((r) => `@${r.username}: ${bare(r.question)}\n${r.reply ? `${r.status === "unsure" ? "It may have gone, look on X" : "Draft"}: ${r.reply}${r.chart ? " (with a picture)" : ""}` : "No reply it trusts: you can write one."}`);
+  if (!waiting.length || await mail(env, "drafts", 600e3, `@${ACCOUNT}: ${waiting.length === 1 ? "a reply is" : `${waiting.length} replies are`} waiting for you`, waiting.join("\n\n"), now)) await put(db, "owed", "", now);
+}
+
 // The people it answers by itself while everyone else's replies wait.
 const names = async (db) => ((await get(db, "auto_for")) || "").split(",").filter(Boolean);
+const goesByItself = async (db, username) => (await get(db, "mode")) === "auto" || (await names(db)).includes(username.toLowerCase());
+
+// Sends a reply that goes by itself, unless X has said to hold off. False when there's no use trying another now.
+async function sendQueued(env, row, now) {
+  const db = env.LOG;
+  if ((await get(db, "paused")) || Number((await get(db, "hold")) || 0) > now) return false;
+  if (!(await goesByItself(db, row.username))) { await db.prepare("UPDATE xbot_posts SET status = 'draft' WHERE id = ?1 AND status = 'queued'").bind(row.id).run(); await owe(db, [row.id], now); return true; }
+  if (now - row.at > GOOD_FOR) {   // its figures are old by now
+    const why = `${row.why || "HTTP: it couldn't be sent"}. It's waited over two hours, so it's left for you.`;
+    if (changed(await db.prepare("UPDATE xbot_posts SET status = 'draft', why = ?2 WHERE id = ?1 AND status = 'queued'").bind(row.id, why).run())) await owe(db, [row.id], now);
+    return true;
+  }
+  if (await reachesStopped(db, row.question)) { await db.prepare(`UPDATE xbot_posts SET status = 'quiet', reply = NULL, why = 'it would also reach someone who asked it to stop', ${FORGET} WHERE id = ?1 AND status = 'queued'`).bind(row.id).run(); return true; }
+  const s = await send(env, row.id, row.reply, now, true);
+  if (s.later) {
+    const wait = Math.min(Math.max((s.until || now + (s.status === 429 ? 15 : 6) * 60e3) - now, 60e3), GOOD_FOR);
+    await put(db, "hold", String(now + wait), now);
+  }
+  if (s.later && s.status !== 429) await fault(env, "sending", "a reply didn't go", `${s.why}. It will be tried again by itself.`, now);
+  else if (!s.ok && !s.later && !s.gone && !s.taken) await faultWith(env, [row.id], "sending", "a reply didn't go", s.why, now);
+  return !s.later;
+}
+
+// The rest of a question, posted by the same person in the same conversation within a minute: the two are answered as one, under the second.
+async function joinNext(db, row) {
+  const next = await db.prepare("SELECT * FROM xbot_posts WHERE conversation = ?1 AND username = ?2 AND status = 'new' AND id <> ?3 AND strftime('%s', posted) - strftime('%s', ?4) BETWEEN 0 AND 60 ORDER BY posted, id LIMIT 1").bind(row.conversation, row.username, row.id, row.posted).first();
+  if (!next || !newer(next.id, row.id)) return false;
+  const kinds = (r) => (r.about || "").split(" ").filter(Boolean), first = row.context || kinds(row).includes("gone") || kinds(next).includes("own"), from = first ? row : next;
+  const about = [...new Set([...kinds(from), ...[...kinds(row), ...kinds(next)].filter((k) => k === "picture")])].join(" ") || null;
+  const question = next.question.startsWith(row.question) ? next.question : cutMiddle(`${row.question} ${next.question.replace(TAG, "").trim()}`, LONGEST_QUESTION);
+  if (!changed(await db.prepare("UPDATE xbot_posts SET question = ?2, context = ?3, about = ?4 WHERE id = ?1 AND status = 'new'").bind(next.id, question, from.context, about).run())) return false;
+  await db.prepare(`UPDATE xbot_posts SET status = 'joined', ${FORGET} WHERE id = ?1 AND status = 'new'`).bind(row.id).run();
+  return true;
+}
 
 export async function xbot(env, ctx, now = Date.now()) {
   if (!hasKeys(env) || !env.LOG) return "off";
-  const db = env.LOG;
+  const db = env.LOG, began = Date.now(), at = () => now + Date.now() - began;   // a run can take minutes
   await tables(db);
-  if (!(await get(db, "tokens")) || (await get(db, "paused"))) return "off";
+  const paused = async () => !!(await get(db, "paused"));
+  if (!(await get(db, "tokens")) || (await paused())) return "off";
   try {
     await collect(env, now);
     await put(db, "read", "", now);
@@ -215,31 +413,61 @@ export async function xbot(env, ctx, now = Date.now()) {
       await fault(env, "reading", title, text, now);
     }
   }
-  // Ones a run was cut off in the middle of are tried again.
-  await db.prepare("UPDATE xbot_posts SET status = CASE WHEN tries < 3 THEN 'new' ELSE 'failed' END, why = 'the run was cut off' WHERE status = 'working' AND at < ?1").bind(now - 600e3).run();
-  const all = (await get(db, "mode")) === "auto", some = await names(db), waiting = [];
-  for (const row of ((await db.prepare("SELECT * FROM xbot_posts WHERE status = 'new' ORDER BY id LIMIT ?1").bind(A_RUN).all()) || {}).results || []) {
-    if (!changed(await db.prepare("UPDATE xbot_posts SET status = 'working', tries = tries + 1, at = ?2 WHERE id = ?1 AND status = 'new'").bind(row.id, now).run())) continue;
-    const today = await db.prepare("SELECT COUNT(*) AS n FROM xbot_posts WHERE username = ?1 AND at > ?2 AND status IN ('draft', 'sent', 'failed')").bind(row.username, now - 864e5).first("n");
-    const set = (status, reply, why, cost = 0) => db.prepare("UPDATE xbot_posts SET status = ?2, reply = ?3, why = ?4, usd = usd + ?5, at = ?6 WHERE id = ?1").bind(row.id, status, reply, why, cost, now).run();
-    const auto = all || some.includes(row.username.toLowerCase());
-    if (today >= A_DAY_EACH) { await set("limit", null, `over ${A_DAY_EACH} in a day`); continue; }
-    let r;
-    try { r = await answer(env, row, ctx, now); } catch (e) {
-      const why = String((e && e.message) || e).slice(0, 300);
-      await set(row.tries + 1 < 3 ? "new" : "failed", null, `The AI failed: ${why}`);
-      if (row.tries + 1 >= 3) await fault(env, "ai", "the AI isn't answering", `Three tries at a question failed: ${why}. If it says credit or billing, top up in Cloudflare, AI Gateway, Credits.`, now);
-      continue;
-    }
-    const cost = r.usage.reduce((a, u) => a + usd(u), 0);
-    const nothing = r.why === "nothing" || r.why === "no question";
-    await set(r.text ? "draft" : nothing ? "nothing" : "failed", r.text, r.why, cost);
-    if (r.chart) await db.prepare("UPDATE xbot_posts SET chart = ?2 WHERE id = ?1").bind(row.id, r.chart.svg).run();
-    if (nothing) continue;
-    if (auto && r.text) { const s = await send(env, row.id, r.text, now); if (!s.ok) await fault(env, "sending", "a reply didn't go", s.why, now); }
-    else if (!all) waiting.push(`@${row.username}: ${bare(row.question)}\n${r.text ? `Draft: ${r.text}${r.chart ? " (with a picture)" : ""}` : "No reply it trusts: you can write one."}`);
+  // Ones a run was cut off in the middle of: written again, but never sent again, since that may have worked.
+  const list = async (sql, ...args) => ((await db.prepare(sql).bind(...args).all()) || {}).results || [];
+  for (const row of await list("SELECT id, status, tries FROM xbot_posts WHERE status IN ('working', 'sending') AND at < ?1", now - CUT_OFF)) {
+    const [status, why] = row.status === "sending" ? ["unsure", "The run was cut off as it was being sent. It may have gone: look on X before sending it again."] : [row.tries < 3 ? "new" : "failed", "the run was cut off"];
+    if (!changed(await db.prepare("UPDATE xbot_posts SET status = ?2, why = ?3 WHERE id = ?1 AND status = ?4 AND at < ?5").bind(row.id, status, why, row.status, now - CUT_OFF).run())) continue;
+    if (status === "unsure") await faultWith(env, [row.id], "sending", "a reply may not have gone", why, now);
+    else if (status === "failed") await owe(db, [row.id], now);
   }
-  if (waiting.length) await mail(env, "drafts", 600e3, `@${ACCOUNT}: ${waiting.length === 1 ? "a reply is" : `${waiting.length} replies are`} waiting for you`, waiting.join("\n\n"), now);
+  // Replies X put off, first.
+  for (const row of await list("SELECT * FROM xbot_posts WHERE status = 'queued' ORDER BY id LIMIT ?1", 10)) if (!(await sendQueued(env, row, at()))) break;
+
+  let asked = 0;
+  for (const { id } of await list("SELECT id FROM xbot_posts WHERE status = 'new' AND COALESCE(CAST(strftime('%s', posted) AS INTEGER), 0) <= ?1 ORDER BY id LIMIT 30", (now - SETTLE) / 1000)) {
+    if (asked >= A_RUN || Date.now() - began > WAIT.run || (await paused())) break;
+    const found = await db.prepare("SELECT * FROM xbot_posts WHERE id = ?1 AND status = 'new'").bind(id).first();
+    if (!found || (await joinNext(db, found))) continue;
+    if (!changed(await db.prepare("UPDATE xbot_posts SET status = 'working', tries = tries + 1, at = ?2 WHERE id = ?1 AND status = 'new'").bind(id, at()).run())) continue;
+    const row = await db.prepare("SELECT * FROM xbot_posts WHERE id = ?1").bind(id).first(), about = (row.about || "").split(" ");
+    // Only this run's own go at it counts: if another has taken it since, or it's been stopped or changed, this one's reply is dropped.
+    const set = async (status, reply, why, cost = 0, chart = null) => {
+      if (cost) await db.prepare("UPDATE xbot_posts SET usd = usd + ?2 WHERE id = ?1").bind(id, cost).run();
+      const done = !["new", "draft", "failed", "queued"].includes(status);
+      return changed(await db.prepare(`UPDATE xbot_posts SET status = ?2, reply = ?3, why = ?4, at = ?5, chart = ?6${done ? ", context = NULL, about = NULL" : ""} WHERE id = ?1 AND status = 'working' AND tries = ?7`).bind(id, status, reply, why, at(), chart, row.tries).run());
+    };
+    // When it says nothing.
+    if (await reachesStopped(db, row.question)) { await set("quiet", null, "it would also reach someone who asked it to stop"); continue; }
+    const talk = await db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(username = ?2), 0) AS theirs FROM xbot_posts WHERE conversation = ?1 AND id <> ?3 AND status IN ('draft', 'failed', 'queued', 'sending', 'sent', 'unsure')").bind(row.conversation, row.username, id).first();
+    // A bare tag asks about the post it's under. If there's nothing there it can read, it says so, but never to a picture sent as an answer to its own.
+    const bareTag = onlyTagged(row.question) && !about.includes("bot"), cantSee = bareTag && !row.context && ["picture", "theirpicture", "gone"].some((k) => about.includes(k));
+    if (wordless(row.question) ? !(bareTag && (row.context || (cantSee && !talk.theirs))) : asksNothing(row.question)) { await set("nothing", null, "it asks nothing"); continue; }
+    if (talk.theirs >= A_TALK_EACH || talk.n >= A_TALK) { await set("quiet", null, `${talk.theirs >= A_TALK_EACH ? `${A_TALK_EACH} replies to them` : `${A_TALK} replies`} in that conversation`); continue; }
+    const today = await db.prepare("SELECT COUNT(*) AS n FROM xbot_posts WHERE username = ?1 AND at > ?2 AND status IN ('draft', 'failed', 'queued', 'sending', 'sent', 'unsure')").bind(row.username, now - 864e5).first("n");
+    if (today >= A_DAY_EACH) { await set("limit", null, `over ${A_DAY_EACH} in a day`); continue; }
+
+    let r;
+    if (cantSee) r = { text: LINES.unclear, why: "unclear", cost: 0 };
+    else {
+      asked++;
+      try { r = await answer(env, row, ctx, at()); } catch (e) {
+        const why = String((e && e.message) || e).slice(0, 300), last = row.tries >= 3;
+        if (await set(last ? "failed" : "new", null, `The AI failed: ${why}`, e.cost) && last) await faultWith(env, [id], "ai", "the AI isn't answering", `Three tries at a question failed: ${why}. If it says credit or billing, top up in Cloudflare, AI Gateway, Credits.`, at());
+        continue;
+      }
+    }
+    if (r.why === "stop") { await set("stopped", null, "asked it to stop", r.cost); await stopFor(db, row.username, at()); continue; }
+    // The lines that turn a post away are said once to a person in a conversation, and there's none for small talk after an answer.
+    const said = r.text && ["outside", "opinion", "unclear", "chat"].includes(r.why) && await db.prepare("SELECT 1 AS n FROM xbot_posts WHERE conversation = ?1 AND username = ?2 AND id <> ?3 AND reply = ?4").bind(row.conversation, row.username, id, tidy(r.text)).first("n");
+    if (r.why === "nothing" || r.why === "no question" || said || (r.why === "chat" && talk.theirs)) { await set("nothing", null, said ? "it has said that to them already" : r.why, r.cost); continue; }
+    const byItself = r.text && (await goesByItself(db, row.username));
+    const mine = await set(byItself ? "queued" : r.text ? "draft" : "failed", r.text ? tidy(r.text) : null, byItself ? null : r.why, r.cost, r.chart ? r.chart.svg : null);
+    if (!mine) continue;
+    if (byItself) await sendQueued(env, { ...row, reply: r.text, why: null, at: at() }, at());
+    else if ((await get(db, "mode")) !== "auto") await owe(db, [id], at());
+  }
+  await mailOwed(env, at());
   return "ran";
 }
 
@@ -250,7 +478,8 @@ const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&":
 const plain = (status, text) => new Response(`${text}\n`, { status, headers: { ...HEADERS, "Content-Type": "text/plain; charset=utf-8" } });
 const back = (said) => new Response(null, { status: 303, headers: { ...HEADERS, Location: `${X_PATH}${said ? `?said=${encodeURIComponent(said)}` : ""}` } });
 const ago = (at, now) => { const m = Math.max(0, Math.round((now - at) / 60e3)); return m < 60 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
-const SAID = { sent: "sent", skipped: "skipped", nothing: "no reply needed", aside: "not written to the bot", stopped: "asked it to stop", limit: "over the daily limit", unsure: "not sure it went", failed: "no reply it trusts", working: "being written", new: "waiting to be read", sending: "being sent" };
+const SAID = { sent: "sent", skipped: "skipped", nothing: "no reply needed", aside: "not written to the bot", stopped: "asked it to stop", limit: "over the daily limit", unsure: "not sure it went", failed: "no reply it trusts", working: "being written", new: "waiting to be read", sending: "being sent",
+  queued: "waiting for X to take it", joined: "answered with their next post", edited: "changed by its author", quiet: "kept quiet", gone: "their post is gone" };
 
 const form = (action, label, { id = "", cls = "", inner = "" } = {}) => `<form method="post" action="${X_PATH}/do"><input type="hidden" name="do" value="${action}">${id ? `<input type="hidden" name="id" value="${esc(id)}">` : ""}${inner}<button class="${cls}">${label}</button></form>`;
 
@@ -298,8 +527,8 @@ export async function serveX(request, env, now = Date.now()) {
     // The page's own forms only: another site can't press these buttons.
     if (request.method !== "POST" || request.headers.get("Origin") !== url.origin) return plain(403, "Not from this page.");
     const f = await request.formData(), what = f.get("do"), id = String(f.get("id") || "");
-    if (what === "send") { const s = await send(env, id, f.get("text"), now); return back(s.ok ? "Sent." : `Not sent. ${s.why}`); }
-    if (what === "skip") { await db.prepare("UPDATE xbot_posts SET status = 'skipped', context = NULL, chart = NULL, at = ?2 WHERE id = ?1 AND status IN ('draft', 'failed', 'unsure')").bind(id, now).run(); return back("Skipped."); }
+    if (what === "send") { const s = await send(env, id, f.get("text"), now); return back(s.ok ? "Sent." : s.unsure ? `Not sure it went. ${s.why}` : `Not sent. ${s.why}`); }
+    if (what === "skip") { await db.prepare(`UPDATE xbot_posts SET status = 'skipped', ${FORGET}, at = ?2 WHERE id = ?1 AND status IN ('draft', 'failed', 'unsure')`).bind(id, now).run(); return back("Skipped."); }
     if (what === "always" || what === "ask") {
       const who = String(f.get("who") || "").trim().replace(/^@/, "").toLowerCase();
       if (!/^\w{1,15}$/.test(who)) return back("That isn't an X username.");
@@ -334,12 +563,13 @@ export async function serveX(request, env, now = Date.now()) {
     if (!asking || asking.until < now || asking.state !== url.searchParams.get("state") || !url.searchParams.get("code")) return back("That took too long, or didn't start here. Press Connect again.");
     try {
       const t = kept(await tokenRequest(env, { grant_type: "authorization_code", code: url.searchParams.get("code"), redirect_uri: CALLBACK, code_verifier: asking.verifier }), null, now);
-      const r = await fetch(`${API}/users/me`, { headers: { Authorization: `Bearer ${t.access}` } }), j = await r.json().catch(() => null);
+      const [r, j] = await call("Asking X whose account it is", `${API}/users/me`, { headers: { Authorization: `Bearer ${t.access}` } });
       if (!r.ok || !j || !j.data) throw new XError("Asking X whose account it is", r.status, detailOf(j));
       if (j.data.username.toLowerCase() !== ACCOUNT.toLowerCase()) return back(`That was @${j.data.username}, not @${ACCOUNT}. Switch accounts on X, then press Connect again. Nothing was kept.`);
       await put(db, "me", j.data.id, now);
       if (!(await get(db, "connected"))) await put(db, "connected", new Date(now).toISOString().replace(/\.\d+Z$/, "Z"), now);
       await put(db, "misses", "0", now);
+      await drop(db, "hold");
       await put(db, "tokens", await seal(env, t), now);
       return back(`Connected as @${j.data.username}. It looks for new tags every two minutes.`);
     } catch (e) { return back(`Not connected. ${String((e && e.message) || e).slice(0, 200)}`); }
