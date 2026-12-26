@@ -198,7 +198,7 @@ function turned(list, fields, { by, tool, sorted }) {
   return { columns: [side, ...columns], over, note, alone: alone === "the NEM" ? "The NEM" : alone, hours: hoursAlone, halves: d.all.length > MOST_ROWS, byState: dimension && !list.some((x) => isPlant(x) || x.interconnector), fields: [...new Set(values.map((v) => v.field))], measures: [...new Set(values.map((v) => (v.x.measure ? measureSaid(v.x) : headOf(v.field))))] };
 }
 
-const FUEL_NAMES = new Set(FUELS.map(([k]) => words(k)));
+const FUEL_NAMES = new Set(FUELS.map(words));
 const lower = (m) => (/^[A-Z]{2}/.test(m) ? m : `${m[0].toLowerCase()}${m.slice(1)}`);
 const brief = (measures, first) => { const said = measures.length > 2 ? (measures.every((m) => FUEL_NAMES.has(m)) ? "generation by fuel" : `${measures.slice(0, 2).map(lower).join(", ")} and more`) : measures.map(lower).join(" and "); return first ? capital(said) : said; };
 
