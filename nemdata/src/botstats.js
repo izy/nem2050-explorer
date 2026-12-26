@@ -2,10 +2,11 @@
 // row, or a scatter of one measure against another. As in botchart.js, the model says what to draw and never gives a number.
 import { BACK, LOAD, edgeOf, hasPumps, linkColour, measureColour, plainFor, textured, unitColour } from "./botcolours.js";
 import { BLUE, BOX, FAR, GREY, H, LINES, REGIONS, T, W, along, f1, frame, lineOf, pair, room, rules, sheet, ticks, twoScales, twoSided } from "./botchart.js";
+import { offered, splitOffers } from "./botoffers.js";
 import { MONTHS, STATES, asObject, capital, clock, figure, headOf, hoursSaid, placesFor, plant, spanSaid, titleOf, unitOf, widthOf, words, wrap } from "./botlabels.js";
 
 export const STATS_CHART = { type: "function", function: { name: "chart_stats",
-  description: "Draw a chart of what interval_stats works out, attached to your reply as a picture: for any measure, share, power station, condition or hours of the day; or a scatter of one measure against another. Give the inputs you'd give interval_stats (use group_by for what goes along the bottom: hour for an average day, each_hour for hours one after another, day, week, month, quarter, year), and which figure to plot. A line or colour for each region, measure or span of hours, six at most; two measures with different units (price and demand, or coal's output and the price) share one chart with a scale on each side, the first measure's on the left. Its answer has the figures too, so you needn't call interval_stats as well. Then call send_reply with one short sentence that gives the main figure.",
+  description: "Draw a chart of what interval_stats works out, attached to your reply as a picture: for any measure, share, power station, condition or hours of the day; or a scatter of one measure against another. Give the inputs you'd give interval_stats (use group_by for what goes along the bottom: hour for an average day, each_hour for hours one after another, day, week, month, quarter, year), and which figure to plot. A line or colour for each region, measure or span of hours, six at most; two measures with different units (price and demand, or coal's output and the price) share one chart with a scale on each side, the first measure's on the left. One more measure than interval_stats has: coal_available (or gas_, hydro_, battery_, wind_ or solar_available), the capacity those units offered, which is MAXAVAIL in their bids added up, by month, quarter or year from July 2009, for a state or the NEM. Its answer has the figures too, so you needn't call interval_stats as well. Then call send_reply with one short sentence that gives the main figure.",
   parameters: { type: "object", required: ["inputs", "kind"], properties: {
     inputs: { type: "object", description: "interval_stats inputs, such as {\"measure\": \"coal share\", \"region\": \"nem\", \"from\": \"2015\", \"to\": \"2026\", \"group_by\": \"year\"}. For a scatter: two measures and one state, such as {\"measure\": \"residual_demand, price\", \"region\": \"nsw\", \"from\": \"2026-07\", \"to\": \"2026-09\", \"days\": \"weekdays\", \"group_by\": \"each_hour\"}: the first goes along the bottom, with a dot for each hour, each day (group_by day) or each 5 minutes (no group_by)." },
     kind: { type: "string", enum: ["bars", "lines", "scatter", "duration"], description: "bars for up to about 40 things to compare; lines for something over time or through the day; scatter for one measure against another; duration for a duration curve (one measure, such as price or demand, highest to lowest, against the share of the time), a line for each state." },
@@ -139,7 +140,15 @@ export async function chartStats(args, call, now = 0) {
   if (!inputs || !["bars", "lines", "scatter", "duration"].includes(args.kind)) return { error: "Give inputs (an object with interval_stats' inputs) and kind (bars, lines, scatter or duration)." };
   if (args.kind === "duration") return duration(args, inputs, call, now);
   if (args.kind === "scatter") return scatter(args, inputs, call, now);
-  const get = async (a) => { const r = await call("interval_stats", a); return (r && r.structuredContent) || JSON.parse(r.content[0].text); };
+  const byMonth = new Map(), { offers, rest, first } = splitOffers(inputs.measure), stats = async (a) => { const r = await call("interval_stats", a); return (r && r.structuredContent) || JSON.parse(r.content[0].text); };
+  // Capacity on offer comes from the units' bids, and the rest from interval_stats: the first asked for stays first.
+  const get = async (a) => {
+    if (!offers.length) return stats(a);
+    const x = await offered(offers, a, call, now, byMonth);
+    if (x.error || !rest.length) return x;
+    const y = await stats({ ...a, measure: rest.join(", ") });
+    return y.error || !y.answer ? y : { ...y, answer: { ...x.answer, ...y.answer, rows: first ? [...x.answer.rows, ...y.answer.rows] : [...y.answer.rows, ...x.answer.rows] } };
+  };
   let b;
   // More hours, days or weeks than one answer holds are asked for a piece at a time.
   const isDate = /^\d{4}-\d{2}-\d{2}$/, ends = [wholeDate(inputs.from), wholeDate(inputs.to || inputs.from, true)], per = { each_hour: 1 / 24, day: 1, week: 7 }[inputs.group_by];
@@ -180,7 +189,7 @@ export async function chartStats(args, call, now = 0) {
   const charts = kinds.map((kind, k) => {
     const mine = rows.filter((x) => fieldOf.has(x.measure) && axisUnit(fieldOf.get(x.measure), x.measure)[0] === kind), differ = differIn(mine).filter((p) => p !== along1), of = (x) => fieldOf.get(x.measure);
     const nameOf = (x) => differ.map((p) => (p === "region" && x.units && (along1 === "station" || differ.includes("station")) ? "" : parts[p](x))).filter(Boolean).join(", "), names = [...new Set(mine.map(nameOf))], only = differ.join();
-    const first = names.map((n) => mine.find((x) => nameOf(x) === n)), paint = first.map((x, i) => (only === "region" ? { up: LINES[REGION[x.region]] } : ownColour(x, fuels) || spare(names[i] || `chart ${k}`)));
+    const first = names.map((n) => mine.find((x) => nameOf(x) === n)), paint = first.map((x, i) => (only === "region" ? { up: LINES[REGION[x.region]] } : (!mine.some((y) => x.measure === `${y.measure}_available`) && ownColour(x, fuels)) || spare(names[i] || `chart ${k}`)));   // on offer beside output: a colour each
     // Of one colour: up to three are told apart by dashes, or stripes for bars. More than that, and colour by fuel would say nothing.
     const alike = paint.map((c) => paint.filter((d) => d.up === c.up).length), colours = paint.map((c, i) => (alike[i] > 3 ? spare(names[i]) : { ...c, dash: paint.slice(0, i).filter((d) => d.up === c.up).length }));
     const val = new Map(mine.map((x) => [`${nameOf(x)}|${flat ? parts[along1](x) : x.period}`, typeof x[of(x)] === "number" ? x[of(x)] : null])), all = [...val.values()].filter((v) => v !== null), top = Math.max(...all.map(Math.abs));
