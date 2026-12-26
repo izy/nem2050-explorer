@@ -4,7 +4,7 @@
 # site's own check of its files passed and is less than a day and a half old.
 # Each alert opens one issue, "Alert: ...", saying what happened and linking the page (the record), and is sent as its own
 # email from alerts@gencost2050.au through the data site; the issue is commented on and closed when the alert clears,
-# with a "Cleared:" email. A run that can't make its checks fails, which emails too.
+# with a "Fixed:" email. A run that can't make its checks fails, which emails too.
 #
 # Started every 10 minutes by the Cloudflare timer in the site's Worker (worker/index.js, wrangler.jsonc), because
 # GitHub's own schedules don't start in this repository; the schedule below stays in case they do. No secrets: the

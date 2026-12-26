@@ -12,7 +12,8 @@ file a year instead of hundreds of day files. Built from the data site's own fil
       $300, or at the market price cap in force, AEMO's MARKET_PRICE_THRESHOLDS); output_intervals, the
       intervals with output figures, and mwh: the energy from each fuel over those intervals, charging
       (batteries charging and pumped hydro pumping, as a positive number) and net_imports (below zero: sent
-      out); rooftop, rooftop solar's energy where AEMO's estimate covers the whole day.
+      out); rooftop, rooftop solar's energy where AEMO's estimate covers the whole day. rooftop_first_published lists the
+      days whose estimate is as AEMO first published it, until its monthly archive has them.
   summary/revenue/<region>/<year>.json, a value per day from the day files: each fuel's market revenue (its output over each
     interval, the average of the readings at its start and end, times the price the market settled at) and the energy it came with, and what charging and pumping paid.
   summary/link/<interconnector>/<year>.json, a value per day from link/<interconnector>/<day>.json (from July 2009),
@@ -48,12 +49,14 @@ METHOD = (
     "(AEMO's QED counts the second), from the price files, counted before rounding; above_300, at_cap: those above $300, and "
     "at the market price cap in force. output_intervals: intervals with output figures; mwh: energy from each fuel and "
     "charging (batteries charging and pumped hydro pumping, positive) over those intervals, net_imports (below zero: sent "
-    "out) over every interval, and rooftop (rooftop solar) over the half-hours with AEMO's estimate. On a day with gaps in "
+    "out) over every interval, and rooftop (rooftop solar) over the half-hours with AEMO's estimate; for the days in rooftop_first_published it is the "
+    "estimate as AEMO first published it, which its monthly archive replaces about three weeks after the month ends. On a day with gaps in "
     "AEMO's records each figure counts the intervals it has (the MCP server's day_on_the_grid does the same; the grid page's "
     "shares are of the intervals with both unit output and rooftop solar); AEMO's gaps are listed in index.json. Output is AEMO's "
     "reading at the start of each 5-minute interval. Null: no "
     "figure for that day.")
 MWH_KEYS = (*build.GROUPS, "charging", "net_imports", "rooftop")
+ROOF_FIRST = "rooftop_first_published"   # the days whose rooftop solar is AEMO's estimate as first published
 LINK_SOURCE = "AEMO NEMWEB: DISPATCHINTERCONNECTORRES, DISPATCHPRICE"
 LINK_METHOD = (
     "A value per day for each interconnector, from the data site's link files (from July 2009), counted as the MCP server's "
@@ -138,15 +141,17 @@ def day_figures(d: dict, caps: list) -> dict:
     nets = [v for v in d["net_imports"] if v is not None]
     dem = [v for v in d["demand"] if v is not None]
     rf = d.get("rooftop_solar")
-    # Not yet a day whose rooftop solar is as first published: the days before it in its month have none until AEMO's monthly
-    # archive, and a month's total with only some of its days in it would mislead. The day's own page and files have it.
-    halves = [v for v in (rf.get("mw") or []) if v is not None] if rf and not rf.get("first_published") else []
+    # As first published, half hour by half hour, until AEMO's monthly archive has the month: only a day with all 48 of them.
+    halves = [v for v in (rf.get("mw") or []) if v is not None] if rf else []
+    early = bool(rf and rf.get("first_published"))
+    if early and len(halves) < 48:
+        halves = []
     roof = sum(halves) / 2 if halves else None  # the half-hours with AEMO's estimate (all 48 but on a listed gap day)
     return {"demand_avg": round(sum(dem) / len(dem), 1) if dem else None, "demand_max": round(max(dem), 1) if dem else None,
             "demand_mwh": round(sum(dem) / 12) if dem else None, "intervals": n, "_below_0_day": neg, "above_300": high, "at_cap": at_cap,
             "output_intervals": nout, **{f"mwh.{k}": (round(v) if nout else None) for k, v in mwh.items() if k != "net_imports"},
             "mwh.net_imports": round(sum(nets) / 12) if nets else None,
-            "mwh.rooftop": round(roof) if roof is not None else None}
+            "mwh.rooftop": round(roof) if roof is not None else None, "_roof_first": early and roof is not None}
 
 
 SPIKE_METHOD = ("Every day of the year with a 5-minute price above $300/MWh, from the region's day files (AEMO's pricing run, as the "
@@ -228,10 +233,11 @@ COUNT_COLS = {"below_0", "at_or_below_0", "price_energy"}
 def region_year(days: dict[str, dict], prices: dict[str, dict], caps: list) -> dict:
     """{dates, column: [value per date], mwh: {key: [...]}} from a year's day files ({date: file}) and price files ({month: file})."""
     by: dict[str, dict] = {}
+    first: list[str] = []   # days whose rooftop solar is as first published
     for m, pf in prices.items():
-        first = date.fromisoformat(pf["first_day"])
+        start = date.fromisoformat(pf["first_day"])
         for i in range(pf.get("days") or len(pf.get("avg5") or [])):
-            row = by.setdefault((first + timedelta(days=i)).isoformat(), {})
+            row = by.setdefault((start + timedelta(days=i)).isoformat(), {})
             for col, key in PRICE_COLS:
                 vals = pf.get(key) or []
                 v = vals[i] if i < len(vals) else None
@@ -242,12 +248,14 @@ def region_year(days: dict[str, dict], prices: dict[str, dict], caps: list) -> d
         # Below $0 from the price files (counted on prices before rounding); from the day file only where a price
         # file predates that count.
         day_count = row.pop("_below_0_day")
+        if row.pop("_roof_first"):
+            first.append(day)
         if row.get("below_0") is None:
             row["below_0"] = day_count
     dates = sorted(d for d, row in by.items() if any(v is not None for v in row.values()))
     col = lambda k: [by[d].get(k) for d in dates]  # noqa: E731
     return {"dates": dates, **{c: col(c) for c, _ in PRICE_COLS}, **{c: col(c) for c in DAY_COLS},
-            "mwh": {k: col(f"mwh.{k}") for k in MWH_KEYS}}
+            "mwh": {k: col(f"mwh.{k}") for k in MWH_KEYS}, ROOF_FIRST: sorted(first)}
 
 
 def cents(v: float) -> int:
@@ -367,6 +375,9 @@ def replace_days(old: dict | None, new: dict, days: set[str]) -> dict:
     (the same shape, for those days alone), in date order; everything else comes from `new`."""
     if not old:
         return new
+    if ROOF_FIRST in new:   # its own list of days, not one that runs along dates
+        firsts = sorted({d for d in old.get(ROOF_FIRST) or [] if d not in days} | set(new[ROOF_FIRST]))
+        return {**replace_days({k: v for k, v in old.items() if k != ROOF_FIRST}, {k: v for k, v in new.items() if k != ROOF_FIRST}, days), ROOF_FIRST: firsts}
     keep = [i for i, d in enumerate(old["dates"]) if d not in days]
     rows = sorted([(old["dates"][i], 0, i) for i in keep] + [(d, 1, i) for i, d in enumerate(new["dates"])])
 
@@ -421,6 +432,13 @@ def update_days(read_bucket, site_bucket, store_dir: str, days: list[str], now: 
                                 new[c][i] = old[c][at[d]]
                         for k in MWH_KEYS:
                             new["mwh"][k][i] = old["mwh"][k][at[d]]
+                        if d in (old.get(ROOF_FIRST) or []):
+                            new[ROOF_FIRST].append(d)
+                        elif new["mwh"]["rooftop"][i] is None and d >= build.ROOFTOP_FROM and (f := read(f"day/{short}/{d}.json")):
+                            got = day_figures(f, caps)   # its estimate has come since
+                            new["mwh"]["rooftop"][i] = got["mwh.rooftop"]
+                            new[ROOF_FIRST] += [d] if got["_roof_first"] else []
+                    new[ROOF_FIRST].sort()
                 put(key, {**head, "caps": [[c.date().isoformat(), v] for c, v in caps],
                           "units": "$/MWh for prices, MW for demand, MWh for energy, counts of 5-minute intervals",
                           **replace_days(old, new, set(new["dates"])), "method": METHOD, "source": SOURCE, **foot})

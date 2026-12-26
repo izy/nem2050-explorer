@@ -77,14 +77,14 @@ const line = (v, n) => String(v == null ? "" : v).replace(/[\r\n]+/g, " ").trim(
 // The email for an alert: { subject, text }. dev marks the development site's test.
 export function message(a, { dev = false, now = Date.now() } = {}) {
   const title = line(a.title, 150), issue = Number.isInteger(a.issue) ? a.issue : null;
-  const subject = a.state === "cleared" ? `Cleared: ${title}`
+  const subject = a.state === "cleared" ? `Fixed: gencost2050.au: "${title}" is over`
     : a.state === "test" ? `TEST ALERT${dev ? " (development site)" : ""}: gencost2050.au: ${title}`
     : `ALERT: gencost2050.au: ${title}`;
   const when = nemWords(now);
   const blocks = [
     [a.state === "test" ? "This is a test of the alert email. Nothing is wrong." : ""],
-    [a.state === "cleared" ? `Cleared: ${title}.` : `What's wrong: ${title}.`, line(a.text, 1000)],
-    [`${a.state === "cleared" ? "Cleared" : "When"}: ${when}.`, a.page ? `Look: ${line(a.page, 300)}` : "",
+    [a.state === "cleared" ? `It's fixed, and there's nothing to do. This was the fault: ${title}.` : `What's wrong: ${title}.`, line(a.text, 1000)],
+    [`${a.state === "cleared" ? "Fixed at" : "When"}: ${when}.`, a.page ? `Look: ${line(a.page, 300)}` : "",
       issue ? `GitHub issue #${issue}: ${line(a.issue_url, 300) || `https://github.com/${REPO}/issues/${issue}`}` : ""],
     [a.own ? "Sent by nemdata.gencost2050.au itself, not the outside check." : "Sent by the outside check (the monitor workflow) through nemdata.gencost2050.au."],
   ];

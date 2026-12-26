@@ -99,46 +99,72 @@
       <li><strong>Units:</strong> coal, gas and hydro, wind farms, solar farms, batteries and loads that bid.</li>
       <li><strong>Limits:</strong> 1,200 requests a minute from each address, and 120 a minute in each conversation.</li>
     </ul>
+    <p>The tools, and the dates each covers. "Now" is a few minutes ago.</p>
+    <h3 class="toolgroup">Start here</h3>
     <ul class="toollist">
       <li><code>whats_available</code>: what's on hand, and how far back.</li>
-      <li><code>records</code>: each state's highs and lows, and the whole NEM's: when each was set, the one before it and how often it was broken.</li>
-      <li><code>prices</code>: prices for any period, one region or all five, every 5 minutes; daily or monthly figures on request, with the whole NEM too. Before GST.</li>
-      <li><code>price_spikes</code>: every 5-minute price above a level you choose, for any period, one region or all five.</li>
-      <li><code>prices_in_todays_dollars</code>: past prices adjusted for inflation, by year, quarter or month, from July 2009.</li>
-      <li><code>price_spike_detail</code>: what else was happening around a price spike: demand, output by fuel, flows, network limits, who set the price and rebids. It doesn't say what caused it.</li>
-      <li><code>day_on_the_grid</code>: a day's output by fuel, demand and prices, every 5 minutes.</li>
-      <li><code>fuel_mix</code>: output by fuel for any period, one region or all five, every 5 minutes; daily or monthly figures on request.</li>
-      <li><code>fuel_types</code>: output with black and brown coal apart, gas by the kind of plant, and diesel on its own, every 5 minutes, daily or monthly.</li>
-      <li><code>curtailment</code>: how much wind and solar farm output was curtailed, every 5 minutes, by day, by month or as an average day, from June 2014.</li>
-      <li><code>fuel_revenue</code>: estimated energy market revenue by fuel for any period, one region or all five, every 5 minutes; daily or monthly figures on request.</li>
-      <li><code>emissions</code>: estimated emissions from power stations for any period, one region or all five, every 5 minutes; daily or monthly figures on request.</li>
-      <li><code>emissions_of_power_used</code>: estimated emissions of the power each state used, counting what came in from other states and leaving out what went to them.</li>
-      <li><code>power_flows</code>: a day's flow between two regions, every 5 minutes.</li>
-      <li><code>interconnector_flows</code>: flows for any period, one interconnector or all, every 5 minutes; daily or monthly figures on request.</li>
+    </ul>
+    <h3 class="toolgroup">Prices</h3>
+    <ul class="toollist">
+      <li><code>prices</code>: prices for any period, one region or all five, every 5 minutes; daily or monthly figures on request, with the whole NEM too. Before GST. <span class="when">July 2009 to now.</span></li>
+      <li><code>price_spikes</code>: every 5-minute price above a level you choose, for any period, one region or all five. <span class="when">July 2009 to now.</span></li>
+      <li><code>price_spike_detail</code>: what else was happening around a price spike: demand, output by fuel, flows, network limits, who set the price and rebids. It doesn't say what caused it. <span class="when">November 2010 to now.</span></li>
+      <li><code>who_set_the_price</code>: which units set the price, every 5 minutes, over any months; counts by fuel, unit and company on request. <span class="when">July 2009 to the newest month AEMO has published, 2 to 6 weeks after it ends.</span></li>
+      <li><code>prices_in_todays_dollars</code>: past prices adjusted for inflation, by year, quarter or month. <span class="when">July 2009 to the newest complete day.</span></li>
+      <li><code>price_forecast</code>: AEMO's own forecast of price, demand and rooftop solar, every half hour, one region or all five. <span class="when">The next 16 to 40 hours.</span></li>
+      <li><code>forecast_record</code>: AEMO's past forecasts of price and demand, 1 to 24 hours ahead, beside what happened. <span class="when">December 2024 to the newest month in AEMO's archive.</span></li>
+      <li><code>frequency_prices</code>: the prices of the ten frequency services, every 5 minutes; by day or month on request. <span class="when">July 2009 to now; the 1 second services from August 2024.</span></li>
+    </ul>
+    <h3 class="toolgroup">Output, demand and the weather</h3>
+    <ul class="toollist">
+      <li><code>day_on_the_grid</code>: a day's output by fuel, demand and prices, every 5 minutes. <span class="when">November 2010 to now.</span></li>
+      <li><code>fuel_mix</code>: output by fuel for any period, one region or all five, every 5 minutes; daily or monthly figures on request. <span class="when">November 2010 to now.</span></li>
+      <li><code>fuel_types</code>: output with black and brown coal apart, gas by the kind of plant, and diesel on its own, every 5 minutes, daily or monthly. <span class="when">November 2010 to the newest complete day.</span></li>
+      <li><code>unit_output</code>: AEMO's measured output of any unit or station, every 5 minutes; a row a day on request. <span class="when">November 2010 to now.</span></li>
+      <li><code>interval_stats</code>: averages, totals and counts over any hours, days or months, or only when something else was true (such as a price below zero), with the sums done for you. <span class="when">November 2010 to now.</span></li>
+      <li><code>batteries</code>: when each battery charged and sold, at what prices, and estimates of what it made in the energy market and from the frequency services. <span class="when">November 2017 to now.</span></li>
+      <li><code>curtailment</code>: how much wind and solar farm output was curtailed, every 5 minutes, by day, by month or as an average day. <span class="when">June 2014 to the newest complete day.</span></li>
+      <li><code>records</code>: each state's highs and lows, and the whole NEM's: when each was set, the one before it and how often it was broken. <span class="when">Prices since July 2009, demand and output since November 2010, rooftop solar since August 2016.</span></li>
+      <li><code>temperature</code>: hourly temperature in or near each state's capital beside demand, price and rooftop solar, and how demand differs between cool and hot days. A weather model's estimates; <a href="https://open-meteo.com/">weather data by Open-Meteo.com</a>. <span class="when">July 2009 to about six days ago.</span></li>
+    </ul>
+    <h3 class="toolgroup">Bids and rebids</h3>
+    <ul class="toollist">
+      <li><code>unit_bids</code>: a unit's bids on a day, every 5 minutes. <span class="when">July 2009 to the newest complete day.</span></li>
+      <li><code>bid_stack</code>: a region's offers sorted by price, with what was dispatched, every 5 minutes. <span class="when">July 2009 to the newest complete day.</span></li>
+      <li><code>bid_changes</code>: what changed in the final bids between two days, by company, unit or fuel. <span class="when">July 2009 to the newest complete day.</span></li>
+      <li><code>rebids</code>: every bid and rebid lodged for a day, with the company's stated reason. Each new day's arrive by about 7 am the next morning. <span class="when">July 2009 to yesterday, except 20 October 2025 and 1 to 21 December 2026.</span></li>
+      <li><code>unit_history</code>: one unit or a station over days or months, every 5 minutes; daily or monthly totals on request. <span class="when">July 2009 to the newest complete day.</span></li>
+      <li><code>rank_units</code>: every unit ranked by output, capacity, offers below $0 and more, over a month or up to a year. <span class="when">July 2009 to the newest complete day.</span></li>
+    </ul>
+    <h3 class="toolgroup">Earnings</h3>
+    <ul class="toollist">
+      <li><code>fuel_revenue</code>: estimated energy market revenue by fuel for any period, one region or all five, every 5 minutes; daily or monthly figures on request. <span class="when">November 2010 to the newest complete day.</span></li>
+      <li><code>frequency_earnings</code>: what batteries, power stations and demand response earned from the ten frequency services, estimated by service. <span class="when">July 2009 to about two days ago.</span></li>
+    </ul>
+    <h3 class="toolgroup">Emissions</h3>
+    <ul class="toollist">
+      <li><code>emissions</code>: estimated emissions from power stations for any period, one region or all five, every 5 minutes; daily or monthly figures on request. <span class="when">December 2010 to the newest complete day.</span></li>
+      <li><code>emissions_of_power_used</code>: estimated emissions of the power each state used, counting what came in from other states and leaving out what went to them. <span class="when">December 2010 to the newest complete day.</span></li>
+    </ul>
+    <h3 class="toolgroup">Lines and limits</h3>
+    <ul class="toollist">
+      <li><code>interconnector_flows</code>: flows for any period, one interconnector or all, every 5 minutes; daily or monthly figures on request. <span class="when">July 2009 to now.</span></li>
+      <li><code>power_flows</code>: a day's flow between two regions, every 5 minutes. <span class="when">July 2009 to now.</span></li>
+      <li><code>network_limits</code>: which limits on the grid were binding, every 5 minutes, or how often each bound over whole months. <span class="when">July 2009 to now.</span></li>
+    </ul>
+    <h3 class="toolgroup">Power stations</h3>
+    <ul class="toollist">
       <li><code>search</code>: find a unit, station or company, or list a region's units.</li>
-      <li><code>unit_bids</code>: a unit's bids on a day, every 5 minutes.</li>
-      <li><code>unit_output</code>: AEMO's measured output of any unit or station, every 5 minutes, from November 2010 to a few minutes ago; a row a day on request.</li>
-      <li><code>batteries</code>: when each battery charged and sold, at what prices, and estimates of what it made in the energy market and from the frequency services.</li>
-      <li><code>frequency_prices</code>: the prices of the ten frequency services, every 5 minutes, from July 2009 to a few minutes ago; by day or month on request.</li>
-      <li><code>frequency_earnings</code>: what batteries, power stations and demand response earned from the ten frequency services, estimated by service, from July 2009.</li>
-      <li><code>interval_stats</code>: averages, totals and counts over any hours, days or months, or only when something else was true (such as a price below zero), with the sums done for you, from November 2010.</li>
-      <li><code>sudden_stops</code>: when coal units went from a good output to nothing within ten minutes, how much was lost and how long until they ran again, from November 2010.</li>
-      <li><code>loss_factors</code>: each unit's marginal loss factor by financial year, and which rose or fell most, from 2009-10.</li>
-      <li><code>planned_outages</code>: which units are out or will be, and when each is due back, as generators have told AEMO, for about three years ahead. Plans change.</li>
-      <li><code>network_limits</code>: which limits on the grid were binding, every 5 minutes, from July 2009 to a few minutes ago, or how often each bound over whole months.</li>
-      <li><code>price_forecast</code>: AEMO's own forecast of price, demand and rooftop solar, every half hour for the next 16 to 40 hours, one region or all five.</li>
-      <li><code>forecast_record</code>: AEMO's past forecasts of price and demand, 1 to 24 hours ahead, beside what happened, from December 2024.</li>
-      <li><code>market_notices</code>: AEMO's notices to the market, in full, a few minutes after each.</li>
-      <li><code>rebids</code>: every bid and rebid lodged for a day, with the company's stated reason. From July 2009, except 20 October 2025 and 1 to 21 December 2026; each new day's by about 7 am the next morning.</li>
-      <li><code>bid_changes</code>: what changed in the final bids between two days, by company, unit or fuel.</li>
-      <li><code>unit_history</code>: one unit or a station over days or months, every 5 minutes; daily or monthly totals on request.</li>
-      <li><code>rank_units</code>: every unit ranked by output, capacity, offers below $0 and more, over a month or up to a year.</li>
-      <li><code>bid_stack</code>: a region's offers sorted by price, with what was dispatched, every 5 minutes.</li>
-      <li><code>who_set_the_price</code>: which units set the price, every 5 minutes, over any months; counts by fuel, unit and company on request.</li>
-      <li><code>temperature</code>: hourly temperature in or near each state's capital beside demand, price and rooftop solar, and how demand differs between cool and hot days. A weather model's estimates, about six days behind; <a href="https://open-meteo.com/">weather data by Open-Meteo.com</a>.</li>
-      <li><code>whats_been_built</code>: capacity added each year.</li>
-      <li><code>projects_and_closures</code>: which power stations and batteries are expected to close and when, and which new projects are committed, anticipated or only announced, from AEMO's lists.</li>
-      <li><code>model_2050</code>: what a 2050 grid would cost with CSIRO's assumptions changed, the same answer as the Try it page.</li>
+      <li><code>planned_outages</code>: which units are out or will be, and when each is due back, as generators have told AEMO. Plans change. <span class="when">Tomorrow to about three years ahead; coal units off now.</span></li>
+      <li><code>sudden_stops</code>: when coal units went from a good output to nothing within ten minutes, how much was lost and how long until they ran again. <span class="when">November 2010 to yesterday.</span></li>
+      <li><code>loss_factors</code>: each unit's marginal loss factor by financial year, and which rose or fell most. <span class="when">2009-10 to this financial year.</span></li>
+      <li><code>whats_been_built</code>: capacity added each year. <span class="when">2011 to now.</span></li>
+      <li><code>projects_and_closures</code>: which power stations and batteries are expected to close and when, and which new projects are committed, anticipated or only announced, from AEMO's lists. <span class="when">AEMO's newest lists.</span></li>
+    </ul>
+    <h3 class="toolgroup">Notices and 2050</h3>
+    <ul class="toollist">
+      <li><code>market_notices</code>: AEMO's notices to the market, in full, a few minutes after each. <span class="when">22 December 2026 to now.</span></li>
+      <li><code>model_2050</code>: what a 2050 grid would cost with CSIRO's assumptions changed, the same answer as the Try it page. <span class="when">2050.</span></li>
     </ul>
     <h3 class="now-h2" id="ai-changes">Changes that can break an older client</h3>
     <ul class="plainlist">
