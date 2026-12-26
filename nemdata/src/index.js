@@ -39,6 +39,7 @@
 
 import { isDev, devRobots, markDev, devBucket } from "./dev.js";
 import { BOT_TRY_PATH, serveBotTry } from "./bot.js";
+import { TRY_PATH, serveTryPage } from "./trypage.js";
 import { serveX, X_CRON, X_PATH, xbot } from "./xbot.js";
 import { CREDIT, SOURCE_NOTE, tick, serveNow } from "./live.js";
 import { COLLECT_CRON, collect, collectAlerts, collectHealth } from "./collect.js";
@@ -350,6 +351,7 @@ async function handle(request, env, ctx, started) {
     if (pathname === "/robots.txt") return devRobots();
     if (route === "admin") return markDev(new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } }));
     env = { ...env, SITE: devBucket(env.SITE, env.SITE_DEV) };
+    if (pathname.startsWith(TRY_PATH)) return markDev(await serveTryPage(request, env, ctx, started));   // a private page to try the bot on: neither counted nor logged
     if (pathname === BOT_TRY_PATH) return markDev(await serveBotTry(request, env, ctx, started));   // a trial; production has no such address
   }
   let res;

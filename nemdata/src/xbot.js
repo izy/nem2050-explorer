@@ -244,7 +244,7 @@ async function collect(env, now) {
 }
 
 // ---- What was said before ----
-const inQuotes = (text, most) => `"${cutMiddle(bare(text), most).replace(/["\u201c\u201d]/g, "'")}"`;
+export const inQuotes = (text, most) => `"${cutMiddle(bare(text), most).replace(/["\u201c\u201d]/g, "'")}"`;
 async function before(db, row) {
   const about = new Set((row.about || "").split(" ")), said = [], theirs = [];
   const past = (((await db.prepare("SELECT username, question, reply FROM xbot_posts WHERE conversation = ?1 AND status = 'sent' AND id <> ?2 ORDER BY at DESC, id DESC LIMIT 3").bind(row.conversation, row.id).all()) || {}).results || []).reverse();
