@@ -37,6 +37,16 @@ const monthly = (years) => async (n, a) => ({ structuredContent: { answer: { fro
 const apart = (years, more = {}) => chartStats({ kind: "lines", years_apart: true, inputs: { measure: "wind", region: "nsw", from: "2010-11", to: "2026-12", group_by: "month", ...more } }, monthly(years), now), seventeen = Array.from({ length: 17 }, (_, i) => 2010 + i);
 const wide = await apart(seventeen), few = await apart([2024, 2025, 2026]);
 out.years17 = { lines: (wide.chart.svg.match(/<path[^>]*fill="none"/g) || []).length, svg: wide.chart.svg, years: wide.answer.years }; out.years3 = few.chart.svg; out.yearsWrong = [await apart([2026]), await apart(seventeen, { group_by: "quarter" })].map((x) => x.error);
+// Dots on a line for the coal units that stopped suddenly.
+const weeks = ["2025-12-29", "2026-01-05", "2026-01-12"], hours = Array.from({ length: 24 }, (_, i) => `2026-01-05 ${String(i).padStart(2, "0")}:00-${String(i + 1).padStart(2, "0")}:00`), wanted = [];
+const stopping = async (n, a) => {
+  if (n === "sudden_stops") { wanted.push(a); return { structuredContent: { answer: { to: "2026-01-18", what: "coal units that stopped", not_counted: "trips from low output", stops: 3, by_station: [{ station: "Callide", stops: 3, hours_off: 5 }], list: ["2026-01-05 14:00", "2026-01-04 24:00", "2026-01-11 03:05"].map((last_reading_before) => ({ region: "Queensland", last_reading_before })) } } }; }
+  const regions = String(a.region).split(","), rows = a.group_by === "none" ? [] : regions.flatMap((r) => (a.group_by === "week" ? weeks.map((w) => `week from ${w}`) : a.group_by === "hour" ? ["00:00-01:00", "01:00-02:00"] : hours).map((period) => ({ region: r.trim() === "qld" ? "Queensland" : "Victoria", measure: "price", period, average_price: 50 })));
+  return { structuredContent: { answer: { from: "2026-01-01", to: "2026-01-18", group_by: a.group_by, rows } } };
+};
+const stopChart = (group_by, mark_stops, region = "qld") => chartStats({ kind: "lines", mark_stops, inputs: { measure: "price", region, from: "2026-01-01", to: "2026-01-18", group_by } }, stopping, now), dotsIn = (x) => (x.chart.svg.match(/<circle[^>]*#ff5a52/g) || []).map((c) => /cx="([\d.]+)"/.exec(c)[1]);
+const byWeek = await stopChart("week", "qld"), byHour = await stopChart("each_hour", "Callide"), noDay = await stopChart("hour", "all"), twoLines = await stopChart("week", "all", "qld, vic");
+out.stops = { week: dotsIn(byWeek), hour: dotsIn(byHour), said: byWeek.answer, key: byWeek.chart.svg.includes("Each dot: a coal unit stopping suddenly"), wrong: [noDay.error, twoLines.error], asked: wanted.map((a) => [a.region || null, a.station || null, a.from, a.to]) };
 console.log(JSON.stringify(out));
 """
 
@@ -87,6 +97,17 @@ class Offers(unittest.TestCase):
         one, quarters = self.out["yearsWrong"]
         self.assertIn("one year", one)
         self.assertIn("group_by month", quarters)
+
+    def test_dots_for_sudden_stops(self):
+        stops = self.out["stops"]
+        self.assertEqual((len(stops["week"]), len(set(stops["week"]))), (3, 2), "midnight at the end of Sunday is in the week before")
+        self.assertEqual(len(stops["hour"]), 1, "14:00 is in the hour to it, and the other two are on other days")
+        self.assertTrue(stops["key"])
+        self.assertEqual((stops["said"]["stops_marked"], stops["said"]["stops_by_station"], stops["said"]["stops_not_counted"]), (3, [{"station": "Callide", "stops": 3}], "trips from low output"))
+        hour_of_day, two = stops["wrong"]
+        self.assertIn("group_by each_hour", hour_of_day)
+        self.assertIn("one line", two)
+        self.assertEqual(stops["asked"][:2], [["qld", None, "2026-01-01", "2026-01-18"], [None, "Callide", "2026-01-01", "2026-01-18"]])
 
     def test_one_figure(self):
         self.assertEqual(self.out["single"], [False, "none drawn: it is a single figure", 450])
