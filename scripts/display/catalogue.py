@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "nemdata" / "public" / "developers.html"
 PAGES = (PAGE,)  # What we publish points here for the files
 START, END = "<!-- catalogue: written by scripts/display/catalogue.py; edit it there -->", "<!-- /catalogue -->"
-VERSION = "1.22.0"
+VERSION = "1.23.0"
 # Date, version, what changed and why. Additions are listed here; a removal is announced a month ahead.
 CHANGELOG = [
     ("2026-12-19", "1.0.0", "First listed version: the files the data site's pages use, their names and fields."),
@@ -45,6 +45,7 @@ CHANGELOG = [
     ("2026-12-23", "1.20.0", "/data/live/forecast/<region>.json gained rooftop_solar: AEMO's forecast of rooftop solar for each half hour, with the time AEMO made it."),
     ("2026-12-23", "1.21.0", "Added /data/units/output/<region>/<date>.json and /data/units/output/month/<region>/<month>.json: every unit's measured output from November 2010; and /data/frequency/<region>/<month>.json and <year>.json: the prices of the ten frequency services from July 2009. /data/constraints/<day>.json now covers every day from July 2009."),
     ("2026-12-24", "1.22.0", "Added /data/summary/used/<year>.json: estimated emissions of the power each state used, power from other states counted, each day from December 2010."),
+    ("2026-12-26", "1.23.0", "Added /data/services/<year>.json and /data/services/days/<region>/<year>.json: what each unit was enabled for in each of the ten frequency services and about what it earned, from July 2009."),
 ]
 DAILY = "Daily, by about 5:30 am NEM time (this month and last)"
 LIVE = "Every 5 minutes"
@@ -143,6 +144,14 @@ FILES = [
     ("What's built", "/data/ask/fleet.json", "/data/ask/fleet.json", "Each region's wind and solar capacity over time.", "fleet (region, kind: [date, MW])", "2011", MONTHLY, "10 KB", True),
     ("Held", "/data/ask/region/<region>/<year>.json", "/data/ask/region/sa/2025.json", "The question box's tables. Not published while it is on hold.", "–", "–", "–", "–", False),
     ("Held", "/data/ask/link/<interconnector>/<year>.json", "/data/ask/link/v-sa/2025.json", "The question box's interconnector tables. Not published while it is on hold.", "–", "–", "–", "–", False),
+    ("Held", "/data/fives/<region>/<series>/<year>.json", "/data/fives/sa/price/2026.json", "A year of one 5-minute figure, for the MCP server's interval_stats. Not listed until its tool is live.", "–", "–", "–", "–", False),
+    ("Held", "/data/fives/unit/<unit>/<month>.json", "/data/fives/unit/er01/2026-11.json", "A month of one unit's 5-minute output, for the same tool. Not listed until its tool is live.", "–", "–", "–", "–", False),
+    ("Held", "/data/stops/<year>.json", "/data/stops/2026.json", "Coal units' sudden stops, for the MCP server's sudden_stops. Not listed until its tool is live.", "–", "–", "–", "–", False),
+    ("Held", "/data/outages/planned.json", "/data/outages/planned.json", "What generators have told AEMO about the months ahead, for the MCP server's planned_outages. Not listed until its tool is live.", "–", "–", "–", "–", False),
+    ("Held", "/data/losses/factors.json", "/data/losses/factors.json", "Marginal loss factors, for the MCP server's loss_factors. Not listed until its tool is live.", "–", "–", "–", "–", False),
+    ("Held", "/data/limits/<month>.json", "/data/limits/2026-11.json", "How often each limit bound in a month, for the MCP server's network_limits. Not listed until it is live.", "–", "–", "–", "–", False),
+    ("Held", "/data/farms/<month>.json", "/data/farms/2026-11.json", "Each wind and solar farm's curtailment by day, for the MCP server's curtailment. Not listed until it is live.", "–", "–", "–", "–", False),
+    ("Held", "/data/opdemand/<region>/<year>.json", "/data/opdemand/vic/2026.json", "AEMO's operational demand, for the MCP server's interval_stats. Not listed until its tool is live.", "–", "–", "–", "–", False),
     ("Held", "/data/ask/index.json", "/data/ask/index.json", "The question box's list. Not published while it is on hold.", "–", "–", "–", "–", False),
     ("Each unit's output", "/data/units/output/<region>/<date>.json", "/data/units/output/sa/2026-11-18.json", "Every unit's measured output on a past day, every 5 minutes, from AEMO's records.",
      "units: unit → MW per 5-minute interval, one decimal, null where there is no reading; about: unit → fuel, kind, station; label; note (where AEMO's records lack part of the day, or the figures are early); provisional (early days only)", "1 November 2010", MORNING, "160 KB", True),
@@ -152,8 +161,8 @@ FILES = [
      "prices (service: $/MW for an hour of the service, a figure each 5 minutes from first_interval_ending)", "July 2009", MORNING, "500 KB", True),
     ("Prices", "/data/frequency/<region>/<year>.json", "/data/frequency/sa/2026.json", "The same by day.", "dates; average, highest and held (5-minute prices on hand), by service", "July 2009", MORNING, "70 KB", True),
     ("Each unit's output", "/data/services/<year>.json", "/data/services/2026.json", "What each unit was enabled for in each of the ten frequency services, and about what it earned, by month.",
-     "units: region, station, company, fuel, type, mw (average MW enabled) and paid ($) by service, one figure a month; months; days; estimates, before each company's share of the costs", "July 2009 (the 1 second services' earnings from August 2024)", MORNING, "180 KB", False),
-    ("Each unit's output", "/data/services/days/<region>/<year>.json", "/data/services/days/sa/2026.json", "Each unit's estimated earnings from the frequency services, by day.", "dates; units: $ a day, all ten services together", "July 2009", MORNING, "40 KB", False),
+     "units: region, station, company, fuel, type, mw (average MW enabled) and paid ($) by service, one figure a month; months; days; estimates, before each company's share of the costs", "July 2009 (the 1 second services' earnings from August 2024)", MORNING, "180 KB", True),
+    ("Each unit's output", "/data/services/days/<region>/<year>.json", "/data/services/days/sa/2026.json", "Each unit's estimated earnings from the frequency services, by day.", "dates; units: $ a day, all ten services together", "July 2009", MORNING, "40 KB", True),
     # Listed (True) once each one's figures are in and its tool is live (scripts/display/more/).
     ("Records", "/data/records/<region>.json", "/data/records/sa.json", "A state's record highs and lows, with when each was set and the one before it; the NSW file also has the whole NEM's.",
      "to; years; records (value, date, time, since, to, previous, broken by year); steps (each time a single-interval record was broken); in nsw.json, nem and nem_steps", "July 2009", MORNING, "35 KB", True),
@@ -176,14 +185,6 @@ FILES = [
     ("Images", "/data/img/day/latest.png", "/data/img/day/latest.png", "The newest day's output by fuel, as an image for sharing.", "1200 by 630 pixels", "–", EACH_DAY, "100 KB", True),
     ("Images", "/data/img/setters/latest.png", "/data/img/setters/latest.png", "Who set the price in the newest month, as an image for sharing.", "1200 by 630 pixels", "–", MONTHLY, "100 KB", True),
     ("Images", "/data/img/setters/<month>.png", "/data/img/setters/2015-06.png", "The same for any month.", "1200 by 630 pixels", "July 2009", MONTHLY, "100 KB", True),
-    ("Held", "/data/fives/<region>/<series>/<year>.json", "/data/fives/sa/price/2026.json", "A year of one 5-minute figure, for the MCP server's interval_stats. Not listed until its tool is live.", "–", "–", "–", "–", False),
-    ("Held", "/data/fives/unit/<unit>/<month>.json", "/data/fives/unit/er01/2026-11.json", "A month of one unit's 5-minute output, for the same tool. Not listed until its tool is live.", "–", "–", "–", "–", False),
-    ("Held", "/data/stops/<year>.json", "/data/stops/2026.json", "Coal units' sudden stops, for the MCP server's sudden_stops. Not listed until its tool is live.", "–", "–", "–", "–", False),
-    ("Held", "/data/outages/planned.json", "/data/outages/planned.json", "What generators have told AEMO about the months ahead, for the MCP server's planned_outages. Not listed until its tool is live.", "–", "–", "–", "–", False),
-    ("Held", "/data/losses/factors.json", "/data/losses/factors.json", "Marginal loss factors, for the MCP server's loss_factors. Not listed until its tool is live.", "–", "–", "–", "–", False),
-    ("Held", "/data/limits/<month>.json", "/data/limits/2026-11.json", "How often each limit bound in a month, for the MCP server's network_limits. Not listed until it is live.", "–", "–", "–", "–", False),
-    ("Held", "/data/farms/<month>.json", "/data/farms/2026-11.json", "Each wind and solar farm's curtailment by day, for the MCP server's curtailment. Not listed until it is live.", "–", "–", "–", "–", False),
-    ("Held", "/data/opdemand/<region>/<year>.json", "/data/opdemand/vic/2026.json", "AEMO's operational demand, for the MCP server's interval_stats. Not listed until its tool is live.", "–", "–", "–", "–", False),
 ]
 
 

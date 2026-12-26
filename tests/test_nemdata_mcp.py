@@ -362,6 +362,7 @@ out.unknownMethod = await rpc({ jsonrpc: "2.0", id: 91, method: "sampling/create
 out.parse = await rpc("{not json");
 out.get = await rpc(null, { method: "GET" });
 out.getAny = await rpc(null, { method: "GET", headers: { Accept: "*/*" } });
+out.getPreview = await rpc(null, { method: "GET", headers: { Accept: "*/*", "User-Agent": "WhatsApp/2.2649.103 W" } });
 out.getBrowser = await rpc(null, { method: "GET", headers: { Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8" } });
 out.batch = await rpc([{ jsonrpc: "2.0", id: 92, method: "ping" }, { jsonrpc: "2.0", method: "notifications/initialized" }]);
 out.badParams = await rpc({ jsonrpc: "2.0", id: 94, method: "tools/list", params: [1, 2] });
@@ -463,7 +464,7 @@ class Mcp(unittest.TestCase):
         tools = self.r["list"]["body"]["result"]["tools"]
         self.assertEqual([t["name"] for t in tools], ["whats_available", "prices", "price_spikes", "day_on_the_grid", "fuel_mix", "fuel_revenue", "emissions", "power_flows", "interconnector_flows", "search", "unit_bids",
                                                        "unit_output", "frequency_prices", "network_limits", "price_forecast", "market_notices", "rebids", "unit_history", "rank_units", "bid_stack", "who_set_the_price", "whats_been_built",
-                                                       "records", "price_spike_detail", "emissions_of_power_used", "curtailment", "fuel_types", "batteries", "bid_changes", "model_2050", "prices_in_todays_dollars", "projects_and_closures", "temperature", "forecast_record"])
+                                                       "records", "price_spike_detail", "emissions_of_power_used", "curtailment", "fuel_types", "batteries", "bid_changes", "model_2050", "prices_in_todays_dollars", "projects_and_closures", "temperature", "forecast_record", "frequency_earnings", "interval_stats", "sudden_stops", "loss_factors", "planned_outages"])
         for t in tools:
             self.assertTrue(t["annotations"]["readOnlyHint"] and not t["annotations"]["destructiveHint"], t["name"])
             self.assertEqual(t["inputSchema"]["type"], "object")
@@ -1016,6 +1017,7 @@ class Mcp(unittest.TestCase):
         self.assertEqual((self.r["get"]["status"], self.r["get"]["allow"]), (405, "POST, OPTIONS"), "no event stream")
         self.assertEqual(self.r["getAny"]["status"], 405, "a program's GET")
         self.assertEqual((self.r["getBrowser"]["status"], self.r["getBrowser"]["location"]), (302, "https://nemdata.test/connect"), "a browser goes to the Connect page")
+        self.assertEqual((self.r["getPreview"]["status"], self.r["getPreview"]["location"]), (302, "https://nemdata.test/connect"), "and so does a chat app's preview of the link")
         self.assertEqual((self.r["batch"]["status"], self.r["batch"]["body"]["error"]["code"]), (400, -32600), "batches are refused")
         self.assertEqual((self.r["badParams"]["status"], self.r["badParams"]["body"]["error"]["code"]), (400, -32602), "params must be an object")
 

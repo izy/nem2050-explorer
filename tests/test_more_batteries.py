@@ -37,6 +37,9 @@ objects["bids/stats/2020-06.json"] = { month: "2020-06", first_day: "2020-06-01"
 objects["bids/stats/2026-11.json"] = { month: "2026-11", first_day: "2026-11-01", days: 30, dispatch_to: "2026-12-01T00:00", units: [row("BIG1", "SA1", "BIDIRECTIONAL", 90, 2700, 3600, 200, 20, 468000), row("TWO1", "SA1", "BIDIRECTIONAL", 100, 1000, 1200, 150, 10, 138000), row("TWO2", "SA1", "BIDIRECTIONAL", 100, 3000, 3600, 250, 30, 642000),
   row("NSWB1", "NSW1", "BIDIRECTIONAL", 50, 0, 0, null, null, 0), row("SUN1", "SA1", "GENERATOR", 50, 9000, 0, 40, null, 360000, "solar")] };
 objects["bids/stats/2026-12.json"] = { month: "2026-12", first_day: "2026-12-01", days: 31, dispatch_to: "2026-12-23T04:00", units: [row("BIG1", "SA1", "BIDIRECTIONAL", 90, 1980, 2640, 200, 20, 343200), row("TWO1", "SA1", "BIDIRECTIONAL", 100, 1, 1, 1, 1, 0), row("TWO2", "SA1", "BIDIRECTIONAL", 100, 1, 1, 1, 1, 0)] };
+// What two batteries earned from the frequency services: BIG1 $300 in November and $10 a day to 21 December, TWO1 $40 in November.
+objects["services/2026.json"] = { year: "2026", months: ["2026-11", "2026-12"], days: [30, 21], to: "2026-12-21", units: { BIG1: { paid: { raise_6_second: [200, 210], lower_regulation: [100, null] } }, TWO1: { paid: { raise_6_second: [40, null] } } } };
+objects["services/days/sa/2026.json"] = { region: "SA1", dates: Array.from({ length: 51 }, (_, i) => new Date(Date.UTC(2026, 10, 1 + i)).toISOString().slice(0, 10)), units: { BIG1: new Array(51).fill(10) } };
 // Today so far, read at the start of each 5 minutes: 30 MW out until 5 am, then charging at 60 MW, the last reading at 10 am.
 const D = "2026-12-23";
 for (let h = 0; h < 24; h += 1) if (h <= 10) objects[`_collect/units/${D}/${String(h).padStart(2, "0")}.json`] = { updated_at: "u", units: Object.fromEntries(["BIG1", "TWO1", "NSWB1", "Q0"].map((u) => [u, Array.from({ length: 12 }, (_, k) => (h * 12 + k > 120 ? null : h < 5 ? 30 : -60))])) };
@@ -91,6 +94,7 @@ class Batteries(unittest.TestCase):
         self.assertEqual(a["whole_period"]["round_trip_pct"], 75)
         self.assertIn("frequency services", a["estimate"])
         self.assertIn("dispatch targets, as unit_history does", a["estimate"])
+        self.assertIn("unit_output has what was measured", a["estimate"])
         self.assertIn("follow AEMO's readings", self.r["today5"]["answer"]["estimate"])
         self.assertIn("estimates", r["note"])
         self.assertEqual(r["page"], "https://nemdata.gencost2050.au/bids#big1/2026-11-02")
@@ -124,10 +128,19 @@ class Batteries(unittest.TestCase):
     def test_two_old_units_are_one_battery_at_the_half_hourly_price(self):
         a = self.r["old"]["answer"]
         self.assertEqual((a["units"], a["registered_mw"]), (["BIGG1", "BIGL1"], 90), "asked by the new unit's code; the charging unit is one AEMO lists under no fuel")
-        self.assertEqual(a["whole_period"], {"sold_mwh": 90, "average_price_received": 100, "bought_mwh": 120, "average_price_paid": 100, "net_revenue": -3000, "round_trip_pct": 75, "full_power_hours_a_day": 1})
+        self.assertEqual(a["whole_period"], {"sold_mwh": 90, "average_price_received": 100, "bought_mwh": 120, "average_price_paid": 100, "net_revenue": -3000, "frequency_income": None, "round_trip_pct": 75, "full_power_hours_a_day": 1})
         self.assertEqual(self.r["oldPrice"]["answer"]["days"][0]["intervals"][150], ["12:35", 60, 0, 100], "the price the energy settled at")
         m = self.r["oldMonth"]["answer"]
         self.assertEqual((m["units"], m["rows"][0]["net_revenue"], m["rows"][0]["registered_mw"], m["rows"][0]["round_trip_pct"]), (["BIGG1", "BIGL1"], -90000, 90, 75))
+
+    def test_what_the_frequency_services_paid(self):
+        rows = {r["battery"]: r["frequency_income"] for r in self.r["month"]["answer"]["ranking"]}
+        self.assertEqual((rows["Big Battery"], rows["Twin Battery"], rows["Twin Battery 2"]), (300, 40, 0))
+        self.assertEqual({r["frequency_income"] for r in self.r["daily"]["answer"]["rows"]}, {10})
+        a = self.r["today"]["answer"]
+        self.assertEqual([r["frequency_income"] for r in a["rows"]], [None, None], "22 and 23 December aren't in yet")
+        self.assertIn("frequency_income isn't in yet for 2026-12-22, 2026-12-23", " ".join(a["notes"]))
+        self.assertNotIn("frequency_income", self.r["hours"]["answer"], "not worked out by the hour")
 
     def test_the_average_day(self):
         h = self.r["hours"]["answer"]["hours"]

@@ -16,6 +16,8 @@ const objects = { "status.json": { latest_day: "2026-12-22" }, "version.json": {
 // Two days: each region's average is 10 times its place, its demand its place, so the plain average is 30 and the weighted one 1100 / 30.
 RE.forEach((r, k) => { const n = k + 1, two = (v) => [v, v]; objects[`price/${r}/2026-12.json`] = { first_day: "2026-12-21", days: 2, avg5: two(10 * n), max5: two(100 * n), min5: two(-n),
   weighted: [10 * n, r === "sa" ? null : 10 * n], energy: [n, r === "sa" ? null : n], below_0: two(n), at_or_below_0: two(n), counted_days: two(1) }; });
+// The 5-minute prices behind them: the 21st from the month's file, the 22nd from the day's own.
+RE.forEach((r, k) => { const n = k + 1, day = (at) => list(288, (i) => (i === at + k ? 100 * n : i === 150 + k ? -n : 10 * n)); objects[`bids/price/${r}/2026-12.json`] = { first_day: "2026-12-21", days: 2, price: [...day(200), ...list(288, () => null)] }; objects[`day/${r}/2026-12-22.json`] = { date: "2026-12-22", price: day(210) }; });
 objects["price/tas/2026-11.json"] = { ...objects["price/tas/2026-12.json"], first_day: "2026-11-01" };
 // Today to 18:00: coal in three states, wind in all, rooftop solar to 17:30, charging in South Australia.
 RE.forEach((r, k) => { const upTo = (n, v) => list(288, (i) => (i < n ? v : null)); objects[`live/day/${r}/${T}.json`] = { date: T, region: r, price: upTo(216, 50 + k), demand: upTo(216, 1000), net_imports: upTo(216, r === "sa" ? -120 : 30),
@@ -30,6 +32,7 @@ process.stdout.write(JSON.stringify(out));
 
 DAY = {"from": "2026-12-21", "to": "2026-12-23", "detail": "daily"}
 ASKED = {
+    "long": ("prices", {"from": "2026-12-10", "to": "2026-12-22", "detail": "monthly", "region": "sa"}), "month": ("prices", {"from": "2026-12-21", "to": "2026-12-22", "detail": "monthly", "region": "sa"}), "part": ("prices", {"from": "2026-12-21", "region": "sa", "start": "12:00"}), "each": ("prices", {"from": "2026-12-21", "region": "sa"}),
     "p": ("prices", DAY), "p4": ("prices", {**DAY, "region": "nsw,qld,sa,tas"}), "gap": ("prices", {"from": "2026-11-01", "to": "2026-11-02", "detail": "daily"}),
     "m": ("fuel_mix", {"from": "2026-12-23", "detail": "daily"}), "g": ("day_on_the_grid", {"region": "sa", "date": "2026-12-23"}), "m1": ("fuel_mix", {"from": "2026-12", "detail": "monthly", "region": "sa"}),
     "s": ("search", {"region": "nsw, Victoria", "fuel": "wind"}), "past": ("search", {"fuel": "wind", "offset": 3}), "none": ("search", {"query": "zzz"}),
@@ -67,6 +70,22 @@ class WholeNem(unittest.TestCase):
         self.assertIn("plain average of the five regions", self.r["p"]["definitions"]["region"])
         self.assertNotIn("the NEM", [x["region"] for x in self.a("p4")["rows"]])
         self.assertEqual([x["region"] for x in self.a("gap")["rows"]], ["Tasmania"] * 2, "no NEM row from one region's days")
+
+    def test_when_the_highest_and_lowest_were(self):
+        a, at = self.a("p"), ("highest", "highest_at", "highest_in", "lowest", "lowest_at", "lowest_in")
+        self.assertEqual([[x.get(k) for k in at] for x in a["rows"] if x["region"] in ("South Australia", "the NEM")],
+                         [[300, "2026-12-21 16:55", None, -3, "2026-12-21 12:45", None], [500, "2026-12-21 17:05", "Victoria", -5, "2026-12-21 12:55", "Victoria"],
+                          [300, "2026-12-22 17:45", None, -3, "2026-12-22 12:45", None], [500, "2026-12-22 17:55", "Victoria", -5, "2026-12-22 12:55", "Victoria"]])
+        self.assertEqual((a["whole_period"][-1]["highest_at"], a["today_so_far"][-1]["highest_at"], a["today_so_far"][-1]["highest_in"]), ("2026-12-21 17:05", "2026-12-23 00:05", "Victoria"), "the first of equals")
+        self.assertEqual((self.a("month")["rows"][0]["highest_at"], self.a("part")["days"][0]["highest_at"], self.a("part")["days"][0]["lowest_at"]), ("2026-12-21 16:55", "2026-12-21 16:55", "2026-12-21 12:45"))
+        self.assertNotIn("when_highest_and_lowest", a)
+        self.assertEqual([self.a("each")["days"][0][k] for k in at if "_in" not in k], [300, "2026-12-21 16:55", -3, "2026-12-21 12:45"], "beside the list of every price")
+
+    def test_a_longer_time_says_which_tool_has_them(self):
+        # Made-up files hold two days; the count of days asked is what matters.
+        self.assertIn("highest_at", self.r["p"]["definitions"])
+        self.assertTrue(all("highest_at" not in x for x in self.a("long")["rows"]))
+        self.assertIn("interval_stats", self.a("long")["when_highest_and_lowest"])
 
     def test_todays_mix_so_far(self):
         a = self.a("m")
