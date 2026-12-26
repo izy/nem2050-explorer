@@ -327,14 +327,14 @@ export async function tradingDay(args, call, now) {
 }
 // The newest figures for each state in one go: price, demand, what each fuel is making, and AEMO's newest estimate of rooftop
 // solar, which comes half an hour or more behind the rest.
-export const NOW_TOOL = { type: "function", function: { name: "right_now", description: "The newest 5-minute figures for one state or all five: price, demand, each fuel's MW, batteries charging and pumps pumping, net imports, rooftop solar; and every interconnector's flow (from which state to which, in MW), its limit that way and whether it's at it. Also an estimate of the emissions intensity right now, for each state and the NEM.",
+export const NOW_TOOL = { type: "function", function: { name: "right_now", description: "The newest 5-minute figures for one state or all five: price, demand, each fuel's MW, batteries charging and pumps pumping, net imports, rooftop solar; each fuel's share of generation now, and its energy and share since midnight, with rooftop solar in them up to now; and every interconnector's flow (from which state to which, in MW), its limit that way and whether it's at it. Also an estimate of the emissions intensity right now, for each state and the NEM.",
   parameters: { type: "object", properties: { region: { type: "string", enum: REGIONS.map(([k]) => k), description: "Leave out for all five." } } } } };
 // The tools' charging is batteries and pumped hydro's pumps together. Where a state has pumps, its units' readings (src/more/fuel_parts.js) tell
 // them apart; without those, the name says both are in it.
-const pumpingNow = (call, states) => { const got = new Map(); return (key, date) => { const k = `${key}|${date}`; if (states.includes(key) && !got.has(k)) got.set(k, call("fuel_parts", { region: key, from: date, to: date, detail: "5min" }).then((r) => { const x = ((r && r.structuredContent) || JSON.parse(r.content[0].text)).answer; return (x && x.rows && x.rows[0] && x.rows[0].pumping) || null; }).catch(() => null)); return got.get(k) || Promise.resolve(null); }; };
-async function usedNow(key, date, made, pumps) {
+const partsNow = (call) => { const got = new Map(); return (key, date) => { const k = `${key}|${date}`; if (!got.has(k)) got.set(k, call("fuel_parts", { region: key, from: date, to: date, detail: "5min" }).then((r) => { const x = ((r && r.structuredContent) || JSON.parse(r.content[0].text)).answer; return (x && x.rows && x.rows[0]) || {}; }).catch(() => ({}))); return got.get(k); }; };
+async function usedNow(key, date, made, parts) {
   if (made.charging == null) return { batteries_charging_mw: null };
-  const all = Math.abs(made.charging), list = hasPumps(key) && all > 0 ? await pumps(key, date) : null, pumping = list && list[minutesOf(made.interval_ending) / 5 - 1];
+  const all = Math.abs(made.charging), list = hasPumps(key) && all > 0 ? (await parts(key, date)).pumping : null, pumping = list && list[minutesOf(made.interval_ending) / 5 - 1];
   if (!hasPumps(key) || !all) return { batteries_charging_mw: all };
   return typeof pumping === "number" ? { batteries_charging_mw: Math.round(Math.max(0, all - pumping) * 10) / 10, pumped_hydro_pumping_mw: Math.round(Math.min(all, pumping) * 10) / 10 } : { batteries_charging_and_pumped_hydro_pumping_mw: all };
 }
@@ -367,14 +367,23 @@ async function emissionRates(call, today, back = 1) {
   }
   return out.size || back > 1 ? out : emissionRates(call, today, 2);   // early in the morning yesterday's aren't in yet
 }
+// What each fuel is making now, and has made since midnight, as shares of all of it, rooftop solar included; for one state, or all five added up.
+const added = (list) => { const out = {}; for (const k of Object.keys(list[0])) out[k] = list.some((x) => x[k] === null) ? null : Math.round(list.reduce((a, x) => a + x[k], 0) * 10) / 10; return out; };
+const sharesOf = (v) => { const all = Object.values(v).reduce((a, x) => a + Math.max(0, x || 0), 0); return all > 0 ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, Math.round((1000 * Math.max(0, x || 0)) / all) / 10])) : null; };
+function made_up(list) {
+  if (list.some((x) => x.own.rooftop === null)) return {};
+  const own = added(list.map((x) => x.own)), stood = list.filter((x) => x.stood), from = stood.length ? { includes_aemos_forecast_from: stood.map((x) => x.from || "00:00").sort()[0] } : {};
+  const total = (v) => Math.round(Object.values(v).reduce((a, x) => a + Math.max(0, x || 0), 0)), whole = list.every((x) => x.day.length && x.day.every((y) => y.rooftop !== null && y.coal !== null));
+  const mwh = whole ? Object.fromEntries(Object.keys(own).map((k) => [k, Math.round(list.reduce((a, x) => a + x.day.reduce((b, y) => b + Math.max(0, y[k] || 0), 0), 0) / 12)])) : null;
+  return { generation_now: { total_mw: total(own), share_pct: sharesOf(own), ...from }, ...(mwh ? { today_so_far: { from: "00:00", to: list[0].at.slice(11), energy_mwh: mwh, total_mwh: total(mwh), share_pct: sharesOf(mwh), ...from } } : {}) };
+}
 export async function rightNow(args, call, now) {
-  const nem = nemNow(now), wanted = REGIONS.filter(([k]) => !args.region || k === String(args.region).toLowerCase()), rows = [];
+  const nem = nemNow(now), wanted = REGIONS.filter(([k]) => !args.region || k === String(args.region).toLowerCase()), rows = [], inNow = [];
   if (!wanted.length) return { error: "region is nsw, qld, sa, tas or vic, or left out for all five." };
-  const flows = flowsNow(call, nem.date).catch(() => ({})), pumps = pumpingNow(call, wanted.map(([k]) => k).filter(hasPumps));
-  const [h, m] = nem.time.split(":").map(Number), from = Math.max(0, h * 60 + m - 150), start = `${String(Math.floor(from / 60)).padStart(2, "0")}:${String(Math.floor((from % 60) / 5) * 5).padStart(2, "0")}`;
+  const flows = flowsNow(call, nem.date).catch(() => ({})), parts = partsNow(call);
   for (const [key, region] of wanted) {
     let a = null, date = nem.date;
-    for (const ask of [{ date, start }, { date: new Date(Date.parse(`${nem.date}T00:00:00Z`) - 864e5).toISOString().slice(0, 10), start: "21:30" }]) {
+    for (const ask of [{ date }, { date: new Date(Date.parse(`${nem.date}T00:00:00Z`) - 864e5).toISOString().slice(0, 10), start: "21:30" }]) {
       const r = await call("day_on_the_grid", { region: key, detail: "5min", ...ask });
       a = ((r && r.structuredContent) || JSON.parse(r.content[0].text)).answer; date = ask.date;
       if (a && Array.isArray(a.intervals) && a.intervals.some((x) => typeof x.price === "number")) break;
@@ -383,8 +392,15 @@ export async function rightNow(args, call, now) {
     if (!a) continue;
     const last = [...a.intervals].reverse().find((x) => typeof x.price === "number"), roof = [...a.intervals].reverse().find((x) => typeof x.rooftop === "number"), num = (v) => (typeof v === "number" ? v : null), FUEL7 = ["coal", "gas", "hydro", "wind", "solar", "battery", "other"];
     const made = [...a.intervals].reverse().find((x) => FUEL7.some((f) => typeof x[f] === "number")) || last;   // what each unit made comes in a few minutes after the price
-    rows.push({ region, interval_ending: `${date} ${last.interval_ending}`, price: last.price, demand_mw: num(last.demand), output_mw: Object.fromEntries(FUEL7.map((f) => [f, num(made[f])])), ...(made !== last ? { output_as_of: `${date} ${made.interval_ending}` } : {}), ...(await usedNow(key, date, made, pumps)), net_imports_mw: num(last.net_imports),
-      ...(roof ? { rooftop_solar_mw: roof.rooftop, rooftop_solar_as_of: `${date} ${roof.interval_ending}` } : {}) });
+    // AEMO's rooftop solar estimate comes up to an hour behind the rest: from its end to now, its own forecast stands in, and is said to be one.
+    const ahead = !roof || minutesOf(roof.interval_ending) < minutesOf(made.interval_ending) ? (await parts(key, date)).rooftop_forecast || [] : [], guess = (x) => { const v = ahead[minutesOf(x.interval_ending) / 5 - 1]; return typeof v === "number" ? v : null; };
+    const roofAt = (x) => (typeof x.rooftop === "number" ? x.rooftop : !roof || minutesOf(x.interval_ending) > minutesOf(roof.interval_ending) ? guess(x) : null), fuelsAt = (x) => Object.fromEntries([...FUEL7.map((f) => [f, num(x[f])]), ["rooftop", roofAt(x)]]);
+    const own = FUEL7.map((f) => made[f]).every((v) => v == null) ? null : fuelsAt(made), stood = own && typeof made.rooftop !== "number" && own.rooftop !== null && own.rooftop > 0;
+    const day = date === nem.date && own && own.rooftop !== null ? a.intervals.filter((x) => minutesOf(x.interval_ending) <= minutesOf(made.interval_ending)).map(fuelsAt) : [];
+    if (own) inNow.push({ own, day, stood: !!stood, at: `${date} ${made.interval_ending}`, from: roof ? roof.interval_ending : null });
+    rows.push({ region, interval_ending: `${date} ${last.interval_ending}`, price: last.price, demand_mw: num(last.demand), output_mw: Object.fromEntries(FUEL7.map((f) => [f, num(made[f])])), ...(made !== last ? { output_as_of: `${date} ${made.interval_ending}` } : {}), ...(await usedNow(key, date, made, parts)), net_imports_mw: num(last.net_imports),
+      ...(stood ? { rooftop_solar_mw: Math.round(own.rooftop * 10) / 10, rooftop_solar_is: "AEMO's forecast for now: its estimate isn't in yet", ...(roof ? { rooftop_solar_newest_estimate_mw: roof.rooftop, rooftop_solar_newest_estimate_at: `${date} ${roof.interval_ending}` } : {}) } : roof ? { rooftop_solar_mw: roof.rooftop, rooftop_solar_as_of: `${date} ${roof.interval_ending}` } : {}),
+      ...(own ? made_up(inNow.slice(-1)) : {}) });
   }
   if (!rows.length) return { error: "No live figures on hand just now." };
   let whole = {};
@@ -396,8 +412,9 @@ export async function rightNow(args, call, now) {
     x.emissions_intensity = sent > 0 ? r3(tonnes / sent) : null; sums[0] += tonnes; sums[1] += sent;
   }
   if (rows.length === 5 && rows.every((x) => x.emissions_intensity !== undefined)) whole = { the_nem: { emissions_intensity: r3(sums[0] / sums[1]) } };
+  if (inNow.length === 5 && new Set(inNow.map((x) => x.at)).size === 1) whole.the_nem = { ...whole.the_nem, output_mw: added(inNow.map((x) => x.own)), ...made_up(inNow) };
   whole.emissions_intensity_is = rates.size ? "our estimate, tonnes of CO2-e for each MWh sent out, rooftop solar not counted: what each fuel is making now at the newest whole day's emissions for each MWh of it" : "not on hand just now";
-  return { answer: { regions: rows, ...whole, ...(await flows) }, note: "AEMO's figures as first published. solar is solar farms; rooftop solar is AEMO's newest estimate, for the time given beside it. Net imports above zero are power coming in." };
+  return { answer: { regions: rows, ...whole, ...(await flows) }, note: "AEMO's figures as first published. solar is solar farms; rooftop solar is AEMO's estimate, for the time given beside it, or its forecast where rooftop_solar_is says so. generation_now and today_so_far have rooftop solar in them; where includes_aemos_forecast_from is there, say in a few words that rooftop solar is AEMO's forecast. Net imports above zero are power coming in." };
 }
 
 // A fleet's capacity factor by month, quarter or over the whole time: every unit's energy over every unit's capacity,
