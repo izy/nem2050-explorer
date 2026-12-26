@@ -9,7 +9,7 @@ that the data site's own automatic check of its files (/data/audit/latest.json) 
 Each alert that fires opens one GitHub issue, "Alert: ...", saying what happened and linking the page, assigned to the
 repository owner; the issue is commented on and closed when the alert clears, and stays open (no new emails) while it lasts.
 The issue is the record. Each alert, and each clearing, is also sent as its own email ("ALERT: gencost2050.au: ..." or
-"Cleared: ...") from alerts@gencost2050.au, through the data site (nemdata/src/alertmail.js), which checks GitHub's signed
+"Fixed: ...") from alerts@gencost2050.au, through the data site (nemdata/src/alertmail.js), which checks GitHub's signed
 identity token for this run before sending; no stored secret. If the email can't be sent the issue says so. If this script
 itself breaks, the run fails, which emails too. Each finished check tells the data site it ran; if those stop coming, the data
 site emails by itself (outsideCheck in alertmail.js).

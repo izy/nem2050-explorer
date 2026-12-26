@@ -25,7 +25,8 @@
     independent: "Key prices recalculated from AEMO's raw files by separate code match",
     qed: "Output by fuel against AEMO's quarterly report", monthly: "Monthly prices match the days",
     long_periods: "Long periods match the days", aer: "Weighted prices against the AER's",
-    change: "What AEMO's files did, recorded each day" };
+    statistics: "Unit and company figures match their bids", price_setters: "Who set the price is on file for every month AEMO has published",
+    rebids: "Rebids lead to AEMO's own final bids", change: "What AEMO's files did, recorded each day" };
   const RECORDED = new Set(["change"]);  // kept as a record, not passed or failed
   fetch(el.dataset.audit).then((r) => (r.ok ? r.json() : null)).then((a) => {
     if (!a || !a.checks) return;

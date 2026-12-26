@@ -126,8 +126,9 @@ class AlertEmail(unittest.TestCase):
             self.assertIn(words, m["text"])
 
     def test_cleared_and_test_emails(self):
-        self.assertEqual(self.r["sent"][1]["subject"], "Cleared: The AI connection (/mcp) isn't answering")
-        self.assertIn("Cleared: 7:00 pm", self.r["sent"][1]["text"])
+        self.assertEqual(self.r["sent"][1]["subject"], "Fixed: gencost2050.au: \"The AI connection (/mcp) isn't answering\" is over")
+        self.assertTrue(self.r["sent"][1]["text"].startswith("It's fixed, and there's nothing to do. This was the fault: The AI connection (/mcp) isn't answering."))
+        self.assertIn("Fixed at: 7:00 pm", self.r["sent"][1]["text"])
         self.assertEqual(self.r["sent"][2]["subject"], "TEST ALERT: gencost2050.au: The AI connection (/mcp) isn't answering")
         self.assertTrue(self.r["sent"][2]["text"].startswith("This is a test of the alert email. Nothing is wrong."))
 
@@ -167,7 +168,7 @@ class AlertEmail(unittest.TestCase):
         self.assertEqual(q["cantSend"][:2], ["alert", 502])
         self.assertEqual(q["first"], ["alert", 200, "ALERT: gencost2050.au: The outside check has stopped"], "tried again until it is sent")
         self.assertIsNone(q["next"], "once only")
-        self.assertEqual(q["back"], ["cleared", 200, "Cleared: The outside check has stopped"])
+        self.assertEqual(q["back"], ["cleared", 200, "Fixed: gencost2050.au: \"The outside check has stopped\" is over"])
         self.assertIsNone(q["after"])
         (_, alert), (_, back) = r["quietTexts"]
         self.assertIn("The last one finished at 7:00 pm, 20 Dec 2026 Brisbane time.", alert)

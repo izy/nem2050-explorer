@@ -103,6 +103,26 @@ class OneDay(unittest.TestCase):
         self.one(site, [b, a])
         self.same(whole, site)
 
+    def test_rooftop_solar_that_has_come_since(self):
+        """A day of the month left without rooftop solar gets it from its day file, and is listed while it's AEMO's first estimate."""
+        new = another_day(self.raw.root, 2, 10.0)
+        site, key = self.build("one", self.without(new)), "summary/nsw/2026.json"
+        day, year = (json.loads(site.get_bytes(k)) for k in (f"day/nsw/{DAY}.json", key))
+        had = year["mwh"]["rooftop"][0]
+        self.assertEqual((year["dates"], year["rooftop_first_published"], had > 0), ([DAY], [], True))
+        day["rooftop_solar"]["first_published"], year["mwh"]["rooftop"] = True, [None]
+        del year["rooftop_first_published"]   # as the files were before
+        site.put_bytes(f"day/nsw/{DAY}.json", json.dumps(day).encode())
+        site.put_bytes(key, json.dumps(year).encode())
+        self.one(site, [new])
+        year = json.loads(site.get_bytes(key))
+        self.assertEqual((year["dates"], year["mwh"]["rooftop"][0], year["rooftop_first_published"]), ([DAY, new], had, [DAY]))
+        self.one(site, [new])
+        self.assertEqual(json.loads(site.get_bytes(key))["rooftop_first_published"], [DAY], "still listed the next time")
+        self.one(site, [DAY, new])
+        year = json.loads(site.get_bytes(key))
+        self.assertEqual((year["mwh"]["rooftop"][0], year["rooftop_first_published"]), (had, []), "until AEMO's archive has it")
+
     def test_which_days_are_new(self):
         """The days just in: one the site lacks, one shown from the early report whose full records have come, one whose
         interconnectors have; and none once they are built."""

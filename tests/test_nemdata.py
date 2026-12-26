@@ -209,6 +209,10 @@ class Pages(unittest.TestCase):
         js = (PUBLIC / "assets" / "chrome.js").read_text(encoding="utf-8")
         self.assertIn('document.getElementById("updated")', js)
         self.assertIn("NEM time", js)
+        parts = set(re.findall(r'\["checks"\]\["([a-z_]+)"\]', (ROOT / "scripts" / "display" / "audit.py").read_text(encoding="utf-8")))
+        names = js[js.index("const LABELS = {"):js.index("const RECORDED")]
+        self.assertGreater(len(parts), 10)
+        self.assertEqual([k for k in sorted(parts) if not re.search(rf"\b{k}: \"", names)], [], "every part of the daily check has a plain name")
 
     def test_the_bid_pages_share_one_menu_item_and_their_own_tabs(self):
         """Today's grid's row has one item, "Bids", for all three, which have tabs."""

@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "nemdata" / "public" / "developers.html"
 PAGES = (PAGE,)  # What we publish points here for the files
 START, END = "<!-- catalogue: written by scripts/display/catalogue.py; edit it there -->", "<!-- /catalogue -->"
-VERSION = "1.23.0"
+VERSION = "1.24.0"
 # Date, version, what changed and why. Additions are listed here; a removal is announced a month ahead.
 CHANGELOG = [
     ("2026-12-19", "1.0.0", "First listed version: the files the data site's pages use, their names and fields."),
@@ -46,6 +46,7 @@ CHANGELOG = [
     ("2026-12-23", "1.21.0", "Added /data/units/output/<region>/<date>.json and /data/units/output/month/<region>/<month>.json: every unit's measured output from November 2010; and /data/frequency/<region>/<month>.json and <year>.json: the prices of the ten frequency services from July 2009. /data/constraints/<day>.json now covers every day from July 2009."),
     ("2026-12-24", "1.22.0", "Added /data/summary/used/<year>.json: estimated emissions of the power each state used, power from other states counted, each day from December 2010."),
     ("2026-12-26", "1.23.0", "Added /data/services/<year>.json and /data/services/days/<region>/<year>.json: what each unit was enabled for in each of the ten frequency services and about what it earned, from July 2009."),
+    ("2026-12-30", "1.24.0", "/data/summary/<region>/<year>.json: rooftop solar for the month in progress, from AEMO's estimate as first published; rooftop_first_published lists those days, until AEMO's monthly archive has them."),
 ]
 DAILY = "Daily, by about 5:30 am NEM time (this month and last)"
 LIVE = "Every 5 minutes"
@@ -66,7 +67,7 @@ FILES = [
     ("A day on the grid", "/data/day/<region>/<date>.json", "/data/day/sa/2026-12-17.json", "A day in 5-minute steps: price, demand, net imports, output by fuel and rooftop solar.",
      "price ($/MWh, rounded to the cent, so 0 can be a small amount above or below $0); demand (AEMO's scheduled demand, which leaves out smaller non-scheduled generators and rooftop solar), net_imports, charging (MW); output: coal, gas, hydro (with pumped hydro's generation), wind, solar, battery, other (MW; output and charging are AEMO's readings at the start of each interval); rooftop_solar.mw (MW, half-hourly, from August 2016); first_interval_end; provisional and first_figures while the figures are AEMO's first ones", "1 November 2010", DAILY, "20 KB", True),
     ("A day on the grid", "/data/summary/<region>/<year>.json", "/data/summary/sa/2025.json", "A value per day for a year: prices, demand and energy by fuel.",
-     "dates; price_avg, price_weighted, price_high, price_low ($/MWh); price_energy, demand_mwh (MWh); demand_avg, demand_max (MW); intervals, below_0, at_or_below_0, above_300, at_cap (counts of 5-minute intervals); mwh: each fuel, charging, net_imports, rooftop (MWh); caps", "July 2009 (prices); November 2010 (the rest)", "Daily (this year)", "50 KB", True),
+     "dates; price_avg, price_weighted, price_high, price_low ($/MWh); price_energy, demand_mwh (MWh); demand_avg, demand_max (MW); intervals, below_0, at_or_below_0, above_300, at_cap (counts of 5-minute intervals); mwh: each fuel, charging, net_imports, rooftop (MWh); rooftop_first_published (the days whose rooftop figure is AEMO's first estimate); caps", "July 2009 (prices); November 2010 (the rest)", "Daily (this year)", "50 KB", True),
     ("Prices", "/data/summary/revenue/<region>/<year>.json", "/data/summary/revenue/sa/2025.json", "Estimated energy market revenue by fuel a day, for a year, and what charging and pumping paid.",
      "dates; revenue: each fuel ($); energy_mwh: each fuel; charging_paid ($), charging_mwh; intervals; estimates, before contracts, loss factors, fees, frequency services and what stations use themselves", "November 2010", "Daily (this year)", "50 KB", True),
     ("Network limits", "/data/constraints/<day>.json", "/data/constraints/2026-12-20.json", "The network and system limits that were binding in each 5-minute interval of a day, with AEMO's description of each.",

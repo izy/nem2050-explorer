@@ -376,6 +376,8 @@ main details:not(.howto) > summary { padding: 11px 0; }
 .devpage .filelist li { margin: 0; overflow-wrap: anywhere; }
 .devpage .filelist li a { display: inline-flex; align-items: center; min-height: 44px; }
 .devpage .toollist li { margin: 0 0 4px; }
+.devpage .toollist .when { color: var(--text-secondary); font-size: var(--fs-note); }
+.devpage h3.toolgroup { margin: 20px 0 6px; }
 .checklist { padding-left: 1.2em; }
 .checklist .failed { color: #f5b841; }
 .corrtable { max-width: 900px; } .corrtable th[scope=row] { white-space: nowrap; vertical-align: top; } .corrtable td { vertical-align: top; }

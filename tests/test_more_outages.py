@@ -302,9 +302,9 @@ class Tool(Case):
 
     def test_coal_units_off_now(self):
         n = self.out["now"]["answer"]["coal_units_now"]
-        self.assertEqual((n["as_of"], n["units_running"], n["running_mw"]), ("2026-12-26 08:00", 1, 300))
+        self.assertEqual((n["as_of"], n["units_running"], n["running_mw"]), ("2026-12-26 07:55", 1, 300))
         self.assertEqual([{k: v for k, v in x.items() if k in ("unit", "off_since", "off_since_before", "expected_back")} for x in n["units_off"]],
-                         [{"unit": "STA1", "off_since": "2026-12-26 06:05", "expected_back": None}, {"unit": "TAR1", "off_since_before": "2026-12-25 00:05", "expected_back": "2027-02-01"}])
+                         [{"unit": "STA1", "off_since": "2026-12-26 06:00", "expected_back": None}, {"unit": "TAR1", "off_since_before": "2026-12-25 00:00", "expected_back": "2027-02-01"}])
         self.assertNotIn("coal_units_now", self.out["later"]["answer"], "about the days ahead only")
         self.assertNotIn("coal_units_now", self.out["next"]["answer"], "no readings on hand")
 

@@ -351,6 +351,7 @@ out.errors = {
   settersEmpty: await call("who_set_the_price", { month: "2026-11", region: "tas", page: 8 }),
   settersGoneMonthly: await call("who_set_the_price", { from: "2026-09", to: "2026-10", detail: "monthly" }),
   searchLong: await call("search", { query: "x".repeat(20000) }),
+  companyLong: await call("rebids", { company: "x".repeat(20000), region: "nsw" }), aboutLong: await call("market_notices", { about: "x".repeat(20000) }), unitsLong: await call("interval_stats", { from: "2026-12-01", measure: "x".repeat(20000) }), namesLong: await call("prices", { ["x".repeat(20000)]: 1 }),
   spLow: await call("price_spikes", { from: "2026-11", level: 50 }),
   spLong: await call("price_spikes", { from: "2015-01", to: "2026-11" }),
   rkGap: await call("rank_units", { from: "2022-01", to: "2022-06" }),
@@ -731,6 +732,15 @@ class Mcp(unittest.TestCase):
         text = self.r["errors"]["searchLong"]["content"][0]["text"]
         self.assertIn("give up to 200 characters", json.loads(text)["error"])
         self.assertLess(len(text), 1500, "and isn't sent back in full")
+
+    def test_nothing_very_long_is_repeated(self):
+        """An answer repeats what was asked, so a very long company, about or list is refused and cut short."""
+        for k, words in (("companyLong", "company is too long: give up to 200 characters."), ("aboutLong", "about is too long: give up to 200 characters."),
+                         ("unitsLong", "measure is too long: give up to 2000 characters."), ("namesLong", "Unknown argument: " + "x" * 60 + ". prices takes:")):
+            a = self.r["errors"][k]
+            self.assertTrue(a["isError"], k)
+            self.assertIn(words, a["structuredContent"]["error"] if a.get("structuredContent") else a["content"][0]["text"], k)
+            self.assertLess(len(a["content"][0]["text"]), 3000, k)
 
     def test_search_in_alphabetical_order(self):
         s = self.c["search"]["answer"]
