@@ -271,7 +271,7 @@ async function before(db, row) {
   if (about.has("gone")) said.push(`They're ${what} a post you can't see: it's deleted or private.`);
   if (about.has("picture")) said.push("There's a picture with the question, which you can't see.");
   if (about.has("theirpicture")) said.push(`There's a picture with the post they're ${what}, which you can't see.`);
-  return { said, theirs: theirs.join("\n"), unseen: ["gone", "picture", "theirpicture"].some((k) => about.has(k)) };
+  return { said, theirs: theirs.join("\n"), unseen: ["gone", "picture", "theirpicture"].some((k) => about.has(k)), asked: Date.parse(row.posted || "") || null };
 }
 
 // ---- Replies ----
