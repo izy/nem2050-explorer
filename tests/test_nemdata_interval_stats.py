@@ -181,6 +181,10 @@ class IntervalStats(unittest.TestCase):
         self.assertTrue(c["alt"].startswith("Prices b. 1 to 4 December 2026"), c["alt"])
         self.assertIn("no vibes", c["bad"])
 
+    def test_a_highest_price_reached_more_than_once(self):
+        row = self.out["evening"]["rows"][0]
+        self.assertEqual((row["highest_at"], row["intervals_at_highest"], row["intervals_at_lowest"]), ("2026-12-24 17:05", 36, 36), "the first is given, with how many there were")
+
     def test_by_week(self):
         rows = self.out["weeks"]["rows"]
         self.assertEqual([x["period"] for x in rows], ["week from 2026-11-30", "week from 2026-12-07", "week from 2026-12-14"], "Monday to Sunday")
