@@ -136,7 +136,7 @@ function card(x) {
   if (x.picture) kids.push(el("img", { src: at + "/picture?id=" + x.id, alt: "The picture that goes with the reply", loading: "lazy" }));
   if (x.status !== "working") {
     const note = el("input", { value: x.comment || "", placeholder: "What was wrong, or what you expected", maxLength: ${TRY.comment} }), said = el("span", { className: "muted" }); note.setAttribute("aria-label", "Comment");
-    const save = async (mark) => { try { const y = await post("mark", { id: x.id, mark, comment: note.value }); items.set(y.id, y); x = y; for (const [b, m] of marks) b.setAttribute("aria-pressed", String(y.mark === m)); said.textContent = "Saved"; } catch (e) { said.textContent = e.message; } };
+    const save = async (mark) => { x = { ...x, mark }; for (const [b, m] of marks) b.setAttribute("aria-pressed", String(mark === m)); try { const y = await post("mark", { id: x.id, mark, comment: note.value }); items.set(y.id, y); said.textContent = "Saved"; } catch (e) { said.textContent = e.message; } };
     const marks = [["Good", "good"], ["Wrong", "wrong"]].map(([name, m]) => { const b = el("button", { type: "button", className: "quiet", onclick: () => save(x.mark === m ? null : m) }, name); b.setAttribute("aria-pressed", String(x.mark === m)); return [b, m]; });
     note.onchange = () => save(x.mark);
     kids.push(el("div", { className: "row" }, ...marks.map(([b]) => b), ...(x.reply && !(x.who && ${link.all ? `x.who !== ${JSON.stringify(link.name)}` : "false"}) ? [el("button", { type: "button", className: "quiet", onclick: () => { follow(x); scrollTo({ top: 0, behavior: "smooth" }); } }, "Ask a follow-up")] : [])), el("div", { className: "row" }, note, said));
