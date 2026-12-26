@@ -66,7 +66,7 @@ out.weigh = [(await ask({ measure: "price", region: "qld", from: "2026-12", weig
 out.bad = []; for (const a of [{ measure: "vibes" }, { measure: "price", hours: "evening" }, { measure: "price", only_when: "sunny" }, { measure: "output" }, { measure: "net_imports", region: "nem" }]) out.bad.push((await ask({ from: "2026-12-01", ...a })).error);
 const c = await chartStats({ kind: "bars", inputs: { measure: "price", region: "nsw, qld", from: "2026-12-01", to: "2026-12-04", group_by: "day" }, title: "Prices <b>" }, call);
 const byWeek = [], w = await chartStats({ kind: "lines", inputs: { measure: "price", region: "all", from: "2025-07", to: "2026-12-20", group_by: "week" } }, async (n, a) => { byWeek.push([a.from, a.to]); return call(n, a); });
-out.chartWeeks = w.error || { asked: byWeek, points: w.answer.rows.length, alt: w.chart.alt, svg: w.chart.svg };
+out.chartWeeks = w.error || { asked: byWeek, points: w.answer.rows.length, whole: w.answer.whole_period, rows: w.answer.rows, alt: w.chart.alt, svg: w.chart.svg };
 out.chart = { bars: (c.chart.svg.match(/<rect /g) || []).length, alt: c.chart.alt, rows: c.answer.rows.length, bad: (await chartStats({ kind: "bars", plot: "vibes", inputs: { measure: "price", region: "nsw", from: "2026-12-01" } }, call)).error };
 // A scatter's dots: two measures side by side for each hour, day or 5 minutes kept, from a source of its own that the MCP server doesn't offer.
 const dots = async (inputs) => { const r = await chartStats({ kind: "scatter", inputs: { region: "nsw", from: "2026-12-01", to: "2026-12-10", ...inputs } }, call); return r.error ? { error: r.error } : { n: r.answer.dots, corr: r.answer.correlation, shows: r.answer.shows, quarters: r.answer.quarters, high: r.answer.highest_price }; };
@@ -190,7 +190,9 @@ class IntervalStats(unittest.TestCase):
         c = self.out["chartWeeks"]
         self.assertIsInstance(c, dict, c)
         self.assertEqual(c["asked"][0], ["2025-07-01", "2026-04-05"], "40 weeks of five states, each piece ending on a Sunday")
-        self.assertEqual(c["asked"][-1], ["2026-04-06", "2026-12-20"])
+        self.assertEqual(c["asked"][1:], [["2026-04-06", "2026-12-20"], ["2025-07", "2026-12-20"]], "and the whole time by itself, last")
+        self.assertEqual({x["period"] for x in c["whole"]}, {"whole period"})
+        self.assertFalse(any("average_of_average_price" in x for x in c["rows"]), "never an average of the weeks' averages")
         self.assertIn("Weeks are Monday to Sunday", c["alt"])
         self.assertRegex(c["svg"], r">\d{1,2} [A-Z][a-z]{2} 2026<")
 
