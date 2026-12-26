@@ -830,7 +830,7 @@ export default function add(kit) {
     if (empty && empty < out.length) out = out.filter((x) => x.v !== null);
     const total = out.length;
     if (args.limit) out = out.slice(0, args.limit);
-    if (out.length > MOST_ROWS) wrong(`That is ${out.length} rows; an answer holds ${MOST_ROWS}. Group by something longer, or give sort and limit (such as sort: highest, limit: 10).`);
+    if (out.length > MOST_ROWS) wrong(`That is ${out.length} rows; an answer holds ${MOST_ROWS}. Group by something longer, or give sort and limit (such as sort: highest, limit: 10)${by === "day" ? ": whole_period, with each state's median day, covers every day either way" : ""}.`);
     if (rows.every((x) => x.v === null)) {
       const roof = q.last < ROOFTOP_FROM && q.terms.find((t) => HAS_ROOFTOP.has(t.measure) || t.of === "underlying_demand");
       if (roof) wrong(`AEMO's rooftop solar estimates begin on 1 August 2016, so there is no figure before then for ${plain(roof)}${roof.measure === "rooftop" ? "" : ", which has rooftop solar in it"}. Hydro, wind, solar (farms) and wind_and_solar go back to November 2010.`);
@@ -902,7 +902,7 @@ export default function add(kit) {
       months: { type: "string", description: "Optional: only these months, in every year asked, such as 12,1,2 for summers." },
       only_when: { type: "string", description: "Optional: count only the intervals when this held, such as: price < 0; price sa > 300; raise_regulation sa > 300; flow qni towards qld > 0; coal share nem > 70; rooftop > coal; basslink at limit. Join several with and. Without a state it means the row's own. first_at and last_at are then the first and last time it held, so from an early year they date when something first happened." },
       only_days_when: { type: "string", description: "Optional: count only the days when this held, starting with highest, lowest, average, total or spread, with hours if needed, such as: average rooftop vic 11:00-13:00 > 3000; spread price > 100; highest temperature nsw > 35. Join several with and." },
-      group_by: { type: "string", enum: GROUPS, description: "Optional: a row for each of these. hour gives an average day; each_hour is one hour after another; week is Monday to Sunday. Defaults to none, one figure for the whole time." },
+      group_by: { type: "string", enum: GROUPS, description: "Optional: a row for each of these. hour gives an average day; each_hour is one hour after another; week is Monday to Sunday; day also gives the days' medians, in whole_period. Defaults to none, one figure for the whole time." },
       top: { type: "string", description: "Optional: only the highest or lowest intervals, such as: 20 highest price nsw; 10 lowest wind nem. They are listed, with every measure asked at each." },
       top_by: { type: "string", enum: ["5min", "30min", "hour", "day", "one_a_day"], description: "Optional, with top: what is ranked, by its average. one_a_day ranks days by their one highest (or lowest) 5 minutes, and counts only those: for the 20 highest-demand evenings, say. Defaults to 5min." },
       weighted_by: { type: "string", description: "Optional: also average a price weighted by this, such as demand, wind, solar, output Stockyard Hill, or charged Hornsdale (a battery is found first): for output, the price received, and as a percentage of the plain average." },
