@@ -31,6 +31,7 @@ const good = (more = {}) => ({ type: "end", ok: true, kind: "answer", text: "Que
 // A stand-in for the service: a script of what it sends for each request; it keeps what it was sent, and whether it was hung up on.
 const sent = [];
 const service = (...scripts) => async (url, init) => {
+  if (url.endsWith("/health")) return Response.json({ ok: true, max_jobs: 3 });
   const script = scripts[Math.min(sent.filter((x) => x.of === scripts).length, scripts.length - 1)], mine = { of: scripts, url, headers: init.headers, body: JSON.parse(init.body), signed: createHmac("sha256", HMAC).update(init.headers["X-Timestamp"] + init.body).digest("hex") === init.headers["X-Signature"], left: false };
   sent.push(mine);
   init.signal.addEventListener("abort", () => { mine.left = true; });
@@ -54,15 +55,15 @@ out.fixed = await run(service([wrong], [good()])); out.fixAsked = sent.at(-1).bo
 out.twice = await run(service([wrong], [wrong]));
 for (const code of ["busy", "limit", "paused", "timeout", "mcp", "grok"]) (out.codes = out.codes || {})[code] = (({ text: t, writer, fallback }) => ({ t: !!t, writer, fallback }))(await run(service([{ type: "end", ok: false, error: { code, message: "x" } }])));
 out.refused = (await run(service(403))).fallback; out.cut = (await run(service([{ type: "started" }]))).fallback; out.down = (await run(async () => { throw new Error("no route"); })).fallback;
-// Eight to end first at 30 seconds each, two together, is over the wait: it hangs up at once. So does a wait that runs out.
-out.five = (await run(service([{ type: "queued", position: 5, median_seconds: 30 }, { type: "started" }, good()]))).writer;
-out.queue = (await run(service([{ type: "queued", position: 8, median_seconds: 30 }, 5000, good()]))).fallback; out.queueLeft = sent.at(-1).left;
+// Ten to end first at 30 seconds each, three together, is over the wait: it hangs up at once. So does a wait that runs out.
+out.five = (await run(service([{ type: "queued", position: 8, median_seconds: 30 }, { type: "started" }, good()]))).writer;
+out.queue = (await run(service([{ type: "queued", position: 10, median_seconds: 30 }, 5000, good()]))).fallback; out.queueLeft = sent.at(-1).left;
 out.short = (await run(service([{ type: "queued", position: 2, median_seconds: 30 }, { type: "started" }, good()]))).writer;
 out.slow = (await run(service([{ type: "started" }, 3000, good()]), { cfg: { wait: 0.2 } })).fallback; out.slowLeft = sent.at(-1).left;
 const gone = new AbortController(); setTimeout(() => gone.abort(), 60); out.left = await run(service([{ type: "started" }, 3000, good()]), { signal: gone.signal }); out.leftThere = sent.at(-1).left;
 // An effort named: sent with the draft, not with its fix, and given its own time.
-out.effort = await run(service([{ ...wrong, effort: "high", reasoning_tokens: 900 }], [{ ...good(), effort: "high", reasoning_tokens: 300 }]), { writers: ["draft:high", "anthropic/claude-haiku-5.5"], cfg: { wait: 0.05 } });
-out.effortSent = sent.slice(-2).map((s) => [s.body.effort ?? null, s.body.job_seconds ?? null, s.url.endsWith("/fix")]); out.effortBad = (await run(service([good()]), { writers: ["draft:most", "draft"] })).writer;
+out.effort = await run(service([{ ...wrong, effort: "high", reasoning_tokens: 900 }], [{ ...good(), effort: "high", reasoning_tokens: 300 }]), { writers: ["draft:high", "anthropic/claude-haiku-5.5"], cfg: { wait: 0.05 } }); const longer = await run(service([good()]), { writers: ["draft:xhigh@600"] }); out.longer = [longer.writer, sent.at(-1).body.effort, sent.at(-1).body.job_seconds];
+out.effortSent = sent.slice(-3, -1).map((s) => [s.body.effort ?? null, s.body.job_seconds ?? null, s.url.endsWith("/fix")]); out.effortBad = (await run(service([good()]), { writers: ["draft:most", "draft:high@900", "draft"] })).writer;
 // The day's allowance, and no service at all.
 db.prepare("DELETE FROM draft_use").run(); const calls = sent.length; out.allowed = [(await run(service([good()]), { cfg: { a_day: 1 } })).writer, (await run(service([good()]), { cfg: { a_day: 1 } })).fallback]; out.allowedSent = sent.length - calls;
 out.unset = (await run(service([good()]), { cfg: { url: "" } })).fallback; out.alone = await run(null, { writers: [] });
@@ -182,7 +183,8 @@ class Answer(unittest.TestCase):
     def test_an_effort_by_name(self):
         r = self.out["effort"]
         self.assertEqual((r["status"], r["writer"], r["reader"], r["drafts"]["effort"], r["drafts"]["reasoning_tokens"]), ("answered", "draft:high", "openai/gpt-6-luna", "high", 1200))
-        self.assertEqual(self.out["effortSent"], [["high", 420, False], [None, None, True]], "the fix keeps its draft's")
+        self.assertEqual(self.out["effortSent"], [["high", 300, False], [None, None, True]], "the fix keeps its draft's")
+        self.assertEqual(self.out["longer"], ["draft:xhigh@600", "xhigh", 600])
         self.assertEqual(self.out["effortBad"], "draft", "one that doesn't exist is passed over")
         self.assertNotIn("effort", self.out["request"]["keys"], "left out, the service's own")
 

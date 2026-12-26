@@ -2,13 +2,19 @@
 // the reply, and sends back the draft with every tool call it made. Nothing in it is taken on trust: each call is run again here, and the
 // draft has to pass the same checks and second reading as a reply written here (workOn in bot.js), against this server's own answers.
 //
-// settings, key draft_service: { url, wait (seconds), a_day (questions), at_once (how many it works on together), mcp, secrets }. secrets is what the names of its three secrets on the
+// settings, key draft_service: { url, wait (seconds), a_day (questions), mcp, secrets }. secrets is what the names of its three secrets on the
 // Worker begin with: ..._CLIENT_ID and ..._CLIENT_SECRET (a Cloudflare Access service token) and ..._HMAC_SECRET (each request is signed with it).
 import { OWN_TOOLS, READER_DATA, botTools, draftPrompt, workOn } from "./bot.js";
 
-// How hard its model thinks, and how long it may take over it, seconds: low unless a writer's name says otherwise (draft:high).
-export const EFFORTS = { low: 110, medium: 240, high: 420, xhigh: 600 };
-export const DRAFT = { wait: 120, a_day: 100, at_once: 2, more: 1.5, mcp: "https://nemdata-dev.gencost2050.au/mcp" };   // more: how far past the wait the fix may take the two together
+// How hard its model thinks, and how long it may take over it, seconds: low unless a writer's name says otherwise (draft:high, or
+// draft:high@600 for longer).
+export const EFFORTS = { low: 110, medium: 300, high: 300, xhigh: 300 };
+const NAMED = /^draft:([a-z]+)(?:@(\d{2,3}))?$/;
+export function effortOf(writer) {
+  const m = NAMED.exec(writer || "");
+  return m && Object.hasOwn(EFFORTS, m[1]) && (!m[2] || (m[2] >= 30 && m[2] <= 600)) ? { effort: m[1], seconds: Number(m[2]) || EFFORTS[m[1]] } : null;
+}
+export const DRAFT = { wait: 120, a_day: 100, more: 1.5, mcp: "https://nemdata-dev.gencost2050.au/mcp" };   // more: how far past the wait the fix may take the two together
 const enc = new TextEncoder(), hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 export async function signed(secret, stamp, body) {
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -35,7 +41,7 @@ async function* linesOf(body) {
 // which cancels the job there, when the time is up, when the place in the queue would take it past that, or when the caller gives up.
 export async function follow(env, cfg, path, payload, { seconds, onLine = () => {}, signal = null, fetcher = fetch, now = () => Date.now() }) {
   const body = JSON.stringify(payload), stamp = String(Math.floor(now() / 1000)), stop = new AbortController(), keys = keysOf(env, cfg);
-  let why = null;
+  let why = null, together = null;
   const quit = (code, message) => { if (!why) { why = { ok: false, error: { code, message } }; stop.abort(); } return why; };
   const timer = setTimeout(() => quit("slow", `No draft in ${Math.round(seconds)} seconds`), seconds * 1000), left = () => quit("left", "The caller went away");
   if (signal) { if (signal.aborted) left(); else signal.addEventListener("abort", left, { once: true }); }
@@ -45,9 +51,10 @@ export async function follow(env, cfg, path, payload, { seconds, onLine = () => 
     for await (const line of linesOf(res.body)) {
       if (line.type === "end") return line;
       onLine(line);
-      // position: how many have to end before this one starts, at_once of them going together.
+      // position: how many have to end before this one starts; the service says how many it works on together.
       const median = line.type === "queued" && line.position > 0 ? line.median_seconds || 0 : 0;
-      if (median && (line.position / (cfg.at_once || 1) + 1) * median > seconds) return quit("queue", `${line.position} to end first, about ${Math.round(median)} seconds each`);
+      if (median && together === null) together = Number((await health(env, cfg, fetcher)).max_jobs) || 1;
+      if (median && (line.position / together + 1) * median > seconds) return quit("queue", `${line.position} to end first, about ${Math.round(median)} seconds each`);
     }
     return why || { ok: false, error: { code: "cut off", message: "The answer stopped before its end" } };
   } catch (e) {
@@ -84,9 +91,9 @@ export function sameAnswer(mine, theirs) {
 }
 
 // Has the service draft a reply. { r } is a finished answer, as answerQuestion() gives it; { fallback } says why there's none.
-export async function draftAnswer(post, { env, cfg: given, effort = null, id, ai, call, now, reader, before = {}, longest, picture = true, progress = () => {}, signal = null, fetcher }) {
+export async function draftAnswer(post, { env, cfg: given, writer = "draft", id, ai, call, now, reader, before = {}, longest, picture = true, progress = () => {}, signal = null, fetcher }) {
   // An effort asked for by name is given its own time, on top of the wait for a place.
-  const cfg = { ...DRAFT, ...given }, long = effort ? EFFORTS[effort] : 0, began = Date.now(), tools = botTools();
+  const cfg = { ...DRAFT, ...given }, { effort = null, seconds: long = 0 } = effortOf(writer) || {}, began = Date.now(), tools = botTools();
   const log = { drafts: 0, calls: 0, differ: 0, unsure: 0, differed: [], service_seconds: 0, plan_usd: 0, ...(effort ? { effort, reasoning_tokens: 0 } : {}) };
   let raw = null;
   // A plain tool's answer before it's cut down for a model, to hold against what the service was given.
