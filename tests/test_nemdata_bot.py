@@ -274,6 +274,9 @@ out.far = [lim(-406.4, -200, -416.8), lim(-416.5, -200, -416.8), lim(-200, -200,
 }
 const nowRows = { "05:55": 21, "06:00": 12 }, nowCall = async (n, a) => ({ structuredContent: a.date === "2026-12-26" ? { answer: { intervals: Object.entries(nowRows).map(([k, v]) => ({ interval_ending: k, price: v, demand: 1000, net_imports: -5, coal: 1, charging: -3, rooftop: k === "05:55" ? 90 : null })) } } : { error: "none" } });
 out.rightNow = (await b.rightNow({ region: "sa" }, nowCall, Date.parse("2026-12-25T20:02:00Z"))).answer.regions;
+// Who set the price over a month: the ten that did most often, named, in place of a count for hundreds.
+const many = Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`UNIT${i}`, 300 - i])), setters = async () => ({ structuredContent: { answer: { region: "Queensland", rows: [{ month: "2026-11", region: "Queensland", intervals: 1000, share_pct: { coal: 60 }, units: many, companies: { Alpha: 20, Bravo: 640 } }], unit_info: Object.fromEntries(Object.keys(many).map((k) => [k, { station: `Station of ${k} with a long name`, company: "Bravo", fuel: "coal" }])) } } });
+out.setters = await b.serverTool("who_set_the_price", {}, setters);
 // A post answered long after it was written: "current" is from then. One answered within minutes isn't told.
 out.late = []; for (const ago of [14 * 3600e3, 5 * 60e3]) { const now = Date.parse("2026-12-26T03:00:00Z"); await b.answerQuestion("price for the current market day?", { now, tools, model: "anthropic/claude-haiku-5.5", before: { asked: now - ago }, ai: async (m) => { out.late.push(JSON.stringify(m)); return reply("", [], "stop"); }, call: async () => ({ structuredContent: {} }) }); }
 // Rooftop solar up to now: AEMO's estimate runs to 00:30, its forecast stands in for the last 5 minutes. All five states alike.
@@ -442,6 +445,14 @@ class Bot(unittest.TestCase):
     def test_right_now(self):
         r = self.out["rightNow"][0]
         self.assertEqual((r["region"], r["interval_ending"], r["price"], r["batteries_charging_mw"], r["rooftop_solar_mw"], r["rooftop_solar_as_of"]), ("South Australia", "2026-12-26 06:00", 12, 3, 90, "2026-12-26 05:55"))
+
+    def test_who_set_the_price_most_often(self):
+        row = self.out["setters"]["answer"]["rows"][0]
+        self.assertEqual(([x["unit"] for x in row["units_most_often"]][:2], len(row["units_most_often"])), (["UNIT0", "UNIT1"], 10))
+        self.assertEqual(row["units_most_often"][0], {"unit": "UNIT0", "station": "Station of UNIT0 with a long name", "company": "Bravo", "fuel": "coal", "intervals": 300, "share_of_time_pct": 30})
+        self.assertEqual(row["companies_most_often"], [{"company": "Bravo", "intervals": 640, "share_of_time_pct": 64}, {"company": "Alpha", "intervals": 20, "share_of_time_pct": 2}])
+        self.assertNotIn("units", row)
+        self.assertNotIn("unit_info", self.out["setters"]["answer"])
 
     def test_an_old_post_is_answered_as_of_when_it_was_written(self):
         self.assertIn("The post was written at 23:00 on Friday 2026-12-25", self.out["late"][0])

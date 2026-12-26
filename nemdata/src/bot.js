@@ -225,9 +225,20 @@ export function flowInWords(name, out, newest = null) {
   if (limit) a.newest_limit_in_words = limit;
   return out;
 }
+// Who set the price over whole months has a count for every unit and company, hundreds of them, which is too long to read: the ones
+// that set it most often are listed instead, named, with their share.
+const MOST_OFTEN = 10;
+async function adapted(name, args, call) {
+  const r = await call(name, args), body = (r && r.structuredContent) || JSON.parse(r.content[0].text), a = body.answer;
+  if (name !== "who_set_the_price" || !a || !a.unit_info || !Array.isArray(a.rows) || !a.rows.some((x) => x.units)) return r;
+  const { unit_info: info, ...rest } = a, top = (counts, of, named) => Object.entries(counts || {}).sort((x, y) => y[1] - x[1]).slice(0, MOST_OFTEN).map(([k, n]) => ({ ...named(k), intervals: n, share_of_time_pct: Math.round((1000 * n) / of) / 10 }));
+  const rows = a.rows.map(({ units, companies, share_by_hour_pct: hours, ...x }) => ({ ...x, ...(a.rows.length === 1 && hours ? { share_by_hour_pct: hours } : {}),
+    units_most_often: top(units, x.intervals, (unit) => ({ unit, ...(info[unit] || {}) })), companies_most_often: top(companies, x.intervals, (company) => ({ company })) }));
+  return { structuredContent: { ...body, answer: { ...rest, rows, about_the_lists: `The ${MOST_OFTEN} that set the price most often, of all that did. More than one can set it at once, so the shares add up to more than 100%. A unit in another state can set a state's price.` } } };
+}
 // One of the server's tools, as the model gets its answer. Today's flows by the hour: the newest 5 minutes come from the same day in full.
 export async function serverTool(name, args, call) {
-  const out = forModel(await call(name, args)), a = out.answer;
+  const out = forModel(await adapted(name, args, call)), a = out.answer;
   let newest = null;
   if (name === "power_flows" && a && a.live_so_far && Array.isArray(a.hourly_averages)) newest = await newestFlow(call, args.link, a.date).then((x) => x && x.last).catch(() => null);
   return timedPrices(name, flowInWords(name, out, newest));
@@ -461,7 +472,7 @@ export async function fleetPicture(args, call, now) {
 async function tableOf(args, call, now) {
   const known = toolList().map((t) => t.name).filter((n) => !LEFT_OUT.has(n)), own = ["right_now", "trading_day_prices", "fleet_capacity_factor"];
   if (![...known, ...own].includes(args.tool)) return { error: `Give tool as one of your tools that gives figures, not "${clip(String(args.tool), 60)}".` };
-  const r = await drawTable(args, (name, a) => (own.includes(name) ? OWN_TOOLS.get(name).run(a, call, now) : call(name, a)));
+  const r = await drawTable(args, (name, a) => (own.includes(name) ? OWN_TOOLS.get(name).run(a, call, now) : adapted(name, a, call)));
   return r.error ? r : { chart: r.chart, ...forModel({ structuredContent: { answer: r.answer, definitions: r.definitions } }) };
 }
 export const OWN_TOOLS = new Map([["fleet_capacity_factor", { run: fleetPicture, tool: { type: "function", function: { name: "fleet_capacity_factor",
