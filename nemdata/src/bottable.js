@@ -95,6 +95,11 @@ export function listsIn(answer) {
 }
 const numbersIn = (x, before = "") => Object.entries(x).flatMap(([k, v]) => (typeof v === "number" ? [`${before}${k}`] : v && typeof v === "object" && !Array.isArray(v) && !before ? numbersIn(v, `${k}.`) : []));
 
+// A cell that is a thing with a figure, such as the farm with the highest capacity factor: 41.4%, Dundonnell.
+function thingSaid(v) {
+  const [k, n] = Object.entries(v).find(([, x]) => typeof x === "number") || [], [unit, dollars] = k ? unitOf(k) : [""], name = v.station || v.name || v.unit;
+  return [k ? `${figure(n, unit === "%" ? 1 : placesFor([n], { dollars }), { dollars })}${unit === "%" ? "%" : unit && !dollars ? ` ${unit}` : ""}` : "", name ? plant(name) : ""].filter(Boolean).join(", ") || NONE;
+}
 // Columns of figures as text: each unit in a size that suits it, and each kind of figure to the same number of places.
 function written(columns) {
   const by = (list, key) => list.reduce((m, c) => m.set(key(c), [...(m.get(key(c)) || []), c]), new Map()), nums = (list) => list.flatMap((c) => c.values.filter((v) => typeof v === "number"));
@@ -104,7 +109,7 @@ function written(columns) {
   for (const g of prices) g.places = Math.max(...prices.map((x) => x.places));   // cents in one column of prices, cents in them all
   for (const { list, places } of groups) {
     const signed = /change/.test(list[0].field);
-    for (const c of list) c.cells = c.values.map((v) => ({ t: typeof v === "number" ? figure(v, places, { dollars: c.dollars, signed }) : v == null ? NONE : c.date ? periodSaid(v, { year: c.date !== "same year" }) : capital(String(v).replace(/_/g, " ")) }));
+    for (const c of list) c.cells = c.values.map((v) => ({ t: typeof v === "number" ? figure(v, places, { dollars: c.dollars, signed }) : v == null ? NONE : typeof v === "object" ? thingSaid(v) : c.date ? periodSaid(v, { year: c.date !== "same year" }) : capital(String(v).replace(/_/g, " ")) }));
   }
   return columns;
 }
