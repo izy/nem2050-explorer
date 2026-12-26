@@ -37,6 +37,8 @@ objects["bids/stack/sa/2026-11-02.json"] = stack("2026-11-02", [["PPCCGT", "gas"
 const day = (r, date, output) => ({ region: REG[r], date, price: flat(50), demand: flat(1), net_imports: flat(0), charging: flat(0), output, rooftop_solar: { mw: Array.from({ length: 48 }, (_, i) => i) }, notes: [] });
 const out5 = (coal) => ({ coal: flat(coal), gas: flat(40).map((v, i) => (i === 9 ? null : v)), hydro: flat(1), wind: flat(2), solar: flat(3), battery: flat(4), other: flat(5) });
 objects["day/sa/2026-11-02.json"] = day("sa", "2026-11-02", out5(0)); objects["day/vic/2026-11-02.json"] = day("vic", "2026-11-02", out5(600)); objects["day/nsw/2026-11-02.json"] = day("nsw", "2026-11-02", out5(700));
+// December's rooftop solar in each day's own file, but one day short of a half hour.
+for (let d = 1; d <= 22; d += 1) { const date = `2026-12-${String(d).padStart(2, "0")}`; objects[`day/sa/${date}.json`] = { ...day("sa", date, out5(0)), rooftop_solar: { mw: Array.from({ length: 48 }, (_, i) => (d === 9 && i === 20 ? null : 4)), first_published: true } }; }
 let reads = 0;
 const env = { SITE: { async get(k) { reads += 1; return k in objects ? { text: async () => JSON.stringify(objects[k]) } : null; }, async head(k) { return k in objects ? {} : null; } } };
 let id = 0;
@@ -45,6 +47,7 @@ const out = { types: GAS_TYPE, words: [typeOf("X", "other", "liquid fuel (diesel
 for (const [k, a] of Object.entries({ month: { from: "2026-11", detail: "monthly" }, both: { from: "2026-11", to: "2026-12", detail: "monthly" }, part: { region: "sa", from: "2026-11-02", to: "2026-11-30", detail: "monthly" }, daily: { region: "sa", from: "2026-11", detail: "daily" },
   daily5: { from: "2026-11-02", detail: "daily", page: 5 }, five: { region: "sa", from: "2026-11-02" }, vic: { region: "vic", from: "2026-11-02" }, gone: { region: "tas", from: "2026-11-02" } })) out[k] = await call("fuel_types", a);
 out.mix = { month: await call("fuel_mix", { from: "2026-11", detail: "monthly" }), daily: await call("fuel_mix", { region: "sa", from: "2026-11", detail: "daily" }), five: await call("fuel_mix", { region: "sa", from: "2026-11-02" }) };
+out.roof = { mix: await call("fuel_mix", { region: "sa", from: "2026-12-01", to: "2026-12-08", detail: "monthly" }), gap: await call("fuel_mix", { region: "sa", from: "2026-11", to: "2026-12", detail: "monthly" }), types: await call("fuel_types", { region: "sa", from: "2026-12-01", to: "2026-12-08", detail: "monthly" }), daily: await call("fuel_types", { region: "sa", from: "2026-12-08", to: "2026-12-09", detail: "daily" }) };
 out.errors = {};
 for (const [k, a] of Object.entries({ nothing: {}, words: { from: "last week" }, region: { from: "2026-11", region: "wa" }, before: { from: "2010-10" }, today: { from: "2026-12-23" }, page: { from: "2026-11-02", region: "sa", page: 2 }, dailyPage: { from: "2026-11", detail: "daily", page: 6 }, long: { from: "2000-01", to: "2026-12", detail: "monthly" } })) out.errors[k] = (await call("fuel_types", a)).error;
 process.stdout.write(JSON.stringify(out));
@@ -101,6 +104,21 @@ class FuelTypes(unittest.TestCase):
         for x, y in zip(a["days"][0]["intervals"], b):
             row = dict(zip(a["columns"], x))
             self.assertEqual([row[k] for k in ("interval_ending", "gas", "wind", "other", "rooftop")], [y[k] for k in ("interval_ending", "gas", "wind", "other", "rooftop")])
+
+    def test_rooftop_solar_the_totals_dont_have_yet(self):
+        mix, gap, types, daily = (self.r["roof"][k]["answer"] for k in ("mix", "gap", "types", "daily"))
+        gen = 960 + 48 + 10 + 30 + 96   # 4 MW for a day is 96 MWh
+        for a in (mix, types):
+            x = a["rows"][0]
+            self.assertEqual((x["energy_mwh"]["rooftop"], x["share_of_generation_pct"]["rooftop"], x["share_of_generation_pct"]["gas"]), (8 * 96, round(100 * 96 / gen, 1), round(100 * 960 / gen, 1)), "from each day's own file")
+            self.assertNotIn("shares_leave_out", x)
+            self.assertIn("from 2026-12-01 to 2026-12-08 is AEMO's estimate as first published", " ".join(a["notes"]))
+        november, december = gap["rows"]
+        self.assertNotIn("shares_leave_out", november)
+        self.assertEqual((december["energy_mwh"]["rooftop"], december["days_without_rooftop_solar"]), (21 * 96, 1), "the 9th lacks a half hour")
+        self.assertEqual(december["shares_leave_out"], "rooftop solar on 2026-12-09: the other shares read too high")
+        self.assertEqual(gap["whole_period"][0]["shares_leave_out"], december["shares_leave_out"])
+        self.assertEqual([x.get("shares_leave_out") for x in daily["rows"]], [None, "rooftop solar on 2026-12-09: the other shares read too high"])
 
     def test_part_of_a_month_has_no_split(self):
         rows = self.rows("both")

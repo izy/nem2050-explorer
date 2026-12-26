@@ -18,7 +18,7 @@ const PER_DAY = 288;
 const SORT = { net_revenue: "net_revenue", sold: "sold_mwh", bought: "bought_mwh", price_received: "average_price_received", price_paid: "average_price_paid",
   registered_mw: "registered_mw", full_power_hours: "full_power_hours_a_day", round_trip: "round_trip_pct", frequency_income: "frequency_income" };
 const ESTIMATE = "These are estimates. net_revenue is for the energy market only; frequency_income, where given, is what the battery was paid for standing ready in the frequency services. Contracts, fees, losses and a battery's own share of what those services cost aren't in either. "
-  + "They follow AEMO's dispatch targets, as unit_history does; a battery's measured output can differ a good deal from them.";
+  + "They follow AEMO's dispatch targets, as unit_history does: what AEMO's dispatch asked each battery to sell and to draw, not what was measured, which can differ a good deal. unit_output has what was measured.";
 const FROM_READINGS = ESTIMATE.replace(/They follow.*$/, "They follow AEMO's readings of each battery's output, as its dispatch targets aren't used for these days.");
 const NOTE = "These are estimates worked out from AEMO's records. They say nothing about why.";
 
@@ -32,7 +32,7 @@ export function batteryList(units) {
 
 export default function add(kit) {
   const { tool, CHECK, AskError, read, REGIONS, RID, SITE_URL, PAGE_DEFS, UNIT_REVENUE, regionList, checkPage, r1, r2, sum, nemToday, addDays, daysBetween, isDay, isMonth, lastOfMonth,
-    monthsFrom, dayList, dayOrMonth, ending, settledPrices } = kit;
+    monthsFrom, dayList, dayOrMonth, ending, settledPrices, plainName, hasName } = kit;
 
   // ---- sums ----
   const blank = () => ({ sold: 0, bought: 0, soldAcross: 0, boughtAcross: 0, earned: 0, paid: 0, net: 0, mwDays: 0, days: 0 });
@@ -154,9 +154,9 @@ export default function add(kit) {
       if (two.length < 2) return b;
       return { ...b, units: two.some((u) => u.duid === code) ? two.filter((u) => u.duid === code) : b.units.filter((u) => u.type !== "BIDIRECTIONAL") };
     }
-    const q = String(args.station).trim().toLowerCase();
+    const q = plainName(args.station);
     if (q.length < 3) throw new AskError("Give at least three letters of a battery's station name (station), or its unit code (unit).");
-    const hits = list.filter((b) => b.station.toLowerCase().includes(q)), exact = hits.filter((b) => b.station.toLowerCase() === q);
+    const hits = list.filter((b) => hasName(b.station, q)), exact = hits.filter((b) => plainName(b.station) === q);
     if (!hits.length) throw new AskError(`No battery's station name contains "${args.station}". Use search with fuel: battery to list them.`);
     if (hits.length > 1 && exact.length !== 1) throw new AskError(`"${args.station}" matches ${hits.length} batteries: ${hits.slice(0, 12).map((b) => b.station).join("; ")}${hits.length > 12 ? "; ..." : ""}. Give more of the name, or a unit code.`);
     return exact.length === 1 ? exact[0] : hits[0];
@@ -170,11 +170,11 @@ export default function add(kit) {
   };
 
   const FIGURE_DEFS = {
-    sold_mwh: "energy sent out, MWh: output above zero, a twelfth of an hour an interval (source says what output is)", bought_mwh: "energy taken to charge, MWh: output below zero",
+    sold_mwh: "energy sent out, MWh: output above zero, a twelfth of an hour an interval (source says whether output is AEMO's dispatch target or what was measured)", bought_mwh: "energy taken to charge, MWh: output below zero, the same way",
     average_price_received: "average price of the energy sold, $/MWh; null where none was", average_price_paid: "average price of the energy bought, $/MWh; below zero when the battery was paid to charge; null where none was",
-    net_revenue: "estimated market revenue, $: average output over each 5 minutes (source says what output is) times the regional price (before 1 October 2021, the half-hourly trading price), less what the energy bought cost; energy only, before loss factors, fees, frequency-service income and contracts; not a company's income", frequency_income: `estimated payments for standing ready in the frequency services, $: MW enabled times the service's price, every 5 minutes, before the battery's own share of what the services cost; ${INCOME_TO_KNOW}; null where the day or month isn't in yet (about two days). frequency_earnings gives it by service`, round_trip_pct: "energy sold over energy bought, %. It isn't the battery's efficiency: over a few days it depends on what was stored at the start and left at the end, so it can pass 100, and measured output can differ from the dispatch targets",
+    net_revenue: "estimated market revenue, $: average output over each 5 minutes (source says what output is) times the regional price (before 1 October 2021, the half-hourly trading price), less what the energy bought cost; energy only, before loss factors, fees, frequency-service income and contracts; not a company's income", frequency_income: `estimated payments for standing ready in the frequency services, $: MW enabled times the service's price, every 5 minutes, before the battery's own share of what the services cost; ${INCOME_TO_KNOW}; null where the day or month isn't in yet (about two days). frequency_earnings gives it by service`, round_trip_pct: "energy sold over energy bought, %. It isn't the battery's efficiency: over a few days it depends on what was stored at the start and left at the end, so it can pass 100, and what was measured can differ from the dispatch targets",
     registered_mw: "registered capacity to sell, as AEMO lists it now, MW; it can be well above the most the battery may send out (projects_and_closures has AEMO's figure for that), and then full_power_hours_a_day reads low", full_power_hours_a_day: "MWh sold a day for each registered MW: the hours a day at full power it would take to sell as much. In monthly figures a battery's first month counts every day of the month",
-    source: "dispatch_targets: AEMO's dispatch target for the end of each 5 minutes, as unit_history uses; output_readings: AEMO's readings of each unit's output, a few minutes after each, for days its targets aren't in for yet, or one recent day of several regions; output over each 5 minutes is then the average of the readings at its start and end",
+    source: "dispatch_targets: AEMO's dispatch target for the end of each 5 minutes, as unit_history uses, not what was measured (unit_output has that); output_readings: AEMO's readings of each unit's output, a few minutes after each, for days its targets aren't in for yet, or one recent day of several regions; output over each 5 minutes is then the average of the readings at its start and end",
     so_far: "how far the day's figures go (NEM time)", intervals_with_figures: "how many of the day's 288 five-minute intervals have figures, given where some are missing", days_without_figures: "days asked with no figures on hand",
     units: "AEMO's unit codes for the battery. Until 2024 most were two units, one selling and one charging, added up here",
     estimate: "what kind of figures these are", notes: "anything about the period to know",

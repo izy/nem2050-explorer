@@ -57,6 +57,7 @@ class Curtailed(unittest.TestCase):
         raw = os.path.join(cls.tmp.name, "raw")
         make(raw)
         cls.aemo, cls.bucket, cls.log = r2.LocalBucket(raw), r2.LocalBucket(os.path.join(cls.tmp.name, "site")), io.StringIO()
+        cls.bucket.put_bytes("day/sa/2024-01-01.json", json.dumps({"price": [-5.0] * 72 + [0] * 72 + [-5.0] * 144}).encode())   # below $0 for half the time it was held down
         with redirect_stdout(cls.log):
             curtailed.make(cls.ctx(), ["2023-12", "2024-01"], NOW)
         cls.get = lambda k: json.loads(cls.bucket.get_bytes(k))
@@ -85,6 +86,15 @@ class Curtailed(unittest.TestCase):
         self.assertEqual((d["wind_available_mwh"][0], d["wind_curtailed_mwh"][0], d["solar_available_mwh"][0]), (1440.0, 360.0, None))
         h = d["by_hour_mwh"]["2023-12"]
         self.assertEqual((h["days"], h["wind_available"][0], h["wind_curtailed"][11], h["wind_curtailed"][12]), (31, 31 * 60.0, 31 * 30.0, 0.0))
+
+    def test_each_farm(self):
+        d = type(self).get("farms/2024-01.json")
+        self.assertEqual((sorted(d["farms"]), d["first_day"], d["days"]), (["SOLAR1", "WIND1"], "2024-01-01", 2))
+        w = d["farms"]["WIND1"]
+        self.assertEqual((w["station"], w["region"], w["fuel"], w["capacity_mw"]), ("WIND1", "sa", "wind", 100.0))
+        self.assertEqual((w["intervals"], w["available"], w["curtailed"]), ([288, 288], [1440.0, 1440.0], [360.0, 360.0]))
+        self.assertEqual(w["curtailed_below_0"], [180.0, None], "half of it while the price was below zero; no price on hand the next day")
+        self.assertEqual(d["farms"]["SOLAR1"]["curtailed"][0], 1.7)
 
     def test_a_month_again_keeps_the_others(self):
         before = type(self).get("curtailed/sa/2024.json")

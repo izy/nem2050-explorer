@@ -87,9 +87,9 @@ class Settings(unittest.TestCase):
                          "the public bucket only")
 
     def test_live_panel_timer_and_processing_cap(self):
-        self.assertEqual(self.cfg.get("triggers"), {"crons": ["2-59/5 * * * *", "3-59/5 * * * *", "0 0-12,20-23 * * *"]},
-                         "two minutes after each 5-minute mark; the collectors a minute later, as a run of their own; the usage email on the hour")
-        self.assertEqual(self.cfg.get("limits"), {"cpu_ms": 300})
+        self.assertEqual(self.cfg.get("triggers"), {"crons": ["2-59/5 * * * *", "3-59/5 * * * *", "0 20 * * *", "1-59/2 * * * *"]},
+                         "two minutes after each 5-minute mark; the collectors a minute later, as a run of their own; the usage email at 6 am; the X account")
+        self.assertEqual(self.cfg.get("limits"), {"cpu_ms": 15000})
 
     def test_rate_limit_for_the_data_route(self):
         self.assertEqual(self.cfg.get("ratelimits"), [{"name": "SCRAPE", "namespace_id": "4201", "simple": {"limit": 120, "period": 60}},
@@ -130,9 +130,9 @@ class Pages(unittest.TestCase):
             else:
                 self.assertNotIn('name="robots"', html, p.name)
             scripts = re.findall(r"<script[^>]*>", html)
-            own = {"index.html": ["daychart.js", "now.js", "day.js"], "prices.html": ["prices.js"], "links.html": ["links.js"],
-                   "bids.html": ["names.js", "bids.js"], "stats.html": ["names.js", "stats.js"], "offers.html": ["offers.js"],
-                   "developers.html": ["copy.js"], "connect.html": ["connect.js"], "setters.html": ["setters.js"], "record.html": ["names.js", "record.js"], "chart.html": ["chart-read.js", "chart.js"]}.get(p.name, [])
+            own = {"index.html": ["palette.js", "daychart.js", "now.js", "day.js"], "prices.html": ["prices.js"], "links.html": ["palette.js", "links.js"],
+                   "bids.html": ["names.js", "bids.js"], "stats.html": ["palette.js", "names.js", "stats.js"], "offers.html": ["offers.js"],
+                   "developers.html": ["copy.js"], "connect.html": ["connect.js"], "setters.html": ["palette.js", "setters.js"], "record.html": ["palette.js", "names.js", "record.js"], "chart.html": ["palette.js", "chart-read.js", "chart.js"]}.get(p.name, [])
             # Every page with a chart loads the "How to read this chart" helper before its own scripts.
             shared = ["nav.js", "chrome.js"] + (["howto.js"] if own and p.name not in ("developers.html", "connect.html") else [])
             self.assertEqual(scripts, [f'<script src="/assets/{s}" defer>' for s in shared + own], p.name)
@@ -339,7 +339,7 @@ process.stdout.write(JSON.stringify([
         self.assertIn("Fair use:</strong> up to about 120 requests a minute from each address. Past that you'll get a 'too many requests' reply; wait a minute "
                       "and try again. Please keep copies rather than downloading the same files again. For whole years or many regions, read the files "
                       "directly. <code>/data/generation.json</code> changes whenever anything is updated.", dev)
-        self.assertEqual(dev.count("<li><code>"), 35, "the thirty-five tools, a line each")
+        self.assertEqual(dev.count("<li><code>"), 39, "the thirty-nine tools, a line each")
         for words in ("Changes that can break an older client", "hours_towards_to", "hours_VIC1_to_SA1", "the same rows as <code>power_flows</code>"):
             self.assertIn(words, dev, "renamed fields and changed shapes, for anyone with an older client")
         html = (PUBLIC / "publish.html").read_text(encoding="utf-8")
@@ -436,7 +436,7 @@ process.stdout.write(JSON.stringify([
 
     @unittest.skipUnless(shutil.which("node"), "Node is not installed")
     def test_day_chart_figures(self):
-        js = (PUBLIC / "assets" / "daychart.js").read_text(encoding="utf-8")
+        js = "".join((PUBLIC / "assets" / f).read_text(encoding="utf-8") for f in ("palette.js", "daychart.js"))
         script = "globalThis.window = globalThis;\n" + js + r"""
 const C = window.DayChart;
 const n = 288, nul = () => new Array(n).fill(null);
@@ -464,11 +464,11 @@ console.log(JSON.stringify({
         self.assertEqual(out["groups"], [[[0, 2, 4], [8]], [[0, 1, 2], [4]]])
         self.assertEqual(out["clock"], ["12:05 am", "1:00 am", "12:00 pm", "1:00 pm", "midnight"])
         a = out["at2"]
-        self.assertEqual([r["label"] for r in a["rows"]], ["Solar farms", "Wind", "Batteries", "Other", "Hydro", "Gas", "Coal"],
+        self.assertEqual([r["label"] for r in a["rows"]], ["Solar farms", "Wind", "Batteries generating", "Other", "Hydro (incl. pumped)", "Gas", "Coal"],
                          "stacking order, top of the stack first")
         by = {r["label"]: r for r in a["rows"]}
         self.assertEqual([(by[k]["mw"], round(by[k]["share"])) for k in ("Coal", "Wind", "Solar farms")], [(600, 60), (300, 30), (100, 10)])
-        self.assertEqual([by[k]["mw"] for k in ("Batteries", "Other", "Hydro", "Gas")], [0, 0, 0, 0], "sources at zero are kept")
+        self.assertEqual([by[k]["mw"] for k in ("Batteries generating", "Other", "Hydro (incl. pumped)", "Gas")], [0, 0, 0, 0], "sources at zero are kept")
         self.assertEqual(out["fuels"], ["solar", "wind", "coal", "charging"], "the key: the day's fuels, top of the stack first")
         self.assertEqual(out["fuelsTo1"], 4, "up to the slot asked for")
         self.assertNotIn("Rooftop solar", [r["label"] for r in a["rows"]], "no rooftop row without AEMO's estimate")
@@ -521,7 +521,7 @@ console.log(JSON.stringify({
 
     @unittest.skipUnless(shutil.which("node"), "Node is not installed")
     def test_rooftop_solar_still_coming(self):
-        js = (PUBLIC / "assets" / "daychart.js").read_text(encoding="utf-8")
+        js = "".join((PUBLIC / "assets" / f).read_text(encoding="utf-8") for f in ("palette.js", "daychart.js"))
         script = "globalThis.window = globalThis;\n" + js + r"""
 const C = window.DayChart, n = 288, all = (v) => new Array(n).fill(v);
 const d = { date: "2026-12-23", price: all(50), demand: all(1000), net_imports: all(0), charging: all(0), output: Object.fromEntries(C.STACK.filter(([k]) => k !== "rooftop").map(([k]) => [k, all(k === "coal" ? 700 : 0)])),
@@ -540,7 +540,7 @@ console.log(JSON.stringify({ gaps: [C.gapsOf(d).size, C.gapsOf(final).size], a: 
 
     @unittest.skipUnless(shutil.which("node"), "Node is not installed")
     def test_day_csv(self):
-        js = (PUBLIC / "assets" / "daychart.js").read_text(encoding="utf-8")
+        js = "".join((PUBLIC / "assets" / f).read_text(encoding="utf-8") for f in ("palette.js", "daychart.js"))
         script = "globalThis.window = globalThis;\n" + js + r"""
 const C = window.DayChart, n = 288, nul = () => new Array(n).fill(null);
 const d = { date: "2026-12-17", price: nul(), demand: nul(), net_imports: nul(), charging: nul(), output: {}, output_missing: [1] };
@@ -563,17 +563,10 @@ console.log(JSON.stringify({ head, n: rows.length, first: rows[0], gap: rows[1],
         js = (PUBLIC / "assets" / "daychart.js").read_text(encoding="utf-8")
         css = (PUBLIC / "assets" / "style.css").read_text(encoding="utf-8")
         explorer = (ROOT / "site" / "assets" / "style.css").read_text(encoding="utf-8")
-        fuels = {"coal": "#a6561c", "gas": "#6dd3bd", "hydro": "#178a4c", "other": "#8a8f93", "battery": "#5a64c8",
-                 "wind": "#7fa6e3", "solar": "#eea23a", "rooftop": "#fff59e"}
-        for k, colour in fuels.items():
-            self.assertRegex(js, rf'\["{k}", "[^"]+", "{colour}"\]', k)
-        for k in ("coal", "gas", "hydro", "wind", "solar"):
-            self.assertIn(f"--mix-{k}: {fuels['battery' if k == 'battery' else k]};", explorer, "the same colours on both sites")
+        self.assertIn("P.fill(svg, kind)", js, "fuels take their colours from palette.js (tests/test_nemdata_palette.py)")
+        for old in ("#a6561c", "#6dd3bd", "#178a4c", "#5a64c8", "#7fa6e3", "#eea23a", "#fff59e", "#d87ab4", "#e76624", "#00a888", "#0aac23", "#c9bff7", "#d28e05", "#f3cf6b"):
+            self.assertNotIn(old, js + css, old)
         self.assertIn("--mix-hydrogen: #ffc2f0;", explorer)
-        for old in ("#e76624", "#00a888", "#0aac23", "#c9bff7", "#d28e05", "#f3cf6b"):
-            self.assertNotIn(old, js + css + explorer, old)
-        self.assertIn('fill: `url(#${stripes})`', js, "charging and pumping striped")
-        self.assertIn("repeating-linear-gradient(45deg, #5a64c8 0 4px, #0d0f10 4px 6px)", css)
         self.assertIn('line(d.demand, my, "demand", "halo-demand")', js, "a dark edge under each line")
         self.assertIn('line(d.net_imports, my, "imports", "halo-imports")', js)
         self.assertIn(".daychart .demand { fill: none; stroke: #efefef; stroke-width: 1.5; }", css, "1.5 px lines")
@@ -593,9 +586,7 @@ console.log(JSON.stringify({ head, n: rows.length, first: rows[0], gap: rows[1],
         for i in ("now-headline", "now-cards", "now-key", "now-pd-when"):
             self.assertIn(f'id="{i}"', page)
             self.assertIn(f'$("{i}")', js)
-        for fuel, colour in re.findall(r'\["(\w+)", "[^"]+", "(#\w{6})"\]', (PUBLIC / "assets" / "daychart.js").read_text(encoding="utf-8").split("const CHARGE")[0]):
-            if fuel != "rooftop":
-                self.assertIn(f".fuel-{fuel} {{ background: {colour}; }}", css, "the same colours as the charts")
+        self.assertIn("P.paint(make(\"span\"), kindOf(k))", js, "the same colours as the charts")
         self.assertIn("Rooftop solar isn't in them.", js)
 
     def test_the_mcp_server_comes_first_for_developers(self):

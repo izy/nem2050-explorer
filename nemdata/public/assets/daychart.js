@@ -10,20 +10,22 @@
 // strip under the price shows which fuel's offers set the price each 5 minutes (split where more than one
 // did), and the table names them. Used as window.DayChart; no other site is contacted.
 (() => {
-  // Fuel colours, bottom of the stack first. Every pair of neighbours stays clearly apart for normal vision
-  // and for red-, green- and blue-blind readers. Charging and pumping is the batteries colour with stripes.
+  // The figures in a day's file, bottom of the stack first. Their colours are in palette.js, by kind: a region's coal is all black
+  // or all brown, and what's below zero can be batteries charging, pumped hydro pumping, or both in one figure.
   const STACK = [
-    ["coal", "Coal", "#a6561c"], ["gas", "Gas", "#6dd3bd"], ["hydro", "Hydro", "#178a4c"],
-    ["other", "Other", "#8a8f93"], ["battery", "Batteries", "#5a64c8"], ["wind", "Wind", "#7fa6e3"],
-    ["solar", "Solar farms", "#eea23a"], ["rooftop", "Rooftop solar", "#fff59e"],
+    ["coal", "Coal"], ["gas", "Gas"], ["hydro", "Hydro"], ["other", "Other"], ["battery", "Batteries"], ["wind", "Wind"],
+    ["solar", "Solar farms"], ["rooftop", "Rooftop solar"],
   ];
-  const CHARGE = { label: "Charging and pumping", colour: "#5a64c8", ground: "#0d0f10" };
+  const P = window.Palette;
+  // The kind a figure is, for its colour, and its name in the key and the table, for day d's region.
+  const kindOf = (d, k) => (k === "coal" ? P.coalIn(d.region) : k === "charging" ? P.takesIn(d.region, d.date) : k);
+  const nameOf = (d, k) => (k === "hydro" ? P.hydroIn(d.region) : P.LABEL[kindOf(d, k)]);
   const SLOTS = 288;
   const NS = "http://www.w3.org/2000/svg";
-  // Who set the price: the groups of /data/setters/day/ in their order (bit 0 first); loads striped.
-  const SETBY = [["coal", "Coal", "#a6561c"], ["gas", "Gas", "#6dd3bd"], ["hydro", "Hydro", "#178a4c"], ["other", "Other", "#8a8f93"],
-    ["battery", "Batteries", "#5a64c8"], ["wind", "Wind", "#7fa6e3"], ["solar", "Solar farms", "#eea23a"], ["basslink", "Basslink", "#d87ab4"],
-    ["charging", "Charging and pumping", "#5a64c8", true], ["loads", "Other loads", "#8a8f93", true]];
+  // Who set the price: the groups of /data/setters/day/ in their order (bit 0 first). A price can be set from another region, so
+  // these records' coal can be either kind.
+  const SETBY = [["coal", "Coal"], ["gas", "Gas"], ["hydro", "Hydro"], ["other", "Other"], ["battery", "Batteries"], ["wind", "Wind"],
+    ["solar", "Solar farms"], ["basslink", "Basslink"], ["charging", "Charging and pumping"], ["loads", "Other loads"]];
   const B32 = "0123456789abcdefghijklmnopqrstuv";
   // A day's string of 288 two-character codes, as the groups (indexes into SETBY) that set each interval's
   // price: [] none recorded, "adjusted" left out (price changed after dispatch, or market suspended), null unknown.
@@ -92,9 +94,9 @@
       for (const [k] of STACK) if (m[k] >= 0.5) seen.add(k);
       if (m.charging <= -0.5) seen.add("charging");
     }
-    const out = STACK.filter(([k]) => seen.has(k)).reverse().map(([key, label, colour]) => ({ key, label, colour }));
-    if (seen.has("charging")) out.push({ key: "charging", label: CHARGE.label, colour: null });
-    return out;
+    const out = STACK.filter(([k]) => seen.has(k)).reverse().map(([key]) => key);
+    if (seen.has("charging")) out.push("charging");
+    return out.map((key) => ({ key, label: nameOf(d, key), kind: kindOf(d, key) }));
   }
 
   // A CSV file from a header row and rows of values (a missing value stays empty), offered as a download
@@ -157,8 +159,8 @@
     if (m && m.rooftop === null) note = `${note} Rooftop solar isn't out yet for this time (AEMO's estimate comes about 35 minutes after each half hour); the shares are of the rest.`.trim();
     const total = m ? keys.reduce((a, [k]) => a + (m[k] || 0), 0) : 0;
     // In stacking order, top of the stack first, so each row sits where its band does.
-    const rows = keys.map(([key, label, colour]) => ({
-      key, label, colour, mw: m ? m[key] : null, share: m && m[key] != null && total > 0 ? (100 * m[key]) / total : null,
+    const rows = keys.map(([key]) => ({
+      key, label: nameOf(d, key), kind: kindOf(d, key), mw: m ? m[key] : null, share: m && m[key] != null && total > 0 ? (100 * m[key]) / total : null,
     })).reverse();
     return {
       time: clock(i), rows, note, price: d.price[i] ?? null, demand: d.demand[i] ?? null,
@@ -219,16 +221,6 @@
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     const x = (i) => L + (i * (W - L - R)) / (SLOTS - 1);
     const gaps = gapsOf(d), roof = hasRoof(d);
-    // Charging and pumping's stripes: a 6 px tile at 45 degrees with a 2 px stripe in the page colour.
-    const stripes = `${svg.id || "chart"}-stripes`;
-    const defs = el("defs", {}, svg);
-    const pat = el("pattern", { id: stripes, width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, defs);
-    el("rect", { width: 6, height: 6, fill: CHARGE.colour }, pat);
-    el("rect", { width: 2, height: 6, fill: CHARGE.ground }, pat);
-    const greyStripes = `${svg.id || "chart"}-grey`;
-    const gpat = el("pattern", { id: greyStripes, width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, defs);
-    el("rect", { width: 6, height: 6, fill: "#8a8f93" }, gpat);
-    el("rect", { width: 2, height: 6, fill: CHARGE.ground }, gpat);
     const pSlots = [], mix = new Map();
     for (let i = 0; i <= last; i += 1) {
       if (d.price[i] != null) pSlots.push(i);
@@ -261,9 +253,7 @@
         const s = setby[i];
         if (!Array.isArray(s) || !s.length) continue;
         s.forEach((k, j) => {
-          const [, , colour, striped] = SETBY[k];
-          el("rect", { x: (x(i) - cw / 2).toFixed(2), y: (y0 + (j * h) / s.length).toFixed(2), width: (cw + 0.3).toFixed(2), height: (h / s.length).toFixed(2),
-            fill: striped ? `url(#${k === "charging" ? stripes : greyStripes})` : colour }, svg);
+          P.bar(svg, SETBY[k][0] === "loads" ? "load" : SETBY[k][0], { x: x(i) - cw / 2, y: y0 + (j * h) / s.length, width: cw + 0.3, height: h / s.length });
         });
       }
     }
@@ -298,23 +288,27 @@
       }
     }
 
-    // Output by fuel, stacked, over each run of readings; charging and pumping below zero.
+    // Output by fuel, stacked, over each run of readings; charging and pumping below zero. A dark colour has a light edge.
+    const area = (k, path) => {
+      const kind = kindOf(d, k);
+      el("path", { d: path, fill: P.fill(svg, kind), class: P.dark(kind) ? "area edged" : "area" }, svg);
+    };
     for (const g of groups([...mix.keys()], step)) {
       const base = g.map(() => 0);
-      for (const [k, , colour] of STACK) {
+      for (const [k] of STACK) {
         if (k === "rooftop" && !roof) continue;
         const upper = g.map((i, j) => base[j] + (mix.get(i)[k] || 0)), at = new Map(g.map((i, j) => [i, j]));
         // Every fuel has a figure at each of these slots but rooftop solar, which stops where AEMO's estimate does.
         for (const run of k === "rooftop" ? groups(g.filter((i) => mix.get(i)[k] != null), step) : [g]) {
           if (!run.some((i) => mix.get(i)[k] > 0)) continue;
           const top = pts(run, (i) => my(upper[at.get(i)])), bot = pts(run, (i) => my(base[at.get(i)])).reverse();
-          el("path", { d: `M${top.join("L")}L${bot.join("L")}Z`, fill: colour, class: "area" }, svg);
+          area(k, `M${top.join("L")}L${bot.join("L")}Z`);
         }
         upper.forEach((v, j) => { base[j] = v; });
       }
       if (g.some((i) => mix.get(i).charging < 0)) {
         const top = pts(g, () => my(0)), bot = pts(g, (i) => my(mix.get(i).charging)).reverse();
-        el("path", { d: `M${top.join("L")}L${bot.join("L")}Z`, fill: `url(#${stripes})`, class: "area charge" }, svg);
+        area("charging", `M${top.join("L")}L${bot.join("L")}Z`);
       }
     }
 
@@ -358,11 +352,9 @@
       for (const r of p.rows) {
         const tr = document.createElement("tr");
         if (r.mw == null || r.mw < 0.5) tr.className = "zero";
-        const th = document.createElement("th"), sw = document.createElement("span");
+        const th = document.createElement("th");
         th.scope = "row";
-        sw.className = "sw";
-        sw.style.background = r.colour;
-        th.append(sw, r.label);
+        th.append(P.swatch(r.kind), r.label);
         const mw = document.createElement("td"), share = document.createElement("td");
         mw.className = "num mw"; share.className = "num";
         mw.textContent = num(r.mw);
@@ -374,6 +366,7 @@
       $("demand").textContent = p.demand == null ? "–" : `${num(p.demand)} MW`;
       $("imports").textContent = p.imports == null ? "–" : `${signed(p.imports)} MW`;
       $("charging").textContent = p.charging == null ? "–" : `${num(p.charging)} MW`;
+      $("charging").previousElementSibling.textContent = nameOf(data, "charging");
       $("note").textContent = p.note;
       $("note").hidden = !p.note;
       if (ids.setby) $("setby").textContent = setText(setby ? setby[sel] : undefined);
@@ -394,10 +387,8 @@
       if (!ul) return;
       ul.textContent = "";
       for (const f of fuelsOf(data, last)) {
-        const li = document.createElement("li"), sw = document.createElement("span");
-        sw.className = f.colour ? "sw" : "sw sw-charge";
-        if (f.colour) sw.style.background = f.colour;
-        li.append(sw, f.label);
+        const li = document.createElement("li");
+        li.append(P.swatch(f.kind), f.label);
         ul.appendChild(li);
       }
     }
@@ -436,6 +427,6 @@
     };
   }
 
-  window.DayChart = { STACK, CHARGE, SLOTS, SETBY, setters, setText, clock, num, money, signed, ticks, groups, mixAt, gapsOf, roofComing, fuelsOf, point, peakOf, csvOf,
+  window.DayChart = { STACK, SLOTS, SETBY, setters, setText, clock, num, money, signed, ticks, groups, mixAt, gapsOf, roofComing, fuelsOf, point, peakOf, csvOf,
     offerCsv, draw, create };
 })();

@@ -45,7 +45,7 @@ CHANGELOG = [
     ("2026-12-23", "1.20.0", "/data/live/forecast/<region>.json gained rooftop_solar: AEMO's forecast of rooftop solar for each half hour, with the time AEMO made it."),
     ("2026-12-23", "1.21.0", "Added /data/units/output/<region>/<date>.json and /data/units/output/month/<region>/<month>.json: every unit's measured output from November 2010; and /data/frequency/<region>/<month>.json and <year>.json: the prices of the ten frequency services from July 2009. /data/constraints/<day>.json now covers every day from July 2009."),
     ("2026-12-24", "1.22.0", "Added /data/summary/used/<year>.json: estimated emissions of the power each state used, power from other states counted, each day from December 2010."),
-    ("2026-12-30", "1.23.0", "Added /data/services/<year>.json and /data/services/days/<region>/<year>.json: what each unit was enabled for in each of the ten frequency services and about what it earned, from July 2009."),
+    ("2026-12-26", "1.23.0", "Added /data/services/<year>.json and /data/services/days/<region>/<year>.json: what each unit was enabled for in each of the ten frequency services and about what it earned, from July 2009."),
 ]
 DAILY = "Daily, by about 5:30 am NEM time (this month and last)"
 LIVE = "Every 5 minutes"
@@ -144,6 +144,14 @@ FILES = [
     ("What's built", "/data/ask/fleet.json", "/data/ask/fleet.json", "Each region's wind and solar capacity over time.", "fleet (region, kind: [date, MW])", "2011", MONTHLY, "10 KB", True),
     ("Held", "/data/ask/region/<region>/<year>.json", "/data/ask/region/sa/2025.json", "The question box's tables. Not published while it is on hold.", "–", "–", "–", "–", False),
     ("Held", "/data/ask/link/<interconnector>/<year>.json", "/data/ask/link/v-sa/2025.json", "The question box's interconnector tables. Not published while it is on hold.", "–", "–", "–", "–", False),
+    ("Held", "/data/fives/<region>/<series>/<year>.json", "/data/fives/sa/price/2026.json", "A year of one 5-minute figure, for the MCP server's interval_stats. Not listed until its tool is live.", "–", "–", "–", "–", False),
+    ("Held", "/data/fives/unit/<unit>/<month>.json", "/data/fives/unit/er01/2026-11.json", "A month of one unit's 5-minute output, for the same tool. Not listed until its tool is live.", "–", "–", "–", "–", False),
+    ("Held", "/data/stops/<year>.json", "/data/stops/2026.json", "Coal units' sudden stops, for the MCP server's sudden_stops. Not listed until its tool is live.", "–", "–", "–", "–", False),
+    ("Held", "/data/outages/planned.json", "/data/outages/planned.json", "What generators have told AEMO about the months ahead, for the MCP server's planned_outages. Not listed until its tool is live.", "–", "–", "–", "–", False),
+    ("Held", "/data/losses/factors.json", "/data/losses/factors.json", "Marginal loss factors, for the MCP server's loss_factors. Not listed until its tool is live.", "–", "–", "–", "–", False),
+    ("Held", "/data/limits/<month>.json", "/data/limits/2026-11.json", "How often each limit bound in a month, for the MCP server's network_limits. Not listed until it is live.", "–", "–", "–", "–", False),
+    ("Held", "/data/farms/<month>.json", "/data/farms/2026-11.json", "Each wind and solar farm's curtailment by day, for the MCP server's curtailment. Not listed until it is live.", "–", "–", "–", "–", False),
+    ("Held", "/data/opdemand/<region>/<year>.json", "/data/opdemand/vic/2026.json", "AEMO's operational demand, for the MCP server's interval_stats. Not listed until its tool is live.", "–", "–", "–", "–", False),
     ("Held", "/data/ask/index.json", "/data/ask/index.json", "The question box's list. Not published while it is on hold.", "–", "–", "–", "–", False),
     ("Each unit's output", "/data/units/output/<region>/<date>.json", "/data/units/output/sa/2026-11-18.json", "Every unit's measured output on a past day, every 5 minutes, from AEMO's records.",
      "units: unit → MW per 5-minute interval, one decimal, null where there is no reading; about: unit → fuel, kind, station; label; note (where AEMO's records lack part of the day, or the figures are early); provisional (early days only)", "1 November 2010", MORNING, "160 KB", True),

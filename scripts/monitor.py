@@ -39,7 +39,7 @@ DEV_DATA = "https://nemdata-dev.gencost2050.au"
 HEADERS = {"User-Agent": "nemdata-monitor/1.0 (outside check)", "X-Nemdata-Test": "monitor"}
 BRISBANE = timezone(timedelta(hours=10))
 MARK = "<!-- alert:{kind} -->"
-KINDS = ["main_site", "data_site", "mcp", "ask", "errors", "tool_errors", "hot_source", "daily_update", "ai_spend", "exceptions", "cut_off", "live_data", "data_check", "outside_check"]
+KINDS = ["main_site", "data_site", "mcp", "ask", "errors", "tool_errors", "hot_source", "daily_update", "ai_spend", "ai_credit", "x_bot", "exceptions", "cut_off", "live_data", "data_check", "outside_check"]
 CHECK_HOURS = 36
 TITLES = {
     "main_site": "gencost2050.au isn't answering",
@@ -50,7 +50,9 @@ TITLES = {
     "tool_errors": "AI connection tool errors well above normal",
     "hot_source": "One source far above its normal use",
     "daily_update": "The daily data update failed",
-    "ai_spend": "Make a chart's AI spending has passed US$5 this month",
+    "ai_spend": "The AI spending has passed half this month's cap",
+    "ai_credit": "The X bot's prepaid AI credit is running low",
+    "x_bot": "The X bot isn't answering questions as it should",
     "exceptions": "The data site's code failed (an uncaught error)",
     "cut_off": "Cloudflare cut off answers or timer runs on the data site",
     "live_data": "The data site's live readings have stopped or are out of date",
@@ -184,20 +186,27 @@ def gh(method: str, path: str, token: str, body: dict | None = None):
         return json.loads(text) if text else None
 
 
-def daily_update(repo: str, token: str) -> dict | None:
-    """The newest finished aemo-daily run, if it failed: what and where."""
-    runs = gh("GET", f"/repos/{repo}/actions/workflows/aemo-daily.yml/runs?per_page=10&status=completed", token).get("workflow_runs") or []
-    runs = [r for r in runs if r.get("conclusion") not in ("skipped", None)]
-    if not runs:
-        return None
-    newest = runs[0]
-    if newest["conclusion"] in ("success", "neutral"):
-        return None
-    when = datetime.fromisoformat(newest["updated_at"].replace("Z", "+00:00")).astimezone(BRISBANE)
-    how = {"failure": "failed", "cancelled": "was cancelled", "timed_out": "ran out of time"}.get(newest["conclusion"], f"ended {newest['conclusion']}")
-    at = when.strftime("%-I:%M %p").lower() + when.strftime(", %-d %b")
-    return {"kind": "daily_update", "text": f"The daily data update (aemo-daily) {how} at {at}. "
-            "Until it succeeds, the data site's newest day stays where it is.", "page": newest["html_url"]}
+MORE_TITLE = "display-more daily live"     # the run-name of the morning run of .github/workflows/display-more.yml
+MORE_HOURS = 30                           # it runs once a day
+
+
+def daily_update(repo: str, token: str, now: datetime | None = None) -> dict | None:
+    """The newest finished run of the morning's two jobs, if it failed (or, for the second, if there has been none since yesterday): what
+    and where. aemo-daily makes the site's days; display-more makes the newer tools' own files after it."""
+    words = lambda t: t.astimezone(BRISBANE).strftime("%-I:%M %p").lower() + t.astimezone(BRISBANE).strftime(", %-d %b")  # noqa: E731
+    for flow, title, what, then in (("aemo-daily", None, "The daily data update (aemo-daily)", "Until it succeeds, the data site's newest day stays where it is."),
+                                    ("display-more", MORE_TITLE, "The morning's second data update (display-more)", "Until it succeeds, outages, loss factors, sudden stops, limits by month and the 5-minute figures behind interval_stats stay where they are.")):
+        runs = gh("GET", f"/repos/{repo}/actions/workflows/{flow}.yml/runs?per_page={30 if title else 10}&status=completed", token).get("workflow_runs") or []
+        runs = [r for r in runs if r.get("conclusion") not in ("skipped", None) and (title is None or r.get("display_title") == title)]
+        if not runs:
+            continue
+        newest, when = runs[0], datetime.fromisoformat(runs[0]["updated_at"].replace("Z", "+00:00"))
+        if newest["conclusion"] not in ("success", "neutral"):
+            how = {"failure": "failed", "cancelled": "was cancelled", "timed_out": "ran out of time"}.get(newest["conclusion"], f"ended {newest['conclusion']}")
+            return {"kind": "daily_update", "text": f"{what} {how} at {words(when)}. {then}", "page": newest["html_url"]}
+        if title and (now or datetime.now(timezone.utc)) - when > timedelta(hours=MORE_HOURS):
+            return {"kind": "daily_update", "text": f"{what} hasn't run since {words(when)}. {then}", "page": f"https://github.com/{repo}/actions/workflows/{flow}.yml"}
+    return None
 
 
 def open_alert_issues(repo: str, token: str) -> dict:
@@ -257,7 +266,7 @@ def gather(repo: str, token: str, test_kinds: list[str]) -> tuple[list[dict], li
         broken.append(f"The data site's automatic check couldn't be read: {bad}")
     if found:
         firing.append(found)
-    for kind in ("errors", "tool_errors", "hot_source", "daily_update", "ai_spend", "exceptions", "cut_off", "live_data", "data_check", "outside_check"):
+    for kind in ("errors", "tool_errors", "hot_source", "daily_update", "ai_spend", "ai_credit", "x_bot", "exceptions", "cut_off", "live_data", "data_check", "outside_check"):
         if kind in t and not any(a["kind"] == kind for a in firing):
             firing.append({"kind": kind, "text": "(A test: the real check found nothing wrong.)", "page": {"daily_update": f"https://github.com/{repo}/actions/workflows/aemo-daily.yml",
                                                      "data_check": f"{DATA}/publish#checks", "outside_check": f"https://github.com/{repo}/actions/workflows/monitor.yml"}.get(kind, f"{DATA}/admin/usage")})
@@ -336,10 +345,10 @@ def main(argv=None) -> int:
     if not token:
         print("::error::GITHUB_TOKEN is missing", flush=True)
         return 2
-    if a.test == "hourly_usage":   # the data site's hourly usage email, once, now (nemdata/src/hourly.js)
+    if a.test == "daily_usage":   # the data site's daily usage email, once, now (nemdata/src/usagemail.js)
         base = DEV_DATA if os.environ.get("GITHUB_REF") == "refs/heads/dev" else DATA
-        said = tell(f"{base}/health/alert-email", {"state": "test", "kind": "hourly_usage", "title": "Hourly usage"}, identity_token(f"{base}/health/alert-email"))
-        print(f"hourly usage email: {'sent' if said.get('sent') else said}", flush=True)
+        said = tell(f"{base}/health/alert-email", {"state": "test", "kind": "daily_usage", "title": "Daily usage"}, identity_token(f"{base}/health/alert-email"))
+        print(f"daily usage email: {'sent' if said.get('sent') else said}", flush=True)
         return 0 if said.get("sent") else 1
     test_kinds = KINDS if a.test == "all" else [k for k in a.test.split(",") if k in KINDS]
     if a.test and not test_kinds:

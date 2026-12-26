@@ -87,12 +87,13 @@ section > p { max-width: 62ch; }
 .legend .ln { display: inline-block; width: 18px; height: 0; margin-right: 6px; vertical-align: 3px; border-top: 2px solid #efefef; }
 .legend .ln-imports { border-top: 2px dashed #a7b0b6; }
 .legend .ln-price { border-top-color: var(--brand); }
-/* Charging and pumping: the batteries colour with stripes, as on the chart */
-.sw.sw-charge { background: repeating-linear-gradient(45deg, #5a64c8 0 4px, #0d0f10 4px 6px); }
-/* Other loads, on "who set the price": the Other colour with the same stripes */
-.sw.sw-loads { background: repeating-linear-gradient(45deg, #8a8f93 0 4px, #0d0f10 4px 6px); }
-/* "What's built and how it runs": brown coal's line is the coal colour dashed; the unit tables scroll on a phone */
-.legend .ln.ln-dashed { border-top-style: dashed; }
+/* Fuels and interconnectors take their colours from assets/palette.js. One too dark for the page's ground gets a thin light edge. */
+.legend .sw.sw-line, .pointtable .sw.sw-line { width: 18px; height: 3px; vertical-align: 3px; }
+.edged { box-shadow: inset 0 0 0 1px rgba(241, 243, 244, .6); }
+.sw-line.edged { box-shadow: 0 0 0 1px rgba(241, 243, 244, .6); }
+.daychart .area.edged { stroke: rgba(241, 243, 244, .6); stroke-width: 1; }
+.daychart .edge { fill: none; stroke: #f1f3f4; stroke-opacity: .6; }
+/* "What's built and how it runs": the unit tables scroll on a phone */
 .record-h3 { font-size: var(--fs-body); font-weight: 600; margin: 24px 0 8px; }
 .record-table { min-width: 640px; font-size: var(--fs-note); }
 .record-table td, .record-table tbody th { padding-right: 14px; }
@@ -103,17 +104,15 @@ section > p { max-width: 62ch; }
 .daychart .pline-avg { stroke-width: 1; opacity: .85; }
 .daychart .pline-week { stroke-width: 2.2; }
 .daychart .pline-quarter { stroke-width: 1.8; }
-.daychart .flow { fill: none; stroke: #efefef; stroke-width: 1.5; }
 .daychart .band { fill: rgba(167, 176, 182, .14); stroke: none; }
 .daychart .limit { fill: none; stroke: #6e6e6e; stroke-width: 1; stroke-dasharray: 3 3; }
 .daychart .pfrom { fill: none; stroke: #f5b841; stroke-width: 1.4; }
-.daychart .pto { fill: none; stroke: #9887ef; stroke-width: 1.4; }
+.daychart .pto { fill: none; stroke: #338ced; stroke-width: 1.4; }
 .legend .ln-avg { border-top-color: #a7b0b6; }
 .legend .ln-week { border-top-color: #f5b841; border-top-width: 3px; }
 .legend .ln-quarter { border-top-color: #338ced; }
-.legend .ln-flow { border-top-color: #efefef; }
 .legend .ln-pfrom { border-top-color: #f5b841; }
-.legend .ln-pto { border-top-color: #9887ef; }
+.legend .ln-pto { border-top-color: #338ced; }
 .legend .sw-band { background: rgba(167, 176, 182, .35); }
 .pick { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-note); color: var(--text-secondary); }
 .pick input { background: transparent; color: var(--text-primary); border: 1.5px solid var(--control); font: inherit; font-size: var(--fs-note); padding: 7px 8px; min-height: 44px; color-scheme: dark; }
@@ -159,9 +158,8 @@ h2.big { font-size: var(--fs-section); font-weight: 600; line-height: 1.15; marg
 .stats-table thead th:first-child, .stats-table tbody th { position: sticky; left: 0; background: var(--surface-0); z-index: 1; min-width: 160px; }
 .stats-table td, .stats-table tbody th { padding-right: 14px; }
 .pick select { background: var(--surface-0); color: var(--text-primary); border: 1.5px solid var(--control); font: inherit; font-size: var(--fs-note); padding: 7px 8px; min-height: 44px; }
-.fuelbars svg { max-height: 280px; }
 .pricetable, .linktable { max-width: 560px; }
-.pointtable .sw { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; }
+.pointtable .sw, .now-table .sw { display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; }
 .pointside { display: grid; grid-template-columns: auto auto; gap: 8px 18px; font-size: var(--fs-body); padding-top: 30px; margin: 0; }
 .pointside dt { color: var(--text-secondary); }
 .pointside dd { margin: 0; font-weight: 600; text-align: right; }
@@ -220,8 +218,6 @@ h2.big { font-size: var(--fs-section); font-weight: 600; line-height: 1.15; marg
 .now-key { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 8px; padding: 0; font-size: var(--fs-note); color: var(--text-secondary); }
 .now-key[hidden] { display: none; }
 .dot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; }
-.fuel-coal { background: #a6561c; } .fuel-gas { background: #6dd3bd; } .fuel-hydro { background: #178a4c; } .fuel-wind { background: #7fa6e3; }
-.fuel-solar { background: #eea23a; } .fuel-battery { background: #5a64c8; } .fuel-other { background: #8a8f93; }
 .now-when { max-width: 75ch; font-size: var(--fs-note); }
 .now-links { display: flex; flex-wrap: wrap; gap: 12px; max-width: none; margin: 24px 0 44px; }
 .btn { display: inline-flex; align-items: center; min-height: 48px; padding: 10px 20px; border: 2px solid var(--brand); background: transparent; color: var(--text-primary); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
@@ -359,7 +355,6 @@ details.howto .howto-step { list-style: none; margin-left: -1.4em; margin-top: 1
 .choices .muted { grid-column: 1 / -1; margin: 0 0 6px; }
 .charttitle { margin: 0 0 6px; font-weight: 600; color: var(--text-primary); }
 .chartfoot { margin-top: 6px; }
-.daychart .bar.striped { fill-opacity: .55; }
 .sharebox { margin: 12px 0 0; max-width: 62ch; }
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--fs-note); }
 .makechart .daychart .pline { stroke-width: 2; }

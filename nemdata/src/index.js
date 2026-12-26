@@ -4,7 +4,8 @@
 //   /data/...    the ready-made data files, read from the public bucket once it is bound as SITE;
 //   /mcp         the MCP server for AI tools (src/mcp.js), answering from the same files;
 //   /log/chart   Make a chart's record of a question (src/log.js);
-//   /admin/...   the private usage page (src/admin.js), behind Cloudflare Access and its own token check.
+//   /admin/...   the private pages, usage (src/admin.js) and the X account's replies (src/xbot.js), behind Cloudflare Access and
+//                their own token check.
 // Every other address goes to the static files (env.ASSETS). wrangler.jsonc runs this code first for every
 // request, so each one is counted and logged (below).
 // No static file can stand in for any of these. Every
@@ -37,6 +38,11 @@
 // our two sites.
 
 import { isDev, devRobots, markDev, devBucket } from "./dev.js";
+import { BOT_TRY_PATH, serveBotTry } from "./bot.js";
+import { TRY_PATH, serveTryPage } from "./trypage.js";
+import { ANSWER_PATH, serveAnswer } from "./answer.js";
+import { EXTRA } from "./botextra.js";
+import { serveX, X_CRON, X_PATH, xbot } from "./xbot.js";
 import { CREDIT, SOURCE_NOTE, tick, serveNow } from "./live.js";
 import { COLLECT_CRON, collect, collectAlerts, collectHealth } from "./collect.js";
 import { kindOf, newest } from "./newest.js";
@@ -51,7 +57,7 @@ import { READ_MODEL, READ_PATH, serveRead } from "./chartread.js";
 import { budget } from "./budget.js";
 import { alerts, summary } from "./sources.js";
 import { ALERT_EMAIL_PATH, outsideCheck, serveAlertEmail } from "./alertmail.js";
-import { HOURLY_CRON, hourly } from "./hourly.js";
+import { USAGE_CRON, dailyUsage } from "./usagemail.js";
 import { cutOffs } from "./cutoff.js";
 
 export const TYPES = {
@@ -306,9 +312,14 @@ export default {
       ctx.waitUntil(collect(env, event.scheduledTime).catch((e) => cronFailed(env, "collect", e, event.scheduledTime)));
       return;
     }
-    // The hourly usage email (src/hourly.js), on the hour.
-    if (event.cron === HOURLY_CRON) {
-      ctx.waitUntil(hourly(env, event.scheduledTime).catch((e) => cronFailed(env, "hourly_usage", e, event.scheduledTime)));
+    // The daily usage email (src/usagemail.js), at 6 am.
+    if (event.cron === USAGE_CRON) {
+      ctx.waitUntil(dailyUsage(env, event.scheduledTime).catch((e) => cronFailed(env, "daily_usage", e, event.scheduledTime)));
+      return;
+    }
+    // The X account's replies (src/xbot.js): a run of its own; it does nothing until the account is connected.
+    if (event.cron === X_CRON) {
+      ctx.waitUntil(xbot(env, ctx).catch((e) => cronFailed(env, "x_bot", e, event.scheduledTime)));
       return;
     }
     const t = new Date(event.scheduledTime + 10 * 3600e3);
@@ -342,16 +353,20 @@ async function handle(request, env, ctx, started) {
     if (pathname === "/robots.txt") return devRobots();
     if (route === "admin") return markDev(new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } }));
     env = { ...env, SITE: devBucket(env.SITE, env.SITE_DEV) };
+    if (pathname.startsWith(TRY_PATH)) return markDev(await serveTryPage(request, env, ctx, started));   // a private page to try the bot on: neither counted nor logged
+    if (pathname === ANSWER_PATH || pathname.startsWith(`${ANSWER_PATH}/`)) return markDev(await serveAnswer(request, env, ctx, started));   // our own programs' questions, by key
+    if (pathname === BOT_TRY_PATH) return markDev(await serveBotTry(request, env, ctx, started));   // a trial; production has no such address
   }
   let res;
   if (route === "health") res = await health(request, env, pathname);
   else if (route === "alerts") res = await serveAlerts(request, env);
-  else if (route === "alertmail") res = await serveAlertEmail(request, env, { dev, hourly });
+  else if (route === "alertmail") res = await serveAlertEmail(request, env, { dev, dailyUsage });
   else if (route === "data") res = await serveData(request, env, pathname, ctx, started, note);
-  else if (route === "mcp") res = await serveMcp(request, env, started, note, ctx);
+  else if (route === "mcp") res = await serveMcp(request, env, started, note, ctx, dev ? EXTRA : null);
   else if (route === "chart") res = await chartRecord(request, env, note);
   else if (route === "read") res = await serveRead(request, env, started, note,
     { model: READ_MODEL, budgetFor: (model) => budget(request.headers.get("CF-Connecting-IP"), { model }) });
+  else if (route === "admin" && (pathname === X_PATH || pathname.startsWith(`${X_PATH}/`))) return serveX(request, env, started);  // the X account's drafts
   else if (route === "admin") return serveAdmin(request, env, started);  // neither counted nor logged
   else res = await env.ASSETS.fetch(request);
   const parts = requestParts(request, url);

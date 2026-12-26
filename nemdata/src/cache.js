@@ -45,31 +45,30 @@ export async function remembered(key, ms, load, now = Date.now()) {
   memory.set(key, { at: now, value });
   return value;
 }
-export function forget() { memory.clear(); loading.clear(); landed.clear(); }
+export function forget() { memory.clear(); loading.clear(); }
 
 // One read per key at a time in this instance: when many requests arrive at once on a fresh Worker, the first reads
 // and the rest wait for what it gets, so a burst costs one read, not one each. The others wait on timers of their own
-// and then pick the result up from landed: Workers can't safely await a promise made by another request (it can be
-// cancelled as never able to finish). If that read fails, or takes longer than waitMs, each reads for itself.
-const loading = new Map(), landed = new Map();
-let ticket = 0;
+// and then pick the result up from the read's own note: Workers can't safely await a promise made by another request (it can
+// be cancelled as never able to finish). If that read fails, or takes longer than waitMs, each reads for itself.
+// Nothing is kept here once they have it: a file read can be megabytes, and a Worker has 128 MB for everything.
+const loading = new Map();
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function shared(key, load, waitMs = 2500) {
   const t = loading.get(key);
   if (t) {
     const until = Date.now() + waitMs;
-    while (loading.get(key) === t && Date.now() < until) await pause(5);
-    const got = landed.get(key);
-    if (got && got.ticket === t) return got.value;
+    while (!t.over && Date.now() < until) await pause(5);
+    if (t.over && t.got) return t.value;
   }
-  const mine = ++ticket;
+  const mine = { over: false, got: false, value: undefined };
   loading.set(key, mine);
   try {
-    const value = await load();
-    if (landed.size > 512) landed.clear();
-    landed.set(key, { ticket: mine, value });
-    return value;
+    mine.value = await load();
+    mine.got = true;
+    return mine.value;
   } finally {
+    mine.over = true;
     if (loading.get(key) === mine) loading.delete(key);
   }
 }
