@@ -30,11 +30,11 @@ DAY = ("price", "demand", "net_imports", "charging") + FUELS + ("rooftop", "gene
 MONTHLY = ("emissions", "sent_out", "wind_curtailed", "solar_curtailed")
 PER_DAY, HALVES = 288, 48
 FIRST_DAY = "2010-11-01"
-ROOFTOP_FROM = "2016-08-05"   # AEMO's rooftop solar estimates begin; before then generation leaves it out
+ROOFTOP_FROM = "2016-08-01"   # AEMO's rooftop solar estimates begin; before then generation leaves it out
 AGAIN = 6      # the newest days are read again each morning, as AEMO's final figures replace its first ones
 UNITS = {"price": "$/MWh", "emissions": "tonnes of CO2-e an hour"}
 METHOD = ("The figures of the site's day files, put end to end. generation is every fuel's output added up, batteries selling and rooftop "
-          "solar included (each half hour's estimate stands for its six intervals; before 5 August 2016 there is none, and it is left out); it is null where any of them is missing. For the "
+          "solar included (each half hour's estimate stands for its six intervals; before 1 August 2016 there is none, and it is left out); it is null where any of them is missing. For the "
           "whole NEM, price is the plain average of the five states' prices, as the prices tool gives it, and everything else is their sum.")
 
 

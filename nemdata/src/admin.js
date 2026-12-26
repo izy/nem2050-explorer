@@ -9,6 +9,7 @@
 // CSV download of the rows it shows (cells that a spreadsheet would read as a formula are prefixed with ').
 // Requests to /admin are neither counted nor logged.
 
+import { capUsd } from "./budget.js";
 import { TAGGED, TAGGED_SLIM, summary } from "./sources.js";
 
 export const ADMIN_PREFIX = "/admin";
@@ -180,7 +181,7 @@ function table(key, title, list, q) {
 
 const mb = (b) => `${(Number(b || 0) / 1e6).toLocaleString("en-AU", { maximumFractionDigits: 1 })} MB`;
 // The last 24 hours at a glance (src/sources.js summary): real visitors first, then AI services, then ours.
-function summaryBlock(d, spend) {
+function summaryBlock(d, spend, now) {
   const ai = d.ai_services || [];
   const tile = (n, words, flag) => `<div class="tile${flag ? " flag" : ""}"><b>${n}</b>${esc(words)}</div>`;
   const aiRows = ai.length ? ai.map((a) => `<tr><td>${esc(a.via)}</td><td>${num(a.addresses)}</td><td>${num(a.tool_calls)}</td><td>${num(a.files)}</td><td>${num(a.calls)}</td><td>${mb(a.bytes)}</td></tr>`).join("")
@@ -189,7 +190,7 @@ function summaryBlock(d, spend) {
 <div class="tiles">${tile(num(d.visitors), "real visitors (addresses)")}${tile(num(d.visitor_pages), "pages they opened")}${tile(num(d.programs), "programs, on cloud and hosting networks (addresses)")}${tile(num(ai.reduce((n, a) => n + a.addresses, 0)), "AI service addresses")}
 ${tile(num(d.chart.asked), "Make a chart questions")}${tile(num(d.chart.misread), "misread (changed after, or no measure)", d.chart.misread)}${tile(num(d.chart.refused), "refused")}
 ${tile(num(d.errors_5xx), "server errors (5xx)", d.errors_5xx)}${tile(num(d.tool_errors), "AI tool errors", d.tool_errors)}${tile(num(d.refused), "refused (429)")}${tile(num(d.not_found), "not found (404)")}
-${tile(mb(d.bytes_sent), "sent, not counting ours")}${tile(`US$${Number(spend.usd || 0).toFixed(2)}`, `AI spend this month, of the US$10 cap (${num(spend.calls)} calls)`, Number(spend.usd || 0) >= 5)}</div>
+${tile(mb(d.bytes_sent), "sent, not counting ours")}${tile(`US$${Number(spend.usd || 0).toFixed(2)}`, `AI spend this month, of the US$${capUsd(now)} cap (${num(spend.calls)} calls)`, Number(spend.usd || 0) >= capUsd(now) / 2)}</div>
 <p class="muted">Real visitors are browsers on home, work and phone networks. Programs opened ${num(d.program_pages)} pages in ${num(d.program_calls)} requests; a person using a VPN can be counted there. Also: ${num(d.scanners)} scanner addresses (${num(d.scanner_calls)} requests), ${num(d.search_calls)} search engine requests; ours: ${num(d.our_calls)} requests from ${num(d.our_addresses)} addresses (tests, checks and our addresses, in their own section at the end).</p>
 <h2>AI services, last 24 hours</h2><div class="wrap"><table><thead><tr><th scope="col">service</th><th scope="col">addresses</th><th scope="col">tool calls</th><th scope="col">data files</th><th scope="col">all requests</th><th scope="col">sent</th></tr></thead><tbody>${aiRows}</tbody></table></div>`;
 }
@@ -260,7 +261,7 @@ td:nth-child(2){white-space:normal;min-width:12em}th{color:#9aa0a6;font-weight:5
 .tile{background:#1a1c1f;border-radius:8px;padding:10px}.tile b{display:block;font-size:20px}.flag{color:#ff8a80}
 </style></head><body>
 <h1>Usage, nemdata</h1><p class="muted">Private. From the request log. Real visitors and AI services first; our own tests, checks and addresses are kept apart. Static files aren't in the log.</p>
-${day ? summaryBlock(day, spend) : failedNote("summary", "Last 24 hours")}
+${day ? summaryBlock(day, spend, now) : failedNote("summary", "Last 24 hours")}
 ${broke.daily ? failedNote("daily", "Daily summaries") : dailyTable(daily)}
 <h2>By range: ${esc(r.from)} to ${esc(r.to)} (NEM time)</h2>
 <form method="get" action="/admin/usage"><label>From<input type="date" name="from" value="${esc(r.from)}"></label><label>To<input type="date" name="to" value="${esc(r.to)}"></label><button type="submit">Show</button></form>

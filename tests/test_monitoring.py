@@ -52,7 +52,7 @@ const who = db.prepare(`SELECT user_agent, ip, who, via, ours_label FROM (${src.
 const env = { LOG };
 const summary = await src.summary(env, ...range);
 
-// Alerts: none on a quiet log; then a burst of errors, tool errors, one hot source and spend past US$5.
+// Alerts: none on a quiet log; then a burst of errors, tool errors, one hot source and spend past half the month's cap.
 const quiet = await src.alerts(env, now);
 for (let i = 0; i < 30; i += 1) row(10, "198.51.100." + i, "Somewhere", 1, "Mozilla/5.0", "data", "/data/x.json", { status: 500, outcome: "error" });
 for (let i = 0; i < 12; i += 1) row(9, "44.1.1.1", "Amazon", 14618, "Cursor/1.0.0", "mcp", "/mcp", { tool: "prices", outcome: "tool_error" });
@@ -65,7 +65,7 @@ const under = (await src.alerts(env, now)).map((a) => a.kind);
 more(1);
 // Our own burst never alerts.
 for (let i = 0; i < 900; i += 1) row(5, "34.1.1.1", "Anthropic, PBC", 396982, "HeadlessChrome", "page", "/", { test: 1, status: 500, outcome: "error" });
-db.prepare("INSERT INTO ai_spend (month, usd, calls) VALUES ('2026-12', 5.2, 999)").run();
+db.prepare("INSERT INTO ai_spend (month, usd, calls) VALUES ('2026-12', 25.2, 999)").run();
 // Any uncaught error alerts, ours included; the development site's are left out.
 row(3, "192.0.2.50", "Home ISP", 38195, "Mozilla/5.0 (Windows)", "page", "/prices", { status: 500, outcome: "exception" });
 db.prepare("INSERT INTO requests (ts, route, path, status, outcome, env) VALUES (?, 'page', '/', 500, 'exception', 'dev')").run(at(2));
@@ -197,7 +197,7 @@ class Sources(unittest.TestCase):
             self.assertNotRegex(a["text"], r"\d+\.\d+\.\d+\.\d+", "never an address")
         self.assertIn("30 in the last hour", self.r["loud"][0]["text"], "our own 900 errors left out")
         self.assertIn("50,000 requests in the last hour", self.r["loud"][2]["text"])
-        self.assertIn("US$5.20", self.r["loud"][4]["text"])
+        self.assertIn("US$25.20 of US$50", self.r["loud"][4]["text"])
         self.assertIn("failed 1 time in the last hour", self.r["loud"][3]["text"], "ours counted, the development site's left out")
 
     def test_the_worker_logs_the_test_header_and_sizes(self):

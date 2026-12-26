@@ -2,7 +2,7 @@
 // NEM time through the same sender and to the same address as the alerts (src/alertmail.js). Counts, pages, tools and the questions
 // typed into Make a chart; never a visitor's address. Our own tests and checks are left out, as on the page.
 import { deliver } from "./alertmail.js";
-import { CAP_USD } from "./budget.js";
+import { capUsd } from "./budget.js";
 import { TAGGED, summary } from "./sources.js";
 
 export const USAGE_CRON = "0 20 * * *";  // wrangler.jsonc "triggers": 6 am NEM time, in UTC
@@ -45,7 +45,7 @@ async function onX(env, start, end) {
 }
 
 // The email: { subject, text }. d and b are summary() for the day and the day before, each with its tool calls as .tools; l is lists() for the day; x is onX().
-export function usageMail({ from, d, b, l, x, spend, credit }) {
+export function usageMail({ from, d, b, l, x, spend, credit, now = from + DAY }) {
   const wrong = d.errors_5xx + d.refused, came = {};
   for (const r of l.came || []) came[site(r.referrer)] = (came[site(r.referrer)] || 0) + r.n;
   const cameRows = Object.entries(came).map(([k, n]) => ({ k, n })).sort((p, q) => q.n - p.n).slice(0, 8);
@@ -60,7 +60,7 @@ export function usageMail({ from, d, b, l, x, spend, credit }) {
     ...(x ? [["X BOT", `${many(x.asked, "question")}, ${num(x.sent)} answered; ${num(x.waiting)} waiting for you now`]] : []),
     ["PROBLEMS", wrong ? `${many(d.errors_5xx, "server error")}, ${num(d.refused)} turned away for too many requests` : "None",
       wrong ? listed(l.wrong || [], (r) => line(r.what, 80)) : ""],
-    ["COST", `AI for charts and the X bot this month: US$${Number(spend || 0).toFixed(2)} of US$${CAP_USD}`, credit == null ? "" : `Prepaid AI credit left: about US$${Math.max(0, Number(credit)).toFixed(2)}`],
+    ["COST", `AI for charts and the X bot this month: US$${Number(spend || 0).toFixed(2)} of US$${capUsd(now)}`, credit == null ? "" : `Prepaid AI credit left: about US$${Math.max(0, Number(credit)).toFixed(2)}`],
     ["Everything: https://nemdata.gencost2050.au/admin/usage"],
   ];
   return { subject: `Usage, ${dayName(from)}: ${many(d.visitors, "visitor")}, ${many(d.tools, "AI tool call")}, ${wrong ? many(wrong, "problem") : "no problems"}`,
@@ -75,7 +75,7 @@ export async function dailyUsage(env, now = Date.now(), { dev = false, test = fa
   d.tools = await toolCalls(env, iso(from), iso(to)); b.tools = await toolCalls(env, iso(from - DAY), iso(from));
   let spend = 0;
   try { spend = await env.LOG.prepare("SELECT usd FROM ai_spend WHERE month = ?1").bind(new Date(now + NEM).toISOString().slice(0, 7)).first("usd"); } catch { /* no table yet */ }
-  const mail = usageMail({ from, d, b, l, x: await onX(env, from, to), spend, credit: await env.LOG.prepare("SELECT value FROM settings WHERE key = 'ai_credit'").first("value") });
+  const mail = usageMail({ from, now, d, b, l, x: await onX(env, from, to), spend, credit: await env.LOG.prepare("SELECT value FROM settings WHERE key = 'ai_credit'").first("value") });
   if (test) mail.subject = `TEST: ${mail.subject}`;
   const [status, body] = await deliver(env, { state: test ? "test" : "sent", kind: "daily_usage", mail }, { dev, now });
   return { status, ...body };

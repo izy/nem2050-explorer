@@ -11,9 +11,11 @@ export const STATS_CHART = { type: "function", function: { name: "chart_stats",
     plot: { type: "string", description: "Optional: the figure to plot, as the rows name it, such as average_price, hours, share_of_time_pct, energy_mwh, average_daily_gap. Defaults to the average, or the share." },
     title: { type: "string", description: "A plain title of up to 60 characters, without figures, such as: South Australia: hours below zero, by month." } } } } };
 
-export const MAIN = ["average_price", "share_pct", "average_gap", "tonnes_per_mwh", "hours_at_limit", "average_mw", "average_change_mw", "cap_payout_average", "hours"];
+export const MAIN = ["average_price", "share_pct", "average_gap", "tonnes_per_mwh", "hours_at_limit", "average_mw", "average_change_mw", "average_price_change", "average_gap_change", "average_change_pct_points", "average_change_tonnes_per_mwh", "average_temperature_change", "cap_payout_average", "average_temperature", "hours"];
 const MORE = ["#7fa6e3", "#eea23a", "#6dd3bd", "#e05c8a", "#b79cf2", "#fff59e"];
-const axisUnit = (field) => { const [unit, dollars] = unitOf(field); return [unit || (/^(hours|longest|most_hours)/.test(field) ? "hours" : /^days/.test(field) ? "days" : /^intervals/.test(field) ? "intervals" : ""), dollars]; };
+// A frequency service is priced for each MW of it, for an hour; energy for each MWh.
+const SERVICE = /^(raise|lower)_/;
+const axisUnit = (field, measure = "") => { const [unit, dollars] = unitOf(field); return [SERVICE.test(measure) && unit === "$/MWh" ? "$/MW" : unit || (/^(hours|longest|most_hours)/.test(field) ? "hours" : /^days/.test(field) ? "days" : /^intervals/.test(field) ? "intervals" : ""), dollars]; };
 const short = (p) => {
   let m;
   if ((m = /^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):00)?/.exec(p))) return m[4] ? `${Number(m[3])} ${MONTHS[m[2] - 1].slice(0, 3)} ${clock(Number(m[4]) * 60)}` : `${Number(m[3])} ${MONTHS[m[2] - 1].slice(0, 3)}`;
@@ -24,7 +26,7 @@ const short = (p) => {
 };
 export const inDollars = (condition) => condition.replace(/^((?:the day's \w+ )?price\b.* (?:below|above|equal to) )(-?)(\d[\d.]*)$/, "$1$2$$$3");
 // What a picture of interval_stats' figures covers, in words: the dates, the hours, the days and any condition.
-export const covers = (a, hours = "") => [spanSaid(a.from, a.to), hours ? hours.split(", ").map(hoursSaid).join(" and ") : "", a.days_counted || "", ...(a.counted_only_when || []).map((c) => `only when ${inDollars(c)}`), ...(a.counted_only_days_when || []).map((c) => `only days when ${inDollars(c)}`)].filter(Boolean).map(capital);
+export const covers = (a, hours = "") => [spanSaid(a.from, a.to), hours ? hours.split(", ").map(hoursSaid).join(" and ") : "", a.days_counted || "", a.months_counted ? `only ${a.months_counted}` : "", ...(a.counted_only_when || []).map((c) => `only when ${inDollars(c)}`), ...(a.counted_only_days_when || []).map((c) => `only days when ${inDollars(c)}`)].filter(Boolean).map(capital);
 // A measure in words, with what it's a share of or whose it is: Coal, share of generation.
 export const measureSaid = (x) => `${words(x.measure)}${x.less ? `, less ${x.less}'s` : x.and ? ` with ${x.and}` : ""}`;
 export const shareSaid = (x) => `share of ${String(x.share_of || "generation").replace(/_/g, " ")}`;
@@ -42,6 +44,8 @@ const brief = (rows, field) => {
   });
 };
 
+// Whose figures a picture has: temperatures are Open-Meteo's to be credited.
+export const dataOf = (a) => (a.weather_credit ? "AEMO, Open-Meteo.com" : undefined);
 export async function chartStats(args, call) {
   const inputs = asObject(args.inputs);
   if (!inputs || !["bars", "lines", "scatter"].includes(args.kind)) return { error: "Give inputs (an object with interval_stats' inputs) and kind (bars, lines or scatter)." };
@@ -60,7 +64,7 @@ export async function chartStats(args, call) {
   // Each measure's own figure: the one asked for if it has it, or its average or share.
   const fieldOf = new Map(measures.map((m) => [m, args.plot && has(m, args.plot) ? args.plot : MAIN.find((f) => has(m, f))]).filter(([, f]) => f)), fields = [...new Set(fieldOf.values())];
   if (!fields.length || (args.plot && !fields.includes(args.plot))) return { error: `The rows have no ${args.plot || "figures"}. They have: ${Object.keys(rows[0]).filter((k) => typeof rows[0][k] === "number").join(", ")}.` };
-  const kinds = [...new Set(fields.map((f) => axisUnit(f)[0]))];
+  const kinds = [...new Set([...fieldOf].map(([m, f]) => axisUnit(f, m)[0]))];
   if (kinds.length > 2) return { error: `Those are ${kinds.length} different units (${kinds.join(", ")}); a picture holds two charts. Ask for fewer measures.` };
   // What tells the lines apart: whichever of these differ.
   const parts = { region: (x) => (x.region || "").replace("the NEM", "The NEM"), station: unitsSaid, interconnector: (x) => x.interconnector || "", measure: measureSaid, hours_of_day: (x) => (x.hours_of_day ? hoursSaid(x.hours_of_day) : "") };
@@ -70,7 +74,7 @@ export async function chartStats(args, call) {
   const wide = (W - BOX.l - BOX.r) / xs.length, mid = (i) => BOX.l + (i + 0.5) * wide, taken = new Map();
   // One chart for each unit: its lines or bars, their names and colours, and the size of unit that suits them.
   const charts = kinds.map((kind, k) => {
-    const mine = rows.filter((x) => fieldOf.has(x.measure) && axisUnit(fieldOf.get(x.measure))[0] === kind), differ = differIn(mine).filter((p) => p !== along1), of = (x) => fieldOf.get(x.measure);
+    const mine = rows.filter((x) => fieldOf.has(x.measure) && axisUnit(fieldOf.get(x.measure), x.measure)[0] === kind), differ = differIn(mine).filter((p) => p !== along1), of = (x) => fieldOf.get(x.measure);
     const nameOf = (x) => differ.map((p) => parts[p](x)).filter(Boolean).join(", "), names = [...new Set(mine.map(nameOf))], only = differ.join();
     const colours = names.map((n) => {
       if (names.length === 1 && kinds.length > 1) { const c = MORE[taken.size % MORE.length]; taken.set(`chart ${k}`, c); return c; }   // two charts: a colour for each measure
@@ -79,7 +83,7 @@ export async function chartStats(args, call) {
       return taken.get(n);
     });
     const val = new Map(mine.map((x) => [`${nameOf(x)}|${flat ? parts[along1](x) : x.period}`, typeof x[of(x)] === "number" ? x[of(x)] : null])), all = [...val.values()].filter((v) => v !== null), top = Math.max(...all.map(Math.abs));
-    const [unit, dollars] = axisUnit(of(mine[0])), scale = (unit === "MWh" || unit === "MW") && top >= 20000 ? (unit === "MWh" && top >= 2e6 ? 1e6 : 1000) : 1;
+    const [unit, dollars] = axisUnit(of(mine[0]), mine[0].measure), scale = (unit === "MWh" || unit === "MW") && top >= 20000 ? (unit === "MWh" && top >= 2e6 ? 1e6 : 1000) : 1;
     return { names, colours, differ, dollars, unit: scale === 1e6 ? "TWh" : scale === 1000 ? (unit === "MWh" ? "GWh" : "GW") : unit, lo: Math.min(0, ...all) / scale, hi: Math.max(...all, 0) / scale || 1, at: (n, p) => { const v = val.get(`${n}|${p}`); return v == null ? null : v / scale; },
       name: `${[...new Set(mine.map((x) => (unitsSaid(x) ? `${plant(x.station || x.units[0])}'s ${measureSaid(x).toLowerCase()}` : `${measureSaid(x)}${x.share_of ? `, ${shareSaid(x)}` : ""}`)))].slice(0, 2).map((x, i) => (i ? x.toLowerCase() : x)).join(" and ")}${mine[0].measure === "output" && Math.min(...all) < 0 ? " (below zero: charging)" : ""}` };
   });
@@ -96,7 +100,7 @@ export async function chartStats(args, call) {
   const plants = [...new Set(rows.map((x) => (x.station || x.units ? plant(x.station || x.units[0]) : "")))], place = only("station") || (plants.length === 1 && plants[0]) || only("interconnector") || only("region"), what = [...new Set(rows.map((x) => words(x.measure)))].slice(0, 2).join(" and ").toLowerCase();
   const title = titleOf(args.title, [inputs, xs.length], place ? `${place}: ${what}` : `${capital(what)}${new Set(rows.map(parts.region)).size > 1 ? " by state" : ""}`);
   const figureSaid = fields.length > 1 ? "" : fields[0] === "share_pct" ? shareSaid(rows[0]) : fields[0] === "tonnes_per_mwh" ? "emissions intensity" : fields[0].replace(/_/g, " ").replace(/ mwh$| mw$| pct$/, "");
-  const sub = [...covers(b.answer, only("hours_of_day") ? rows[0].hours_of_day : ""), capital(figureSaid)].filter(Boolean).join(". "), info = { title, sub: `${sub}. NEM time`, xs: under };
+  const sub = [...covers(b.answer, only("hours_of_day") ? rows[0].hours_of_day : ""), capital(figureSaid)].filter(Boolean).join(". "), info = { title, sub: `${sub}. NEM time`, xs: under, data: dataOf(b.answer) };
   let svg;
   if (charts.length === 1) {
     const [c] = charts, ys = ticks(c.lo, c.hi), y = (v) => H - BOX.b - ((v - ys[0]) / (ys[ys.length - 1] - ys[0])) * (H - BOX.t - BOX.b);
@@ -110,7 +114,7 @@ export async function chartStats(args, call) {
 
 // ---- A scatter: a dot for each 5 minutes, hour or day, by two measures (up to a year of 5 minutes, which takes about 0.1 seconds) ----
 const MOST_DOTS = 2000, MOST_PAIRS = 110000, CELL = 18, PLOT = { top: 176, foot: 620, tall: 800 };
-const KIND = { price: ["$/MWh", true], price_gap: ["$/MWh", true], price_above_300: ["$/MWh", true], share: ["%"], intensity: ["t CO2-e/MWh"] };
+const KIND = { price: ["$/MWh", true], price_gap: ["$/MWh", true], price_above_300: ["$/MWh", true], share: ["%"], intensity: ["t CO2-e/MWh"], service: ["$/MW", true], temperature: ["Celsius"] };
 // What an axis runs over. A few figures far from the rest (a price spike) would squash all the others into a line, so where
 // some are further out than the whole width of the middle 98%, the axis stops short of them, and the picture says so.
 function reach(sorted) {
@@ -162,7 +166,7 @@ async function scatter(args, inputs, call) {
   const body = `${T(40, top - 28, 24, `${ay.name}, ${ay.unit}`, { weight: 600 })}${beyond}${ax.marks.map((v) => `<line x1="${f1(X(v * ax.scale))}" x2="${f1(X(v * ax.scale))}" y1="${top}" y2="${foot}" stroke="${v === 0 ? "#7d858b" : "#1f2427"}" stroke-width="1.5"/>`).join("")}${rules(ay.marks, (v) => Y(v * ay.scale), ay.dollars)}<path d="M${BOX.l} ${top}V${foot}H${W - BOX.r}" fill="none" stroke="#4a5156" stroke-width="1.5"/>`
     + `<g fill="${colour}" fill-opacity="${grouped ? 0.85 : n <= 150 ? 0.8 : n <= 600 ? 0.6 : 0.45}">${dots}</g><path fill="${colour}" d="${[...out.up].map((x) => up(x, top - 8)).join("")}${[...out.down].map((x) => down(x, foot + 8)).join("")}"/>`
     + `${along(ax.marks.map((v) => [X(v * ax.scale), figure(v, Math.max(...ax.marks.map((m) => (String(m).split(".")[1] || "").length)), ax), X(v * ax.scale) > W - BOX.r - 40 ? "end" : "middle"]), foot + 36)}${T(BOX.l, foot + 76, 24, `${ax.name}, ${ax.unit}`, { weight: 600 })}${T(BOX.l, foot + 112, 22, key, { fill: GREY })}`;
-  const svg = sheet({ title, sub: `${sub}. NEM time`, height: tall, body });
+  const svg = sheet({ title, sub: `${sub}. NEM time`, height: tall, body, data: dataOf(a) });
   return { chart: { svg, alt: `${title}. ${sub}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}. ${sub}. A scatter: ${ax.name} along the bottom, ${ay.name} up the side. ${key}${notes.length ? `. Beyond the scale, marked at the edge: ${notes.map((x) => x[1]).join("; ")}` : ""}`, ...a, dots: n, ...pattern(axes, of) } };
 }
 // What the dots show, in figures: how closely the two go together, and the second measure in the quarters of the first.
@@ -170,7 +174,7 @@ function pattern([ax, ay], of) {
   const n = ax.v.length, mean = (v) => v.reduce((s, x) => s + x, 0) / n, mx = mean(ax.v), my = mean(ay.v), r2 = (v) => Math.round(v * 100) / 100;
   let xy = 0, xx = 0, yy = 0;
   for (let i = 0; i < n; i++) { const p = ax.v[i] - mx, q = ay.v[i] - my; xy += p * q; xx += p * p; yy += q * q; }
-  const tail = (k) => ({ "$/MWh": "", "%": "_pct", "t CO2-e/MWh": "_tonnes_per_mwh" })[KIND[of[k].kind] ? KIND[of[k].kind][0] : ""] ?? "_mw", [mX, mY] = of.map((x) => x.measure);
+  const tail = (k) => ({ "$/MWh": "", "$/MW": "", Celsius: "", "%": "_pct", "t CO2-e/MWh": "_tonnes_per_mwh" })[KIND[of[k].kind] ? KIND[of[k].kind][0] : ""] ?? "_mw", [mX, mY] = of.map((x) => x.measure);
   const edges = [1, 2, 3].map((k) => ax.sorted[Math.floor((k * n) / 4)]), held = [[], [], [], []], ends = held.map(() => [Infinity, -Infinity]);
   for (let i = 0; i < n; i++) { const x = ax.v[i], k = x < edges[0] ? 0 : x < edges[1] ? 1 : x < edges[2] ? 2 : 3; held[k].push(ay.v[i]); if (x < ends[k][0]) ends[k][0] = x; if (x > ends[k][1]) ends[k][1] = x; }
   const quarters = n < 20 ? [] : ["lowest", "second", "third", "highest"].flatMap((name, k) => { const v = Float64Array.from(held[k]).sort(); return v.length ? [{ ...(of[1].region ? { region: of[1].region } : {}), quarter: `${name}, by ${words(mX).toLowerCase()}`, [`${mX}_from${tail(0)}`]: r2(ends[k][0]), [`${mX}_to${tail(0)}`]: r2(ends[k][1]), [`average_${mY}${tail(1)}`]: r2(v.reduce((s, x) => s + x, 0) / v.length), [`middle_${mY}${tail(1)}`]: r2(v[Math.floor(v.length / 2)]) }] : []; });

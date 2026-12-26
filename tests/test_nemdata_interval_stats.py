@@ -193,5 +193,304 @@ class IntervalStats(unittest.TestCase):
         self.assertEqual(self.out["table"]["rows"][0]["highest_price"], 103)
 
 
+MORE = r"""
+const { runTool } = await import(process.argv[1]), { chartStats } = await import(process.argv[1].replace("mcp.js", "botstats.js"));
+// Sydney is 20 degrees but for the hour to 3 pm, which is 22, 27, 32 or 37 in turn. On weekdays NSW's demand peaks at 5 pm at 5,000 MW
+// and 100 for each degree of that, and is lower the rest of a hot day; at weekends, and from March to November, it does neither.
+const files = {}, day = (y, d) => new Date(Date.UTC(y, 0, 1 + d)), hot = (d) => 22 + 5 * (d % 4), per = (days, f, n = 288) => { const v = []; for (let d = 0; d < days; d++) for (let i = 0; i < n; i++) v.push(f(d, i)); return v; };
+const summer = (y, d) => [0, 1, 11].includes(day(y, d).getUTCMonth()) && day(y, d).getUTCDay() % 6 !== 0;
+for (const [y, days, known] of [[2025, 365, 365], [2026, 359, 353]]) {
+  files[`fives/nsw/demand/${y}.json`] = { days, a_day: 288, values: per(days, (d, i) => (!summer(y, d) ? (i === 203 ? 20000 - 100 * hot(d) : 100) : i === 203 ? 5000 + 100 * hot(d) : 4000 - 10 * hot(d))) };
+  files[`fives/nsw/price/${y}.json`] = { days, a_day: 288, values: per(days, (d) => (hot(d) === 37 ? 200 : 50)) };
+  files[`weather/nsw/${y}.json`] = { place: "Sydney Olympic Park", first_day: `${y}-01-01`, last_day: day(y, known - 1).toISOString().slice(0, 10), days: known, hourly: per(known, (d, h) => (h === 14 ? hot(d) : 20), 24), source: "ERA5", credit: "Weather data by Open-Meteo.com", note: "A weather model's estimate." };
+}
+files["fives/nsw/generation/2026.json"] = files["fives/nsw/demand/2026.json"];
+files["live/day/nsw/2026-12-26.json"] = { price: Array(288).fill(50).fill(null, 12), demand: Array(288).fill(100).fill(null, 12) };
+files["weather/vic/2026.json"] = { ...files["weather/nsw/2026.json"], place: undefined };
+// South Australia: the raise 6 second price is $150 for the first hour of each day of December and $2 after it, with a gap on the 3rd and
+// the last 10 minutes of the 24th not in yet; the 24th to 26th, as first published, are $300.
+const NAMES = ["raise_1_second", "raise_6_second", "raise_60_second", "raise_5_minute", "raise_regulation", "lower_1_second", "lower_6_second", "lower_60_second", "lower_5_minute", "lower_regulation"];
+const month = (first_day, days, given) => ({ first_day, days, prices: Object.fromEntries(NAMES.map((k) => [k, given[k] || Array(days * 288).fill(1)])) });
+files["frequency/sa/2026-12.json"] = month("2026-12-01", 24, { raise_6_second: per(24, (d, i) => ((d === 2 && i > 280) || (d === 23 && i > 285) ? null : i < 12 ? 150 : 2)), lower_regulation: per(24, (d) => d + 1) });
+files["frequency/sa/2026-11.json"] = month("2026-11-01", 30, { raise_6_second: per(30, () => 9), lower_regulation: per(30, (d) => 0.5) });
+files["frequency/sa/2024-08.json"] = month("2024-08-01", 31, { raise_1_second: per(31, () => 5) });
+files["_collect/fcas/2026-12-24.json"] = files["_collect/fcas/2026-12-25.json"] = { regions: { sa: NAMES.map(() => Array(288).fill(300)) } };
+files["_collect/fcas/2026-12-26.json"] = { regions: { sa: NAMES.map(() => Array.from({ length: 288 }, (_, i) => (i < 12 ? 300 : null))) } };
+files["fives/sa/price/2026.json"] = { days: 358, a_day: 288, values: per(358, (d, i) => (i < 12 ? 500 : 50)) };
+const asked = [], get = async (k) => { asked.push(k); return files[k] ? { text: async () => JSON.stringify(files[k]), json: async () => files[k], size: 1 } : null; }, env = { SITE: { get, head: get } }, now = Date.parse("2026-12-25T15:02:00Z");
+const call = (n, a) => runTool(env, n, a, now, null), whole = async (a) => { const r = await call("interval_stats", a); return r.structuredContent || JSON.parse(r.content[0].text); }, ask = async (a) => { const b = await whole(a); return b.error ? { error: b.error } : b.answer; }, out = {};
+out.service = await ask({ measure: "raise 6 second price", region: "sa", from: "2026-12", only_when: "raise_6_second > $100/MW" });
+out.serviceAll = await ask({ measure: "raise_6_second", region: "sa", from: "2026-12-01", to: "2026-12-24" });
+out.when = await ask({ measure: "price", region: "sa", from: "2026-12-01", to: "2026-12-23", only_when: "raise 6 sec price sa was over $100" });
+out.months = await ask({ measure: "lower regulation", region: "sa", from: "2026-11", to: "2026-12", group_by: "month" });
+asked.length = 0; out.second = await ask({ measure: "raise_1_second", region: "sa", from: "2024-07", to: "2024-08" }); out.read = asked.filter((k) => k.startsWith("frequency/"));
+out.refused = []; for (const a of [{ measure: "raise_6_second", region: "nem", from: "2026-12" }, { measure: "raise_1_second", region: "sa", from: "2024-01", to: "2024-06" }, { measure: "raise_6_second", region: "sa", from: "2010", to: "2026" }, { measure: "demand", from: "2026-12", compare_with: "highest temperature" },
+  { measure: "price", region: "nsw", from: "2026", months: "13" }, { measure: "price", region: "nsw", from: "2026", months: "2026-01" }, { measure: "price", region: "nsw", from: "2026-06", to: "2026-08", months: "summer" }, { measure: "raise_6_second share", region: "sa", from: "2026-12" }]) out.refused.push((await ask(a)).error);
+out.known = (await whole({ measure: "demand", region: "nsw", from: "2025-12", to: "2026-02", months: "12,1,2", days: "weekdays", compare_with: "highest temperature nsw" }));
+out.seasons = await ask({ measure: "demand", region: "nsw", from: "2025", to: "2026", months: "summer", days: "weekdays", compare_with: "daily maximum temperature", group_by: "season" });
+out.today = await ask({ measure: "price", region: "nsw", from: "2026-12-10", to: "2026-12-26", compare_with: "highest demand 16:00-18:00" });
+out.sofar = await ask({ measure: "price", region: "nsw", from: "2026-12-24", to: "2026-12-26", compare_with: "highest demand" });
+out.plain = await ask({ measure: "demand", region: "nsw", from: "2026-01", compare_with: "price nsw" });
+out.total = await ask({ measure: "demand", region: "nsw", from: "2026-01", compare_with: "total generation nsw" });
+out.hot = await ask({ measure: "price", region: "nsw", from: "2026-12", only_days_when: "highest temperature nsw > 35 degrees" });
+out.hotToo = await ask({ measure: "price", region: "nsw", from: "2026-12", only_days_when: "temperature nsw at least 37" });
+out.cold = await ask({ measure: "price", region: "nsw", from: "2026-12", only_days_when: "lowest temperature nsw < 20" });
+out.degrees = await ask({ measure: "temperature", region: "nsw", from: "2026-12-01", to: "2026-12-04" });
+out.early = await ask({ measure: "temperature", region: "vic", from: "2026-12-01", to: "2026-12-04" });
+out.same = await Promise.all(["12,1,2", "Dec-Feb", "summer", "february, december, 1"].map(async (months) => (await ask({ measure: "price", region: "nsw", from: "2025", to: "2026", months })).rows[0]));
+out.years = await ask({ measure: "price", region: "nsw", from: "2025-07", to: "2026", months: "1,2", group_by: "year" });
+out.cut = await ask({ measure: "price", region: "nsw", from: "2026-01-10", to: "2026-12-24", months: "12,1,2", group_by: "season" });
+out.run = await ask({ measure: "price", region: "nsw", from: "2026-01", to: "2026-12-10", months: "12,2", days: "weekdays", only_when: "demand nsw > 0" });
+const chart = async (inputs) => { const c = await chartStats({ kind: "bars", inputs }, call); return { svg: c.chart.svg, alt: c.chart.alt }; };
+out.charts = [await chart({ measure: "raise_6_second", region: "sa", from: "2026-12-01", to: "2026-12-04", group_by: "day" }), await chart({ measure: "temperature", region: "nsw", from: "2026", to: "2026", months: "1,2", group_by: "month" })];
+const { drawTable } = await import(process.argv[1].replace("mcp.js", "bottable.js"));
+out.table = (await drawTable({ tool: "interval_stats", inputs: { measure: "raise_6_second, price", region: "sa", from: "2026-11", to: "2026-12", group_by: "month" } }, call)).chart.svg;
+out.dots = (await chartStats({ kind: "scatter", inputs: { measure: "temperature, demand", region: "nsw", from: "2026-01", to: "2026-02", group_by: "day" } }, call)).chart.svg;
+console.log(JSON.stringify(out));
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "node isn't here")
+class ServicesTemperaturesAndMonths(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        run = subprocess.run(["node", "--input-type=module", "-e", MORE, (ROOT / "nemdata" / "src" / "mcp.js").as_uri()], capture_output=True, text=True, timeout=120)
+        assert run.returncode == 0, run.stderr[-3000:]
+        cls.out = json.loads(run.stdout.strip().splitlines()[-1])
+
+    def row(self, k, i=0):
+        return self.out[k]["rows"][i]
+
+    def test_a_frequency_services_price(self):
+        r = self.row("service")
+        self.assertEqual((r["measure"], r["hours"], r["days"], r["highest_price"], r["prices_are"]), ("raise_6_second", round(24 + 2 / 12 + 24 + 1, 2), 26, 300, "$/MW for an hour of the service"), "24 days of AEMO's records, then the figures as first published, which only fill what those lack")
+        self.assertEqual(self.out["service"]["counted_only_when"], ["raise 6 second price above 100"])
+        a = self.row("serviceAll")
+        self.assertEqual((a["average_price"], a["missing"]), (round((24 * 12 * 150 + (24 * 276 - 9) * 2 + 2 * 300) / (24 * 288 - 7), 2), "7 5-minute intervals in this time have no figure, and are left out"), "a gap is a gap, not nought")
+        self.assertEqual((self.row("when")["average_price"], self.row("when")["hours"]), (500, 23))
+        self.assertEqual([(r["period"], r["highest_price"], r["average_price"]) for r in self.out["months"]["rows"]][0], ("2026-11", 0.5, 0.5))
+        self.assertEqual(self.out["months"]["rows"][1]["highest_price"], 300)
+
+    def test_the_1_second_services_begin_in_august_2024(self):
+        self.assertEqual((self.row("second")["average_price"], self.row("second")["days"], self.row("second")["part_of_period"]), (5, 31, "2024-08-01 to 2024-08-31 only"))
+        self.assertIn("1 August 2024", self.out["second"]["note_on_1_second"])
+        self.assertEqual(self.out["read"], ["frequency/sa/2024-08.json"], "a month with none isn't read")
+
+    def test_what_it_cannot_do_is_said(self):
+        for said, words in zip(self.out["refused"], ("Each state has its own prices", "from 1 August 2024", "frequency_prices has each month's", "name the state, such as highest temperature nsw", "12,1,2 for summer", "the years in from and to", "None of those months", "has no share")):
+            self.assertIn(words, said)
+
+    def test_daily_peaks_beside_the_temperature(self):
+        a = self.out["known"]["answer"]
+        d = a["rows"][0]["day_by_day"]
+        self.assertEqual((d["compared_with"], d["days"], d["correlation_of_daily_highest"], d["correlation_of_daily_average"]), ("the day's highest temperature in New South Wales", 65, 1, -1), "the weekdays from 1 December 2025 to 28 February 2026")
+        self.assertEqual([(b["highest_temperature"], b["average_of_daily_highest_mw"]) for b in d["by_temperature"]], [("20 to under 25", 7200), ("25 to under 30", 7700), ("30 to under 35", 8200), ("35 to under 40", 8700)])
+        self.assertEqual((sum(b["days"] for b in d["by_temperature"]), d["by_temperature"][3]["average_of_daily_average_mw"]), (65, round((287 * 3630 + 8700) / 288, 2)))
+        self.assertEqual((a["cities"], a["weather_source"], a["weather_credit"], a["months_counted"], a["days_counted"]), ({"New South Wales": "Sydney Olympic Park"}, "ERA5", "Weather data by Open-Meteo.com", "December, January, February", "weekdays"))
+        self.assertNotIn("temperatures_run_to", a)
+        self.assertIn("weather model's estimate", self.out["known"]["note"])
+        self.assertIn("day_by_day", self.out["known"]["definitions"])
+
+    def test_day_by_day_for_each_season_and_other_measures(self):
+        rows = self.out["seasons"]["rows"]
+        self.assertEqual([(r["period"], r["day_by_day"]["days"], r["day_by_day"]["correlation_of_daily_highest"]) for r in rows], [("summer 2024-25", 43, 1), ("summer 2025-26", 65, 1), ("summer 2026-27", 14, 1)], "temperatures run to 19 December 2026")
+        self.assertEqual([r.get("part_of_period") for r in rows], ["2025-01-01 to 2025-02-28 only", None, "2026-12-01 to 2026-12-25 only"], "a summer cut short says so, weekdays or not")
+        self.assertTrue("by_temperature" not in rows[0]["day_by_day"] and "by_temperature" in self.out["seasons"]["whole_period"][0]["day_by_day"])
+        self.assertEqual(self.out["seasons"]["temperatures_run_to"], "2026-12-19")
+        d = self.row("today")["day_by_day"]
+        self.assertEqual((d["compared_with"], d["days"]), ("the day's highest demand in New South Wales, 16:00-18:00", 16), "10 to 25 December")
+        self.assertEqual((self.row("sofar")["days"], self.row("sofar")["day_by_day"]["days"]), (3, 2), "today isn't over")
+        self.assertTrue("correlation" in self.row("plain") and "day_by_day" not in self.row("plain"), "without highest, lowest or average it's interval by interval, as before")
+        self.assertEqual(self.row("total")["correlation"], 1, "total generation is a measure, not a day's total")
+
+    def test_days_by_their_temperature(self):
+        self.assertEqual((self.row("hot")["average_price"], self.row("hot")["days"], self.out["hot"]["counted_only_days_when"]), (200, 5, ["the day's highest temperature in New South Wales above 35"]))
+        self.assertEqual((self.row("hotToo")["days"], self.row("cold")["days"]), (5, 0))
+        self.assertEqual({k: v for k, v in self.row("degrees").items() if "temperature" in k or k == "highest_at"}, {"average_temperature": round((92 * 20 + 22 + 27 + 32 + 37) / 96, 1), "highest_temperature": 37, "highest_at": "2026-12-02 15:00", "lowest_temperature": 20})
+        self.assertIn("Nothing on hand", self.out["early"]["error"], "a file from an earlier build isn't used")
+
+    def test_some_months_of_every_year(self):
+        a, *rest = self.out["same"]
+        self.assertEqual((a["days"], rest), (31 + 28 + 31 + 31 + 28 + 26, [a, a, a]))
+        self.assertEqual([(r["period"], r["days"], "part_of_period" in r) for r in self.out["years"]["rows"]], [("2026", 59, False)], "no row for a year with none of those months, and nothing missing from one with all of them")
+        self.assertEqual([(r["period"], r["part_of_period"]) for r in self.out["cut"]["rows"]], [("summer 2025-26", "2026-01-10 to 2026-02-28 only"), ("summer 2026-27", "2026-12-01 to 2026-12-24 only")])
+        self.assertEqual((self.out["run"]["longest_runs"][0]["longest_run_hours"], self.out["run"]["longest_runs"][0]["separate_runs"]), (20 * 24, 2), "February isn't joined to December")
+
+    def test_charts_of_them(self):
+        service, degrees = self.out["charts"]
+        self.assertTrue("$/MW<" in service["svg"] and "$/MWh" not in service["svg"] and "Data: AEMO<" in service["svg"])
+        self.assertTrue(">Celsius<" in degrees["svg"] and "Open-Meteo" in degrees["svg"])
+        self.assertIn("Only January, February", degrees["alt"])
+        self.assertTrue(">Average raise 6 second price<" in self.out["table"] and ">$/MW<" in self.out["table"] and ">$/MWh<" in self.out["table"], "each price with its own unit")
+        self.assertTrue("Temperature, Celsius" in self.out["dots"] and "Open-Meteo" in self.out["dots"])
+
+
+FAULTS = r"""
+const { runTool } = await import(process.argv[1]), { chartStats } = await import(process.argv[1].replace("mcp.js", "botstats.js"));
+const files = {}, STATES = ["nsw", "qld", "sa", "tas", "vic"], fill = (days, f, n = 288) => { const v = []; for (let d = 0; d < days; d++) for (let i = 0; i < n; i++) v.push(f(d, i)); return v; };
+const year = (r, s, y, days, f, a_day = 288) => { files[`fives/${r}/${s}/${y}.json`] = { region: r, series: s, days, a_day, values: fill(days, f, a_day), built_at: "2026-12-25" }; }, D = 359;   // to 25 December
+// Each state's price is its number times 10, and all the wind is in the last two; the day's first hour has a price of its own.
+STATES.forEach((r, k) => { year(r, "price", 2026, D, (d, i) => (i < 12 ? 100 + d : 10 * (k + 1))); year(r, "wind", 2026, D, () => (k < 3 ? 0 : 100 * (k - 2))); });
+year("nem", "price", 2026, D, () => 30); year("nem", "wind", 2026, D, () => 300);
+year("qld", "charging", 2026, D, () => -300); year("sa", "charging", 2026, D, () => -40);
+files["bids/units.json"] = { units: { "pump1": { duid: "PUMP1", station: "Big Hydro", region: "QLD1", fuel: "hydro", type: "LOAD", first: "2009-07" }, "wd1": { duid: "WD1", station: "Western Hub", region: "QLD1", fuel: "solar", type: "GENERATOR" },
+  "wdb1": { duid: "WDB1", station: "Western Hub Battery", region: "QLD1", fuel: "battery", type: "BIDIRECTIONAL" }, "wdbl1": { duid: "WDBL1", station: "Western Hub Battery", region: "QLD1", fuel: "other", type: "LOAD" }, "eb1": { duid: "EB1", station: "East Battery", region: "SA1", fuel: "battery", type: "BIDIRECTIONAL" }, "eb2": { duid: "EB2", station: "East Battery Two", region: "SA1", fuel: "battery", type: "BIDIRECTIONAL" } } };
+const unit = (slug, kind, f) => { files[`fives/unit/${slug}/2026-10.json`] = { unit: slug, kind, first_day: "2026-10-01", days: 31, a_day: 288, values: fill(31, f) }; };
+unit("pump1", "load", (d, i) => (i < 144 ? 100 : 0)); unit("wdb1", "bidirectional", (d, i) => (i < 144 ? -50 : 40)); unit("wd1", "generator", () => 500);
+// South Australia takes 200 MW until noon and sends out 100 after it; Heywood carries 150 of it and Murraylink 50, then 60 and 40 back. Its demand is 1,000, but nought or less from noon to 1 pm.
+year("sa", "net_imports", 2026, D, (d, i) => (i < 144 ? 200 : -100)); year("sa", "generation", 2026, D, () => 800); year("sa", "demand", 2026, D, (d, i) => (i >= 144 && i < 156 ? (i % 2 ? 0 : -20) : 1000));
+const link = (id, f) => { files[`fives/link/${id}/2026.json`] = { link: id, days: D, a_day: 288, flow: fill(D, f), at_limit: fill(D, () => 0) }; };
+link("v-sa", (d, i) => (i < 144 ? 150 : -60)); link("v-s-mnsp1", (d, i) => (i < 144 ? 50 : -40));
+year("nsw", "solar", 2026, D, (d, i) => 10 * (i % 12)); year("nsw", "coal", 2026, D, () => 300); year("nsw", "generation", 2026, D, (d, i) => 1000 - 10 * (i % 12)); year("nsw", "emissions", 2026, D, (d, i) => 500 + (i % 12)); year("nsw", "sent_out", 2026, D, () => 1000);
+year("nsw", "rooftop", 2026, D, (d, h) => h, 48); year("nsw", "demand", 2026, D, (d, i) => 5000 + d);
+files["live/day/nsw/2026-12-26.json"] = { price: Array(288).fill(1).fill(null, 12), demand: Array(288).fill(1).fill(null, 12), output: {} };
+// 30 September and 1 October 2021: $900 in the last 5 minutes of each half hour and nothing before it.
+files["fives/nsw/price/2021.json"] = { days: 274, a_day: 288, values: fill(274, (d, i) => (i % 6 === 5 ? 900 : 0)) };
+year("nsw", "wind", 2015, 365, () => 100); year("nsw", "generation", 2015, 365, () => 1000); year("nsw", "price", 2015, 365, () => 40);
+year("tas", "demand", 2025, 365, (d, i) => (d === 364 && i === 287 ? 1000 : 500)); year("tas", "demand", 2026, D, (d, i) => (d === 30 && i === 100 ? 5000 : d === 0 && i === 0 ? 800 : 500 + (i % 7)));   // a step at midnight on New Year's Eve
+const asked = [], get = async (k) => { asked.push(k); return files[k] ? { text: async () => JSON.stringify(files[k]), json: async () => files[k], size: 1 } : null; }, env = { SITE: { get, head: get } }, now = Date.parse("2026-12-25T15:02:00Z"), odd = new Set();
+const call = (n, a) => runTool(env, n, a, now, null), whole = async (a) => { const r = await call("interval_stats", a); return r.structuredContent || JSON.parse(r.content[0].text); };
+const KNOWN = new Set(["from", "to", "region", "period", "station", "units", "group_by", "this_is", "less", "and", "measure", "note_on_rooftop", "note_on_demand"]);
+const ask = async (a) => {
+  const b = await whole(a);
+  if (b.error) return { error: b.error };
+  const walk = (v) => { if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) { if (!b.definitions[k] && !KNOWN.has(k) && !/_temperature$/.test(k) && !b.answer.top) odd.add(k); if (k !== "cities") walk(x); } };
+  walk(b.answer);
+  return b.answer;
+}, oct = { from: "2026-10-01", to: "2026-10-31" }, out = {};
+out.charging = await ask({ measure: "charging, battery charging, battery_charging share of demand", region: "sa", ...oct });
+out.pumps = await ask({ measure: "battery_charging, charging", region: "qld", ...oct }); out.meant = (await whole({ measure: "battery_charging, charging", region: "qld", ...oct })).definitions.measure;
+out.nem = await ask({ measure: "price", region: "nem", from: "2026-10-01", to: "2026-10-01", weighted_by: "wind" });
+out.supply = await ask({ measure: "net_imports share of supply, net_imports", region: "sa", ...oct });
+out.pair = await ask({ measure: "flow vic-sa, flow sa-vic, flow vic-sa share of demand, flow heywood share of demand sa", ...oct });
+out.pairWhen = await ask({ measure: "price", region: "sa", ...oct, only_when: "flow vic-sa > 0", only_days_when: "highest flow vic to sa >= 200" });
+out.pairLink = await ask({ measure: "flow", link: "Victoria-South Australia", towards: "vic", ...oct });
+out.share = await ask({ measure: "net_imports share of demand", region: "sa", ...oct });
+out.steps = []; for (const [measure, m] of [["rooftop", 5], ["renewables share", 10], ["operational_demand", 25], ["temperature", 30], ["at_limit qni", 30], ["price_above_300", 30]]) out.steps.push((await ask({ measure, region: "nsw", ...oct, change_over_minutes: m })).error);
+out.change = await ask({ measure: "coal share, emissions_intensity, price, solar", region: "nsw", from: "2026-10-01", to: "2026-10-01", change_over_minutes: 30 });
+out.rooftop = await ask({ measure: "rooftop", region: "nsw", from: "2026-10-01", to: "2026-10-01", change_over_minutes: 30 });
+out.days = await ask({ measure: "demand", region: "nsw", from: "2026-12-20", to: "2026-12-26", top: "2 lowest demand nsw", top_by: "day" });
+out.soFar = await ask({ measure: "demand", region: "nsw", from: "2026-12-20", to: "2026-12-26", top: "2 lowest demand nsw", top_by: "hour" });
+out.gaps = await ask({ measure: "price", region: "nsw", from: "2026-12-24", to: "2026-12-26", daily_hours: 0 });
+out.sorted = await ask({ measure: "demand", region: "nsw", from: "2026-12-20", to: "2026-12-26", group_by: "day", sort: "lowest", limit: 1 });
+const met = async (only_when) => { const a = await ask({ measure: "price", region: "nsw", ...oct, only_when }); return a.error || a.counted_only_when; };
+out.and = []; for (const w of ["price < 50 and solar > 50", "wind and solar > 10 and price < 50", "rooftop > coal and gas and price < 50", "price > 0 and heywood at limit and coal > 5", "price < 0 or solar > 5", "price between 0 and 50", "price less than or equal to 50"]) out.and.push(await met(w));
+out.cap = await Promise.all(["2021-09-30", "2021-10-01"].map((d) => ask({ measure: "price_above_300", region: "nsw", from: d, to: d })));
+out.battery = await ask({ measure: "sold, charged, output", unit: "Western Hub", ...oct }); out.which = (await ask({ measure: "sold East", ...oct })).error;
+out.early = [(await ask({ measure: "renewables share", region: "nsw", from: "2015" })).error, (await ask({ measure: "price", region: "nsw", from: "2015", only_when: "rooftop > 10" })).error, (await ask({ measure: "coal share of supply, wind", region: "nsw", from: "2015" })).note_on_rooftop, (await ask({ measure: "price", region: "nsw", from: "2015", only_when: "wind share > 5" })).note_on_rooftop];
+out.midnight = await ask({ measure: "price", region: "nsw", from: "2026-10-05 22:00", to: "2026-10-06 00:00" });
+out.back = [(await ask({ measure: "price", region: "nsw", from: "2026-10-05 18:00", to: "2026-10-05 06:00" })).error, (await ask({ measure: "price", region: "nsw", from: "2026-10-05 00:00", to: "2026-10-05 00:00" })).error];
+out.hours = []; for (const hours of ["4-7pm", "11-2pm", "10pm-6", "9am-12", "16:00-19:00", "16-7pm", "10-4am"]) out.hours.push((await ask({ measure: "price", region: "nsw", ...oct, hours })).rows[0].hours_of_day);
+out.said = [(await ask({ measure: "wind generation, average price", region: "vic", ...oct })).rows.map((r) => r.measure), (await ask({ measure: "renewables share of demand, wind share of demand", region: "nsw", ...oct })).note_on_demand || null, (await ask({ measure: "wind share of demand", region: "nsw", ...oct })).note_on_demand || null];
+const newYear = { region: "tas", from: "2025-12-31", to: "2026-01-31" };
+out.newYear = [await ask({ measure: "demand", ...newYear, change_over_minutes: 5, group_by: "year" }), await ask({ measure: "demand", ...newYear, top: "2 highest demand tas" }), await ask({ measure: "demand", ...newYear, only_when: "demand > 400" })];
+asked.length = 0; out.long = (await ask({ measure: "price, demand, wind", region: "all", from: "2010", to: "2026" })).error; out.longRead = asked.filter((k) => k.startsWith("fives/")).length;
+out.noLine = [(await ask({ measure: "flow qld-tas", ...oct })).error, (await ask({ measure: "at_limit vic-sa", ...oct })).error, (await ask({ measure: "price", region: "nem", ...oct, weighted_by: "output WD1" })).error];
+for (const a of [{ measure: "price", region: "nsw", ...oct, compare_with: "highest demand", daily_hours: 2, only_when: "price > 0", at_least_hours_a_day: 2, group_by: "month", sort: "highest", limit: 1 }, { measure: "price_gap nsw qld, at_limit heywood", ...oct, days: "weekdays", months: "10" }, { measure: "price", region: "nsw", ...oct, compare_with: "coal", hours: "16:00-19:00" }]) await ask(a);
+out.odd = [...odd];
+console.log(JSON.stringify(out));
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "node isn't here")
+class WhatTheFiguresAreOf(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        run = subprocess.run(["node", "--input-type=module", "-e", FAULTS, (ROOT / "nemdata" / "src" / "mcp.js").as_uri()], capture_output=True, text=True, timeout=120)
+        assert run.returncode == 0, run.stderr[-3000:]
+        cls.out = json.loads(run.stdout.strip().splitlines()[-1])
+
+    def row(self, k, i=0):
+        return self.out[k]["rows"][i]
+
+    def pick(self, k, *names, i=0):
+        return tuple(self.row(k, i).get(n) for n in names)
+
+    def test_batteries_charging_without_the_pumps(self):
+        self.assertEqual((self.row("pumps")["average_mw"], self.row("pumps", 1)["average_mw"]), (250, 300), "300 MW, less 100 of pumping for half of each day")
+        self.assertEqual((self.row("charging")["average_mw"], self.row("charging", 1)["average_mw"]), (40, 40), "a state with no pumped hydro")
+        self.assertIn("pumped hydro used to pump, together", self.out["meant"])
+
+    def test_the_nems_price_weighted_state_by_state(self):
+        by_state = [((100 + 273) * 12 + 10 * (k + 1) * 276) / 288 for k in range(5)]
+        self.assertEqual(self.pick("nem", "weighted_average", "value_dollars"), (round((by_state[3] * 100 + by_state[4] * 200) / 300, 2), round((by_state[3] * 100 + by_state[4] * 200) * 24)))
+        self.assertIn("own", self.row("nem")["weighted_how"])
+        self.assertIn("every state has", self.out["noLine"][2])
+
+    def test_a_share_of_supply_counts_only_what_came_in(self):
+        self.assertEqual(self.pick("supply", "share_pct", "energy_mwh"), (round(100 * 200 / (1000 + 800), 1), 200 * 12 * 31))
+        self.assertIn("only what came in", self.row("supply")["counts"])
+        self.assertEqual(self.row("supply", 1)["energy_mwh"], 100 * 12 * 31, "the measure itself is net")
+
+    def test_flow_between_two_states(self):
+        self.assertEqual(self.pick("pair", "interconnector", "towards", "average_mw", "highest_mw", "lowest_mw"), ("Heywood and Murraylink", "South Australia", 50, 200, -100))
+        self.assertEqual(self.pick("pair", "towards", "highest_mw", i=1), ("Victoria", 100))
+        self.assertEqual((self.pick("pair", "region", "share_pct", i=2), self.pick("pair", "share_pct", i=3)), (("South Australia", round(100 * 200 * 144 / (1000 * 276), 1)), (round(100 * 150 * 144 / (1000 * 276), 1),)), "a time it flowed the other way counts as nought")
+        self.assertEqual((self.row("pairWhen")["hours"], self.out["pairWhen"]["counted_only_when"]), (12 * 31, ["flow on Heywood and Murraylink above 0"]))
+        self.assertEqual(self.pick("pairLink", "towards", "average_mw"), ("Victoria", -50))
+        self.assertTrue("No line joins Queensland and Tasmania" in self.out["noLine"][0] and "Heywood or Murraylink" in self.out["noLine"][1])
+
+    def test_a_share_of_demand_near_nought(self):
+        r = self.row("share")
+        self.assertEqual((r["left_out"], "highest_share_pct" in r, "missing" in r, r["share_pct"]), ("372 5-minute intervals when demand was zero or below: nothing can be a share of that", False, False, round(100 * (200 * 144 - 100 * 132) / (1000 * 276), 1)))
+        self.assertIn("close to zero", r["no_highest_or_lowest"])
+
+    def test_changes(self):
+        for said, words in zip(self.out["steps"], ("rooftop solar for each half hour", "renewables is worked out with it", "operational demand for each half hour", "Temperatures are hourly", "ask for flow", "use price")):
+            self.assertIn(words, said)
+        self.assertEqual(self.pick("change", "biggest_rise_pct_points", "biggest_fall_pct_points"), (round(100 * 300 / 890 - 100 * 300 / 950, 1), round(100 * 300 / 950 - 100 * 300 / 890, 1)))
+        self.assertEqual(self.pick("change", "biggest_rise_tonnes_per_mwh", "biggest_fall_tonnes_per_mwh", i=1), (0.006, -0.006))
+        self.assertEqual(self.pick("change", "biggest_price_rise", "biggest_price_rise_to", i=2), (363, "2026-10-01 00:05"), "from the last half hour of the day before")
+        self.assertEqual((self.pick("change", "biggest_rise_mw", "days", "missing", i=3), any("share_pct" in r or "missing" in r for r in self.out["change"]["rows"])), ((60, 1, None), False))
+        self.assertEqual(self.pick("rooftop", "biggest_rise_mw", "biggest_rise_to", "biggest_fall_to"), (1, "2026-10-01 01:00", "2026-10-01 00:30"), "named by the end of the half hour")
+
+    def test_today_isnt_ranked_with_whole_days(self):
+        self.assertEqual([x["interval_ending"] for x in self.out["days"]["top"][0]["listed"]], ["2026-12-20 24:00", "2026-12-21 24:00"])
+        self.assertIn("2026-12-26, which isn't over", self.out["days"]["left_out"])
+        self.assertEqual([x["interval_ending"] for x in self.out["soFar"]["top"][0]["listed"]], ["2026-12-26 01:00", "2026-12-20 01:00"], "an hour that is over is ranked")
+        self.assertEqual((self.pick("gaps", "average_daily_gap", "narrowest_gap_on", "days"), "left_out" in self.out["gaps"]), ((round((447 + 448) / 2, 2), "2026-12-24", 3), True))
+        self.assertEqual((self.row("sorted")["period"], self.out["sorted"]["rows_in_all"]), ("2026-12-20", 6))
+
+    def test_conditions_joined(self):
+        self.assertEqual(self.out["and"][:4], [["price below 50", "solar above 50"], ["wind and solar above 10", "price below 50"], ["rooftop above coal and gas", "price below 50"], ["price above 0", "Heywood at its limit, either way", "coal above 5"]])
+        self.assertTrue("ask once for each side" in self.out["and"][4] and "give both ends" in self.out["and"][5])
+        self.assertEqual(self.out["and"][6], ["price at or below 50"])
+
+    def test_what_a_300_dollar_cap_paid(self):
+        before, after = (x["rows"][0] for x in self.out["cap"])
+        self.assertEqual((before["cap_payout_total"], after["cap_payout_total"]), (0, 600 * 4), "each half hour's average, $150, until 1 October 2021")
+        self.assertTrue("half hour" in before["settled"] and "settled" not in after)
+
+    def test_a_battery_comes_first_for_what_was_sold(self):
+        self.assertEqual([(r["station"], r["energy_mwh"]) for r in self.out["battery"]["rows"][:2]], [("Western Hub Battery", 40 * 12 * 31), ("Western Hub Battery", 50 * 12 * 31)])
+        self.assertIn("East Battery; East Battery Two", self.out["which"])
+
+    def test_before_rooftop_solars_estimates(self):
+        self.assertTrue(all("1 August 2016" in x for x in self.out["early"]), self.out["early"])
+        self.assertIn("no figure before then for renewables", self.out["early"][0])
+
+    def test_times(self):
+        self.assertEqual((self.out["midnight"]["to"], self.pick("midnight", "hours", "part_of_period")), ("2026-10-06 00:00", (2, None)))
+        self.assertTrue(all("no later than from" in x for x in self.out["back"]))
+        self.assertEqual(self.out["hours"], ["16:00-19:00", "11:00-14:00", "22:00-06:00", "09:00-12:00", "16:00-19:00", "16:00-19:00", "22:00-04:00"])
+
+    def test_words(self):
+        measures, note, none = self.out["said"]
+        self.assertEqual((measures, none), (["wind", "price"], None))
+        self.assertIn("share of underlying demand", note)
+        self.assertEqual(self.out["odd"], [], "every field has a definition")
+
+    def test_from_one_year_into_the_next(self):
+        change, top, run = self.out["newYear"]
+        self.assertEqual([(r["period"], r["biggest_fall_mw"], r["biggest_fall_to"]) for r in change["rows"]][1:], [("2026", -4497, "2026-01-31 08:30")])
+        self.assertEqual((change["rows"][0]["biggest_rise_to"], change["whole_period"][0]["hours"] if "hours" in change["whole_period"][0] else None, any("missing" in r for r in change["rows"])), ("2025-12-31 24:00", None, False), "every interval has the one before it")
+        self.assertEqual([(x["interval_ending"], x["value"]) for x in top["top"][0]["listed"]], [("2026-01-31 08:25", 5000), ("2025-12-31 24:00", 1000)])
+        self.assertEqual((run["longest_runs"][0]["longest_run_hours"], run["longest_runs"][0]["separate_runs"]), (32 * 24, 1), "a run isn't cut at midnight on New Year's Eve")
+
+    def test_too_long_a_question(self):
+        self.assertIn("Ask for up to 10 years at a time", self.out["long"])
+        self.assertEqual(self.out["longRead"], 0, "said before anything is read")
+
+
 if __name__ == "__main__":
     unittest.main()

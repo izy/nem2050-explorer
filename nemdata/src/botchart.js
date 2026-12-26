@@ -68,10 +68,10 @@ const right = W - BOX.r;
 
 // What every picture has: a title that fits, a line or more under it, and where the figures are from. extra is how far a long
 // second line pushes the rest down; the picture is that much taller.
-export function sheet({ title, sub, height = H, body }) {
+export function sheet({ title, sub, height = H, body, data = "AEMO" }) {
   const lines = wrap(inFont(sub), 22, right - 40, 3), extra = (lines.length - 1) * 28, size = [36, 34, 32, 30, 28].find((s) => widthOf(inFont(title), s, true) <= right - 40) || 28, tall = height + extra, site = "nemdata.gencost2050.au";
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${tall}" width="${W}" height="${tall}"><rect width="${W}" height="${tall}" fill="#0f1113"/>${T(40, 54, size, fit(inFont(title), size, right - 40, true), { weight: 600, fill: "#ffffff" })}${lines.map((l, i) => T(40, 89 + i * 28, 22, l, { fill: GREY })).join("")}`
-    + `${T(right, tall - 18, 20, site, { fill: "#f5b841", anchor: "end", weight: 600 })}${T(right - widthOf(site, 20, true) - 14, tall - 18, 20, "Data: AEMO", { fill: GREY, anchor: "end" })}${extra ? `<g transform="translate(0 ${extra})">${body}</g>` : body}</svg>`;
+    + `${T(right, tall - 18, 20, site, { fill: "#f5b841", anchor: "end", weight: 600 })}${T(right - widthOf(site, 20, true) - 14, tall - 18, 20, `Data: ${data}`, { fill: GREY, anchor: "end" })}${extra ? `<g transform="translate(0 ${extra})">${body}</g>` : body}</svg>`;
 }
 const money = (v, dollars) => (dollars ? `${v < 0 ? "\u2212" : ""}$${shown(Math.abs(v))}` : shown(v).replace("-", "\u2212"));
 export const rules = (ys, y, dollars) => ys.map((v) => `<line x1="${BOX.l}" x2="${right}" y1="${f1(y(v))}" y2="${f1(y(v))}" stroke="${v === 0 ? "#7d858b" : "#2b3034"}" stroke-width="${v === 0 ? 2 : 1.5}"/>${T(BOX.l - 12, y(v) + 7, 22, money(v, dollars), { fill: GREY, anchor: "end" })}`).join("");
@@ -88,8 +88,8 @@ function legend(key, top) {
   return lines.map((l, i) => l.map(([colour, label, x]) => `<rect x="${f1(40 + x)}" y="${top + i * 30}" width="20" height="20" rx="4" fill="${colour}"/>${T(40 + x + 28, top + 17 + i * 30, 22, label)}`).join("")).join("");
 }
 
-export function frame({ title, sub, unit, ys, y, xs, key, marks, dollars }) {
-  return sheet({ title, sub, body: `${T(BOX.l - 12, BOX.t - 20, 20, unit, { fill: GREY, anchor: "end" })}${marks.under || ""}${rules(ys, y, dollars)}${marks.over || ""}${along(xs, H - BOX.b + 34)}${legend(key, H - 90)}` });
+export function frame({ title, sub, unit, ys, y, xs, key, marks, dollars, data }) {
+  return sheet({ title, sub, data, body: `${T(BOX.l - 12, BOX.t - 20, 20, unit, { fill: GREY, anchor: "end" })}${marks.under || ""}${rules(ys, y, dollars)}${marks.over || ""}${along(xs, H - BOX.b + 34)}${legend(key, H - 90)}` });
 }
 
 // Two measures with different units, such as price and demand: a chart for each, one above the other, with the same time along
@@ -100,13 +100,13 @@ export function room(i, lo, hi) {
   const ys = ticks(lo, hi, 4), [top, foot] = PANELS[i];
   return { ys, y: (v) => foot - ((v - ys[0]) / (ys[ys.length - 1] - ys[0])) * (foot - top) };
 }
-export function pair({ title, sub, xs, panels, key = [] }) {
+export function pair({ title, sub, xs, panels, key = [], data }) {
   const body = panels.map((p, i) => {
     const [top, foot] = PANELS[i], name = `${p.name}, ${p.unit}`;
     return `${p.colour ? `<rect x="40" y="${top - 39}" width="20" height="20" rx="4" fill="${p.colour}"/>` : ""}${T(p.colour ? 68 : 40, top - 21, 24, name, { weight: 600 })}`
       + `${xs.map(([x]) => `<line x1="${f1(x)}" x2="${f1(x)}" y1="${top}" y2="${foot}" stroke="#1f2427" stroke-width="1.5"/>`).join("")}${rules(p.ys, p.y, p.dollars)}${p.marks}`;
   }).join("");
-  return sheet({ title, sub, height: TALL + (key.length ? 20 : -20), body: `${body}${along(xs, PANELS[1][1] + 34)}${key.length ? legend(key, PANELS[1][1] + 56) : ""}` });
+  return sheet({ title, sub, data, height: TALL + (key.length ? 20 : -20), body: `${body}${along(xs, PANELS[1][1] + 34)}${key.length ? legend(key, PANELS[1][1] + 56) : ""}` });
 }
 
 const times = (start, end, x) => {

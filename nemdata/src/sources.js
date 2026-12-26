@@ -14,6 +14,8 @@
 //
 // The raw fields (address, network, user agent, city) stay in the log and on the page underneath.
 
+import { capUsd } from "./budget.js";
+
 const quote = (s) => `'${String(s).replace(/'/g, "''")}'`;
 const like = (col, pats) => pats.map((p) => `${col} LIKE ${quote(p)}`).join(" OR ");
 
@@ -114,7 +116,7 @@ export async function summary(env, start, end) {
 // that fires. Only the kind and a plain sentence go out (the /health/alerts route), never an address. Our own traffic
 // is left out of every one, and so is the development site's (env dev).
 // sourceMin: requests in an hour from one source. Ordinary downloads by AI services reach 600 to 12,000 an hour, so it is well above them.
-export const ALERT_LIMITS = { errorsMin: 5, errorsTimes: 3, toolMin: 5, toolTimes: 3, sourceMin: 50000, sourceTimes: 10, aiUsd: 5, tailMinutes: 30, creditUsd: 2, xbotMinutes: 30 };
+export const ALERT_LIMITS = { errorsMin: 5, errorsTimes: 3, toolMin: 5, toolTimes: 3, sourceMin: 50000, sourceTimes: 10, aiShare: 0.5, tailMinutes: 30, creditUsd: 2, xbotMinutes: 30 };
 const USAGE_PAGE = "https://nemdata.gencost2050.au/admin/usage", X_PAGE = "https://nemdata.gencost2050.au/admin/x";
 export async function alerts(env, now = Date.now(), L = ALERT_LIMITS) {
   const hour = iso(now - 3600e3), week = iso(now - 7 * 86400e3), end = iso(now);
@@ -157,7 +159,8 @@ export async function alerts(env, now = Date.now(), L = ALERT_LIMITS) {
   const month = new Date(now + 10 * 3600e3).toISOString().slice(0, 7);
   let usd = 0;
   try { const s = await all(env, "SELECT usd FROM ai_spend WHERE month = ?1", month); usd = s.length ? Number(s[0].usd || 0) : 0; } catch { usd = 0; }
-  if (usd >= L.aiUsd) out.push({ kind: "ai_spend", text: `Make a chart's AI spending has passed US$${L.aiUsd} this month: US$${usd.toFixed(2)} of the US$10 cap.`, page: USAGE_PAGE });
+  const cap = capUsd(now);
+  if (usd >= cap * L.aiShare) out.push({ kind: "ai_spend", text: `The AI spending on charts and the X account has passed half this month's cap: US$${usd.toFixed(2)} of US$${cap}.`, page: USAGE_PAGE });
   if (dev) return out;
   // The credit other makers' models are paid from (budget.js counts it down), and whether the X account is still being read: it
   // looks every two minutes while it's connected and not paused, and a run that can't reach X sends its own email (xbot.js).
