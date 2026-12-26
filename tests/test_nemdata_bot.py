@@ -273,6 +273,10 @@ out.far = [lim(-406.4, -200, -416.8), lim(-416.5, -200, -416.8), lim(-200, -200,
 }
 const nowRows = { "05:55": 21, "06:00": 12 }, nowCall = async (n, a) => ({ structuredContent: a.date === "2026-12-26" ? { answer: { intervals: Object.entries(nowRows).map(([k, v]) => ({ interval_ending: k, price: v, demand: 1000, net_imports: -5, coal: 1, charging: -3, rooftop: k === "05:55" ? 90 : null })) } } : { error: "none" } });
 out.rightNow = (await b.rightNow({ region: "sa" }, nowCall, Date.parse("2026-12-25T20:02:00Z"))).answer.regions;
+// Rooftop solar up to now: AEMO's estimate runs to 00:30, its forecast stands in for the last 5 minutes. All five states alike.
+{ const day = Array.from({ length: 7 }, (_, i) => ({ interval_ending: `00:${String(5 * (i + 1)).padStart(2, "0")}`, price: 1, demand: 100, coal: 60, gas: 0, hydro: 0, wind: 0, solar: 20, battery: 0, other: 0, charging: 0, rooftop: i < 6 ? 120 : null }));
+  const c = (forecast) => async (n, a) => ({ structuredContent: n === "day_on_the_grid" ? (a.date === "2026-12-26" ? { answer: { intervals: day } } : { error: "none" }) : n === "fuel_parts" ? { answer: { rows: [{ pumping: [], ...(forecast ? { rooftop_forecast: Array(288).fill(80) } : {}) }] } } : { error: "none" } });
+  const at = Date.parse("2026-12-25T14:37:00Z"); out.upToNow = [(await b.rightNow({ region: "vic" }, c(true), at)).answer.regions[0], (await b.rightNow({ region: "vic" }, c(false), at)).answer.regions[0]]; }
 // What a tool said it doesn't have: its dates may be given, and the second reading is told.
 const saidNo = [{ tool: "who_set_the_price", said: "No price-setter figures for 2026-12: not published yet; AEMO publishes each month's price setters 2 to 6 weeks after it ends, and the newest month held is 2026-11." }];
 const lack = { kind: "not_in_data", text: "AEMO publishes who set the price 2 to 6 weeks after a month ends; the newest is November 2026.", figures: [] };
@@ -428,6 +432,14 @@ class Bot(unittest.TestCase):
     def test_right_now(self):
         r = self.out["rightNow"][0]
         self.assertEqual((r["region"], r["interval_ending"], r["price"], r["batteries_charging_mw"], r["rooftop_solar_mw"], r["rooftop_solar_as_of"]), ("South Australia", "2026-12-26 06:00", 12, 3, 90, "2026-12-26 05:55"))
+
+    def test_rooftop_solar_runs_to_now_with_aemos_forecast(self):
+        r, without = self.out["upToNow"]
+        self.assertEqual((r["rooftop_solar_mw"], r["rooftop_solar_newest_estimate_mw"], r["rooftop_solar_newest_estimate_at"]), (80, 120, "2026-12-26 00:30"))
+        self.assertIn("AEMO's forecast", r["rooftop_solar_is"])
+        self.assertEqual((r["generation_now"]["total_mw"], r["generation_now"]["share_pct"]["coal"], r["generation_now"]["includes_aemos_forecast_from"]), (160, 37.5, "00:30"))
+        self.assertEqual({k: r["today_so_far"]["energy_mwh"][k] for k in ("coal", "solar", "rooftop")}, {"coal": 35, "solar": 12, "rooftop": 67}, "six at 120 MW and one at 80")
+        self.assertEqual((without["rooftop_solar_mw"], without["rooftop_solar_as_of"], "generation_now" in without, "today_so_far" in without), (120, "2026-12-26 00:30", False, False), "no forecast: nothing made up")
 
     def test_objections_that_hold_together(self):
         self.assertEqual(self.out["objections"], [True, False, False, False, True])
