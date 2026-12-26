@@ -19,7 +19,7 @@ export default function add(kit) {
   CHECK.sudden_stops = (a) => { places(a.region); span(a, Date.now()); if (a.limit != null && (a.limit < 1 || a.limit > MOST)) throw new AskError(`limit is 1 to ${MOST}.`); };
 
   tool("sudden_stops", "Coal units that stopped suddenly",
-    "How often coal units tripped, or seem to have: each time a coal unit at 60% or more of its year's highest output was at nothing within ten minutes and stayed there for half an hour, with the MW lost, "
+    "How often coal units tripped, or seem to have: each time a coal unit at 60% or more of its year's highest output was at nothing or next to it within ten minutes and stayed there for half an hour, with the MW lost, "
     + "when, and how long until it ran again, however long that was; counts and hours off by unit and by station. A planned stop runs down over an hour or more first. Worked out from AEMO's 5-minute "
     + "readings, for the whole NEM, a state, a station or a unit, over days, months or years from 1 November 2010 to yesterday. AEMO publishes no list of trips, so this is the nearest thing to one. Gas, "
     + "hydro and batteries aren't in it: they go from full to nothing in minutes as a matter of course.",
@@ -35,6 +35,7 @@ export default function add(kit) {
       docs.push(...(await Promise.all(years.map((y) => read(env, `stops/${y}.json`, seen)))).filter(Boolean));
       if (!docs.length) throw new AskError(`No readings on hand from ${from} to ${to}: they run from 1 November 2010, and a day's come in the morning after.`);
       const last = docs.map((d) => d.last_day).sort().pop(), end = to > last ? last : to, st = String(args.station || "").trim().toLowerCase(), un = String(args.unit || "").trim().toUpperCase();
+      if (from > last) throw new AskError(`A day's readings come in the morning after: they are on hand to ${last}. For the coal units that are off right now, use planned_outages.`);
       // The coal units that ran in those years, and where each is. What was asked for has to be among them: no stops isn't the same as no such unit.
       const at = new Map(listed.map((u) => [u.duid, { station: u.station, region: String(u.region).replace(/\d$/, "").toLowerCase(), coal: u.fuel === "coal" }]));
       for (const r of docs.flatMap((d) => d.stops)) at.set(r[0], { station: r[1], region: r[2], coal: true });
@@ -60,11 +61,11 @@ export default function add(kit) {
       const order = { newest: (a, b) => (a.last < b.last ? 1 : -1), longest: (a, b) => b.hours - a.hours }[args.sort] || ((a, b) => b.mw - a.mw);
       const shown = [...all].sort(order).slice(0, args.limit || LIMIT);
       return {
-        answer: { from, to: end, regions: regs.map((r) => REGIONS[r]), ...(asked.length < 5 && regs.length < asked.length ? { no_coal_units_then: asked.filter((r) => !regs.includes(r)).map((r) => REGIONS[r]) } : {}), ...(args.station ? { station: args.station } : {}), ...(un ? { unit: un } : {}), what: "coal units that went from at least 60% of their year's highest output to nothing within ten minutes", ...lost(all),
+        answer: { from, to: end, regions: regs.map((r) => REGIONS[r]), ...(asked.length < 5 && regs.length < asked.length ? { no_coal_units_then: asked.filter((r) => !regs.includes(r)).map((r) => REGIONS[r]) } : {}), ...(args.station ? { station: args.station } : {}), ...(un ? { unit: un } : {}), what: "coal units that went from at least 60% of their year's highest output to nothing, or under 5% of it, within ten minutes", ...lost(all),
           by_station: by("station").slice(0, 30), by_unit: by("unit").slice(0, 60),
           list: shown.map((x) => ({ unit: x.unit, station: x.station, region: REGIONS[x.region], last_reading_before: x.last, mw_lost: r1(x.mw), pct_of_highest: x.pct, minutes_to_nothing: x.minutes, running_again: x.back, hours_off: x.hours, ...(x.still ? { still_off_at_end_of: x.still } : {}) })), ...(all.length > shown.length ? { listed: shown.length } : {}) },
-        definitions: { stops: "how many times a unit stopped that way", mw_lost: "the unit's last reading before, MW", biggest_mw_lost: "the most of them", hours_off: "hours until its output was above 1 MW again, added up in the totals; for a unit still off, the hours to the end of the day in still_off_at_end_of", not_back_yet: "how many of the stops the unit wasn't back from on the last day looked at; their hours so far are in hours_off", still_off_at_end_of: "the last day looked at, where the unit wasn't back by then", regions: "the states asked for that had coal units running then", no_coal_units_then: "the states asked for that had none running then, or none that match",
-          last_reading_before: "the end of the last 5-minute interval it was still at that output, NEM time", pct_of_highest: "that output as a percentage of the unit's highest reading of the year", minutes_to_nothing: "how long it took to reach 1 MW or less, to the reading: 5 or 10", running_again: "the first reading above 1 MW after, however long that took; null: still off",
+        definitions: { stops: "how many times a unit stopped that way", mw_lost: "the unit's last reading before, MW", biggest_mw_lost: "the most of them", hours_off: "hours until it was making at least 5% of its year's highest output again, added up in the totals; for a unit still off, the hours to the end of the day in still_off_at_end_of", not_back_yet: "how many of the stops the unit wasn't back from on the last day looked at; their hours so far are in hours_off", still_off_at_end_of: "the last day looked at, where the unit wasn't back by then", regions: "the states asked for that had coal units running then", no_coal_units_then: "the states asked for that had none running then, or none that match",
+          last_reading_before: "the end of the last 5-minute interval it was still at that output, NEM time", pct_of_highest: "that output as a percentage of the unit's highest reading of the year", minutes_to_nothing: "how long it took to get under 5% of its highest, to the reading: 5 or 10", running_again: "the first reading at 5% of its highest or more after, however long that took; null: still off",
           to: "the last day counted: a day's readings come in the morning after", listed: "how many of them the list shows" },
         note: NOTE, page: `${SITE_URL}/record`,
       };

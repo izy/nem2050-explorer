@@ -44,6 +44,8 @@ export default function add(kit) {
     if (months.length > FARM_MONTHS) throw new AskError(`Ask for up to ${FARM_MONTHS} months of one farm at a time.`);
     const docs = (await Promise.all(months.map((m) => read(env, `farms/${m}.json`, seen)))).filter(Boolean), found = new Map(), elsewhere = new Map(), regs = regionList(args.region), fuel = args.fuel && args.fuel !== "both" ? args.fuel : null;
     for (const d of docs) for (const [u, f] of Object.entries(d.farms)) if (un ? u === un : String(f.station || "").toLowerCase().includes(st)) (regs.includes(f.region) && (!fuel || f.fuel === fuel) ? found : elsewhere).set(u, { station: f.station, region: REGIONS[f.region], fuel: f.fuel, capacity_mw: f.capacity_mw });
+    // A farm whose whole name is given, where others' names start with it (Hornsdale Wind Farm, and 2 and 3), is the one meant.
+    if ([...found.values()].some((x) => x.station.toLowerCase() === st)) for (const [u, x] of found) if (x.station.toLowerCase() !== st) found.delete(u);
     const names = [...new Set([...found.values()].map((x) => x.station))];
     if (!found.size && elsewhere.size) throw new AskError(`Not with that ${[fuel && "fuel", args.region && "region"].filter(Boolean).join(" and ")}: ${[...new Set([...elsewhere.values()].map((x) => `${x.station} is a ${x.fuel} farm in ${x.region}`))].slice(0, 5).join("; ")}.`);
     if (!found.size) throw new AskError(`No wind or solar farm "${args.unit || args.station}" in AEMO's dispatch then. Farms AEMO doesn't forecast and dispatch (mostly under 30 MW, or older) have no figures. Use search to find a unit's code.`);

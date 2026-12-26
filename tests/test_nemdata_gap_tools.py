@@ -45,6 +45,7 @@ out.limits = [await ask("network_limits", { from: "2026-10", to: "2026-11", regi
 out.sa = await ask("network_limits", { from: "2026-10", region: "sa" }); out.nem = [await ask("network_limits", { from: "2026-10", region: "nem" }), await ask("network_limits", { from: "2026-10", region: "the moon" })];
 out.words = (await runTool(env, "network_limits", { from: "2026-10" }, now, null)).structuredContent.definitions;
 const { statesOf, unitRegions } = await import(new URL("limitstates.js", process.argv[1]).href), at = unitRegions(files["bids/units.json"].units);
+out.flows = Object.fromEntries([["N_X_MBTE2_B", "Out= two Directlink cables, Qld to NSW limit"], ["S:VS_650_HY_TEST", "SA to VIC on Heywood and Murraylink combined upper transfer limit of 650 MW"], ["S>VMLMHNW1", "Out = Monash to North West Bend, limit Murraylink (SA to Vic) to avoid overloading a line"], ["V_SHWF_FLT_286", "Limit Stockyard Hill wind farm to 286 MW if Heywood flow is above 400 MW (SA to VIC direction)"]].map(([c, w]) => [c, statesOf(c, w, at).join(" ")]));
 out.states = Object.fromEntries([["N>>N_NIL_1"], ["N^^Q_NIL_B1"], ["V>SML_VFRB_7"], ["S>SETXH1_SETXH2"], ["VS_600_TEST"], ["SVML_ZERO"], ["QNTE_ROC"], ["QNI_SOUTH_400_DYN"], ["V_T_NIL_FCSPS"], ["N_X_MBTE_3B"], ["NC_V_YWPS4"], ["NSA_S_POR01_05"], ["NSA_T^T_NIL_BL_5_DS"], ["C_Q_WAMBOWF1_072"],
   ["NRM_TAS1_VIC1"], ["SA_ISLE_STRENGTH"], ["QLD_STHN_ISLE_A"], ["L_PEC_NIL"], ["I_VS_NS_700", "VIC to SA on Heywood + NSW to SA on PEC upper transfer limit"], ["I_CTRL_ISSUE_ML", "DC Link Control Issue Constraint for Murraylink"], ["CA_BRIS_52460E76_1", "Constraint Automation, O/L XFMR T_1@R_TOWN@SA for CTG LS6W"], ["CA_SPS_3D7381B8_01", "O/L HWTS"],
   ["#STAN-4_E", "QSTN4.ENERGY * 1 <= 365 (Wt = 360)"], ["#TORRA1_P_E", "STSA1.ENERGY * 1 <= 0"], ["#V-S-MNSP1_I_E", "V-S-MNSP1.ENERGY * -1 = 3"], ["#NSW1_E_20250926", "Multiple NSW1 LHS <= 100"], ["#R035783_031_RAMP_F", "Hard Ramping constraint for constraint V^SML_BUDP_3, Effective Date: 01/01/2024"],
@@ -130,6 +131,9 @@ class GapTools(unittest.TestCase):
         self.assertEqual((self.out["nem"][0]["found"], "Unknown region" in self.out["nem"][1]["error"]), (7, True))
         self.assertIn("penalty", self.out["words"]["average_marginal_value"])
         self.assertTrue(both["error"] and day["error"] and "nothing" in none["error"])
+
+    def test_a_flow_that_only_the_words_name(self):
+        self.assertEqual(self.out["flows"], {"N_X_MBTE2_B": "nsw qld", "S:VS_650_HY_TEST": "sa vic", "S>VMLMHNW1": "sa vic", "V_SHWF_FLT_286": "vic"}, "the last only mentions a flow")
 
     def test_the_states_a_limit_is_in(self):
         self.assertEqual(self.out["states"], {
