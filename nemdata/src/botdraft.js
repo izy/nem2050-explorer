@@ -2,11 +2,11 @@
 // the reply, and sends back the draft with every tool call it made. Nothing in it is taken on trust: each call is run again here, and the
 // draft has to pass the same checks and second reading as a reply written here (workOn in bot.js), against this server's own answers.
 //
-// settings, key draft_service: { url, wait (seconds), a_day (questions), mcp, secrets }. secrets is what the names of its three secrets on the
+// settings, key draft_service: { url, wait (seconds), a_day (questions), at_once (how many it works on together), mcp, secrets }. secrets is what the names of its three secrets on the
 // Worker begin with: ..._CLIENT_ID and ..._CLIENT_SECRET (a Cloudflare Access service token) and ..._HMAC_SECRET (each request is signed with it).
 import { OWN_TOOLS, READER_DATA, botTools, draftPrompt, workOn } from "./bot.js";
 
-export const DRAFT = { wait: 120, a_day: 100, more: 1.5, mcp: "https://nemdata-dev.gencost2050.au/mcp" };   // more: how far past the wait the fix may take the two together
+export const DRAFT = { wait: 120, a_day: 100, at_once: 2, more: 1.5, mcp: "https://nemdata-dev.gencost2050.au/mcp" };   // more: how far past the wait the fix may take the two together
 const enc = new TextEncoder(), hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 export async function signed(secret, stamp, body) {
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
@@ -43,8 +43,9 @@ export async function follow(env, cfg, path, payload, { seconds, onLine = () => 
     for await (const line of linesOf(res.body)) {
       if (line.type === "end") return line;
       onLine(line);
+      // position: how many have to end before this one starts, at_once of them going together.
       const median = line.type === "queued" && line.position > 0 ? line.median_seconds || 0 : 0;
-      if (median && (line.position + 1) * median > seconds) return quit("queue", `${line.position} ahead, about ${Math.round(median)} seconds each`);
+      if (median && (line.position / (cfg.at_once || 1) + 1) * median > seconds) return quit("queue", `${line.position} to end first, about ${Math.round(median)} seconds each`);
     }
     return why || { ok: false, error: { code: "cut off", message: "The answer stopped before its end" } };
   } catch (e) {
