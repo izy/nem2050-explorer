@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 HARNESS = r"""
-const { runTool } = await import(process.argv[1]), { chartStats } = await import(process.argv[1].replace("mcp.js", "botstats.js"));
+const { runTool } = await import(process.argv[1]), { chartStats } = await import(process.argv[1].replace("mcp.js", "botstats.js")), { twoScales } = await import(process.argv[1].replace("mcp.js", "botchart.js"));
 // 1 to 24 December 2026 in the year's files; the 25th from the day file; the 26th so far from the live figures.
 const D = 358, per = (f) => { const v = []; for (let d = 0; d < D; d++) for (let i = 0; i < 288; i++) v.push(d < 334 ? null : f(d - 334, i)); return v; };
 const half = (f) => { const v = []; for (let d = 0; d < D; d++) for (let i = 0; i < 48; i++) v.push(d < 334 ? null : f(d - 334, i)); return v; };
@@ -75,7 +75,11 @@ const dots = async (inputs) => { const r = await chartStats({ kind: "scatter", i
 out.scatter = { hours: await dots({ measure: "wind, price", group_by: "each_hour", hours: "12:00-14:00, 17:00-20:00" }), days: await dots({ measure: "wind share, price", group_by: "day", to: "2026-12-24" }), all: await dots({ measure: "wind, price" }), when: await dots({ measure: "wind, price", group_by: "each_hour", only_when: "price < 0", days: "weekdays" }),
   bad: [(await dots({ measure: "price" })).error, (await dots({ measure: "wind, price", region: "nsw, qld" })).error, (await dots({ measure: "wind, price", group_by: "month" })).error, (await dots({ measure: "wind, price", colour: "red" })).error] };
 const { toolList } = await import(process.argv[1]); out.offered = toolList().some((t) => t.name === "interval_pairs");
-const two = await chartStats({ kind: "lines", inputs: { measure: "price, demand", region: "nsw", from: "2026-12-01", to: "2026-12-04", group_by: "hour" } }, call), three = await chartStats({ kind: "bars", inputs: { measure: "price, demand, coal share", region: "nsw", from: "2026-12-01", to: "2026-12-04", group_by: "day" } }, call);
+const two = await chartStats({ kind: "lines", inputs: { measure: "price, demand", region: "nsw", from: "2026-12-01", to: "2026-12-04", group_by: "hour" }, separate: true }, call), three = await chartStats({ kind: "bars", inputs: { measure: "price, demand, coal share", region: "nsw", from: "2026-12-01", to: "2026-12-04", group_by: "day" } }, call);
+const both = await chartStats({ kind: "lines", inputs: { measure: "price, demand", region: "nsw", from: "2026-12-01", to: "2026-12-04", group_by: "day" } }, call), mixed = await chartStats({ kind: "bars", inputs: { measure: "price, demand", region: "nsw", from: "2026-12-01", to: "2026-12-04", group_by: "day" } }, call), many = await chartStats({ kind: "lines", inputs: { measure: "price, demand", region: "nsw, qld", from: "2026-12-01", to: "2026-12-04", group_by: "day" } }, call);
+out.scales = [both, mixed, many].map((x) => ({ svg: x.chart.svg, shows: x.answer.shows })); out.twoScales = [[[0, 6200], [0, 340]], [[0, 1470], [-13, 113]], [[-61, 59], [0, 510]], [[0, 0], [0, 5]]].map((x) => { const s = twoScales(...x); return s.map((q, i) => ({ ys: q.ys, zero: q.y(0), fits: q.ys[0] <= x[i][0] && q.ys.at(-1) >= x[i][1], top: q.y(q.ys.at(-1)) })); });
+{ const asked = [], long = await chartStats({ kind: "lines", inputs: { measure: "coal, price", region: "vic", from: "2010-11", to: "2026-12", group_by: "month" } }, async (n, a) => { asked.push([a.from, a.to, a.group_by]); const at = []; for (let y = +a.from.slice(0, 4), m = +a.from.slice(5, 7); `${y}-${String(m).padStart(2, "0")}` <= a.to.slice(0, 7); m++) { if (m > 12) { m = 1; y++; } at.push(`${y}-${String(m).padStart(2, "0")}`); } return { structuredContent: { answer: { from: a.from, to: a.to, group_by: a.group_by, rows: a.group_by === "none" ? [] : ["coal", "price"].flatMap((measure) => at.map((period) => ({ region: "Victoria", measure, period, [measure === "coal" ? "average_mw" : "average_price"]: 50 }))) } } }; });
+  out.longMonths = { asked, error: long.error || null, shows: long.answer && long.answer.shows }; }
 out.two = { svg: two.chart.svg, plotted: two.answer.plotted, shows: two.answer.shows }; out.three = three.error;
 const { drawTable } = await import(process.argv[1].replace("mcp.js", "bottable.js")), t = await drawTable({ tool: "interval_stats", inputs: { measure: "price, demand", region: "all", from: "2026-12-01", to: "2026-12-04", hours: "17:00-20:00" }, columns: ["highest_price", "average_mw"] }, call); out.table = { svg: t.chart.svg, rows: t.answer.rows.slice(0, 2) };
 console.log(JSON.stringify(out));
@@ -92,6 +96,24 @@ class IntervalStats(unittest.TestCase):
 
     def row(self, k, i=0):
         return self.out[k]["rows"][i]
+
+    def test_two_scales_on_one_chart(self):
+        lines, bars, many = self.out["scales"]
+        for x in (lines, bars):
+            self.assertIn("One chart with two scales. Left: Price. Right: Demand", x["shows"])
+            self.assertIn("$/MWh (left)", x["svg"])
+            self.assertIn("MW (right)", x["svg"])
+        self.assertIn("Daily averages", lines["shows"])
+        self.assertIn("one above the other", many["shows"], "two states' prices and demands are too many lines for one")
+        for pair in self.out["twoScales"]:
+            a, b = pair
+            self.assertEqual((a["zero"], len(a["ys"]), a["top"]), (b["zero"], len(b["ys"]), b["top"]), "the same zero and lines across")
+            self.assertTrue(a["fits"] and b["fits"], pair)
+
+    def test_many_months_are_asked_for_in_pieces(self):
+        long = self.out["longMonths"]
+        self.assertIsNone(long["error"])
+        self.assertEqual(long["asked"], [["2010-11-01", "2019-02-28", "month"], ["2019-03-01", "2026-12-31", "month"], ["2010-11", "2026-12", "none"]])
 
     def test_medians_of_the_days(self):
         days, hours = self.out["medians"]
