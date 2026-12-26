@@ -54,8 +54,9 @@ out.fixed = await run(service([wrong], [good()])); out.fixAsked = sent.at(-1).bo
 out.twice = await run(service([wrong], [wrong]));
 for (const code of ["busy", "limit", "paused", "timeout", "mcp", "grok"]) (out.codes = out.codes || {})[code] = (({ text: t, writer, fallback }) => ({ t: !!t, writer, fallback }))(await run(service([{ type: "end", ok: false, error: { code, message: "x" } }])));
 out.refused = (await run(service(403))).fallback; out.cut = (await run(service([{ type: "started" }]))).fallback; out.down = (await run(async () => { throw new Error("no route"); })).fallback;
-// Six ahead at 30 seconds each is over the wait: it hangs up at once. So does a wait that runs out.
-out.queue = (await run(service([{ type: "queued", position: 6, median_seconds: 30 }, 5000, good()]))).fallback; out.queueLeft = sent.at(-1).left;
+// Eight to end first at 30 seconds each, two together, is over the wait: it hangs up at once. So does a wait that runs out.
+out.five = (await run(service([{ type: "queued", position: 5, median_seconds: 30 }, { type: "started" }, good()]))).writer;
+out.queue = (await run(service([{ type: "queued", position: 8, median_seconds: 30 }, 5000, good()]))).fallback; out.queueLeft = sent.at(-1).left;
 out.short = (await run(service([{ type: "queued", position: 2, median_seconds: 30 }, { type: "started" }, good()]))).writer;
 out.slow = (await run(service([{ type: "started" }, 3000, good()]), { cfg: { wait: 0.2 } })).fallback; out.slowLeft = sent.at(-1).left;
 const gone = new AbortController(); setTimeout(() => gone.abort(), 60); out.left = await run(service([{ type: "started" }, 3000, good()]), { signal: gone.signal }); out.leftThere = sent.at(-1).left;
@@ -66,6 +67,23 @@ env.AI.run = async () => { throw new Error("no credit"); }; out.nobody = await r
 out.opinion = await run(service([good({ kind: "opinion", text: "", figures: [] })]));
 out.readers = [A.readerFor("draft"), A.readerFor("anthropic/claude-haiku-5.5"), A.readerFor("openai/gpt-6-luna")];
 out.same = [D.sameAnswer(body(1), text(body(1))), D.sameAnswer(body(1), JSON.stringify(body(2))), D.sameAnswer({ structuredContent: body(1) }, { output: [{ text: JSON.stringify(body(1)) }] }), D.sameAnswer(body(1), "a picture"), D.sameAnswer({ error: "a" }, text({ error: "b" }))];
+// Two at once: each has its own draft, tool results, fix and saved answer, whichever ends first.
+const pair = { a: ["qld", 33.49, "Queensland"], b: ["vic", 71.2, "Victoria"] }, heard = [], both = {};
+const say2 = (k, price) => ({ type: "end", ok: true, kind: "answer", text: `${pair[k][2]}'s average price on 25 December 2026 was $${price}/MWh.`, figures: [{ shown: `$${price}/MWh`, value: price, field: "average_price" }], tool_calls: [{ name: "prices", args: { region: pair[k][0], from: "2026-12-25" }, result: text({ ...body(pair[k][1]), answer: { ...body(pair[k][1]).answer, region: pair[k][2] } }), ok: true }], seconds: 10 });
+const twin = async (url, init) => {
+  const b = JSON.parse(init.body), fix = url.endsWith("/fix"), k = fix ? Object.keys(both).find((x) => url.includes(both[x])) : /Victoria/.test(b.question) ? "b" : "a";
+  if (!fix) both[k] = b.id;
+  heard.push([k, fix ? "fix" : "draft", url.replace("https://drafts.example", "").replace(b.id || "-", "ID"), init.headers["X-Signature"].slice(0, 8), fix ? JSON.stringify(b.problems) : ""]);
+  // a: slow, and wrong at first, with b's figure; b: right away.
+  const wait = k === "a" ? 120 : 15, end = k === "a" && !fix ? say2("a", 71.2) : say2(k, pair[k][1]), enc = new TextEncoder();
+  return new Response(new ReadableStream({ async start(c) { for (const l of [{ type: "queued", position: 0, median_seconds: 20 }, { type: "started" }]) c.enqueue(enc.encode(JSON.stringify(l) + "\n")); await new Promise((r) => setTimeout(r, wait)); c.enqueue(enc.encode(JSON.stringify(end) + "\n")); c.close(); } }));
+};
+set("answer_writers", ["draft", "anthropic/claude-haiku-5.5"]); set("draft_service", { url: "https://drafts.example", secrets: "DRAFTS", a_day: 999 });
+const each = async (n, a) => { await new Promise((r) => setTimeout(r, 5 + Math.random() * 20)); const k = Object.keys(pair).find((x) => pair[x][0] === a.region), b = body(pair[k][1]); return { content: [], structuredContent: { ...b, answer: { ...b.answer, region: pair[k][2] } } }; };
+const ends = [], ask2 = async (k) => { const r = await A.serveAnswer(new Request("https://dev.example/v1/answer", { method: "POST", headers: { Authorization: `Bearer ${KEY}` }, body: JSON.stringify({ question: `What was ${pair[k][2]}'s average price on 25 December 2026?`, stream: k === "a" }) }), env, null, now, { call: each, fetcher: twin }); const t = (await r.text()).trim().split("\n").pop(); ends.push(k); return JSON.parse(t); };
+const [ra, rb] = await Promise.all([ask2("a"), ask2("b")]);
+const kept = (id) => { const r = db.prepare("SELECT body, trace FROM answers WHERE id = ?").get(id); return { text: JSON.parse(r.body).text, tools: JSON.parse(r.trace).trace[0].steps.filter((s) => s.tool).map((s) => s.args.region) }; };
+out.two = { ends, heard, a: ra, b: rb, ids: both, kept: { a: kept(ra.id), b: kept(rb.id) } };
 // The address.
 set("answer_writers", ["anthropic/claude-haiku-5.5"]);
 const go = async (path, { method = "GET", key = KEY, body: b, when = now } = {}) => { const r = await A.serveAnswer(new Request("https://dev.example/v1/answer" + path, { method, headers: { ...(key ? { Authorization: `Bearer ${key}` } : {}) }, ...(b !== undefined ? { body: typeof b === "string" ? b : JSON.stringify(b) } : {}) }), env, null, when, { call, fetcher: async (u, i) => (u.endsWith("/health") && i.headers["CF-Access-Client-Id"] === "id" ? Response.json({ ok: true, job: null }) : new Response("", { status: 403 })) }); const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch {} return { status: r.status, type: r.headers.get("content-type"), robots: r.headers.get("x-robots-tag"), j, t }; };
@@ -142,9 +160,21 @@ class Answer(unittest.TestCase):
 
     def test_it_hangs_up_rather_than_wait_too_long(self):
         self.assertEqual((self.out["queue"][0]["why"], self.out["queueLeft"]), ("queue", True))
-        self.assertEqual(self.out["short"], "draft", "a short queue is waited for")
+        self.assertEqual((self.out["short"], self.out["five"]), ("draft", "draft"), "a short queue is waited for")
         self.assertEqual((self.out["slow"][0]["why"], self.out["slowLeft"]), ("slow", True))
         self.assertEqual((self.out["left"]["status"], self.out["leftThere"], self.out["left"]["models"]), ("failed", True, []), "nobody is there to answer")
+
+    def test_two_at_once_stay_apart(self):
+        t = self.out["two"]
+        self.assertEqual(t["ends"], ["b", "a"], "the later one can end first")
+        self.assertEqual((t["a"]["id"], t["b"]["id"]), (t["ids"]["a"], t["ids"]["b"]), "each answer comes with the id its draft was asked under")
+        self.assertNotEqual(t["a"]["id"], t["b"]["id"])
+        self.assertEqual((t["a"]["text"], t["b"]["text"]), ("Queensland's average price on 25 December 2026 was $33.49/MWh.", "Victoria's average price on 25 December 2026 was $71.2/MWh."))
+        self.assertEqual([(x["figures"][0]["value"], x["figures"][0]["args"]["region"], x["writer"]) for x in (t["a"], t["b"])], [(33.49, "qld", "draft"), (71.2, "vic", "draft")])
+        self.assertEqual([(k, what) for k, what, *_ in t["heard"] if what == "fix"], [("a", "fix")], "only the wrong one is sent back, under its own id")
+        self.assertIn("71.2", next(x[4] for x in t["heard"] if x[1] == "fix"), "the other one's figure isn't in its data")
+        self.assertEqual(len({x[3] for x in t["heard"]}), 3, "each request has a signature of its own")
+        self.assertEqual(t["kept"], {"a": {"text": t["a"]["text"], "tools": ["qld"]}, "b": {"text": t["b"]["text"], "tools": ["vic"]}})
 
     def test_the_days_allowance(self):
         first, second = self.out["allowed"]
