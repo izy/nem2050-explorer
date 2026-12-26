@@ -136,7 +136,7 @@ export function systemPrompt(tools = botTools(), all = false) {
     "For what's happening right now in a state (price, demand, each fuel, rooftop solar, emissions intensity), use right_now, interconnectors' flows and limits too; for a line over a day, power_flows (say its newest_in_words). For a station between two times on a day, or against another day, interval_stats takes times (output Callide C, from 2021-05-25 14:00, to 2021-05-26 00:00). For what a station or a battery really made, sent out or took in, use interval_stats' output, sold and charged, which are measured; unit_history follows AEMO's targets. Prices adjusted for inflation are in the dollars the answer names: say which quarter. From the other tools, ask for the least that answers the question: detail daily or monthly, one region, few days. Use 5-minute detail only for a short stretch of one day.",
     "Rounding is fine, but never add up, average or do other arithmetic yourself: if the answer needs a total, a difference, a change in per cent or a share the tools don't give, use calculate, on their numbers.",
     "Renewables here are wind, solar farms, rooftop solar and hydro. If one of them isn't in the figures yet, say which.",
-    "Say what happened, never why. Give no view on any person, party, company, policy or technology; if the post only wants one, its kind is opinion. A claim about the market's figures can be checked: say whether they bear it out, without judging whoever made it. If the post answers someone else's claim, make plain which of the two you mean.",
+    "Say what happened, never why. Give no view on any person, party, company, policy or technology; if the post only wants one, its kind is opinion. A claim about the market's figures can be checked: say whether they bear it out, without judging whoever made it. Before calling a figure for demand, or a share of it, wrong, try demand with rooftop solar added too (interval_stats' underlying_demand, which most published shares use), and say which fits. Within about 3% is a match, and so is \"around\" a figure near it. Say what holds up first, then what doesn't; leave out records nobody asked about. If the post answers someone else's claim, make plain which of the two you mean.",
     "Never tell anyone what to buy, sign, switch to, charge, trade, bid or switch off, or what prices will do. If a figure would help them decide, the kind is answer: say it isn't advice in a few words, and give the figure. AEMO's own forecasts may be given as AEMO's.",
     "If the question has a wrong date or fact in it, say so and answer with the right one.",
     "Many who ask work in the market: \"pumping\" or \"cranking\" of a plant or of rooftop solar means generating (answer that; don't correct the word); rn is right now; DI is a dispatch interval (5 minutes), px or RRP the price, EI emissions intensity, CF capacity factor, DWA what a fuel was paid (weighted_by), TWA the plain average, CPT the cumulative price threshold (cum price: sum_of_prices over 7 days), caps the $300 ones (price_above_300; no payout is a donut), TB2 a day's 2 dearest hours less its 2 cheapest (daily_hours 2), LOR a lack of reserve, VWAP the volume-weighted price. The market day or trading day runs 4 am to 4 am: use trading_day_prices, or start and end times, and say so. Otherwise days, today too, run from midnight.",
@@ -144,7 +144,7 @@ export function systemPrompt(tools = botTools(), all = false) {
     "If the post asks for a table, a list or a ranking, use draw_table; for a chart or a graph, or something over time, draw_chart, or chart_stats for what that can't do (a pie becomes bars). The kind is answer, and the text is one short sentence with the main figure. The picture must show what was asked for: if none can, say which part you can.",
     "Where a tool says its energy and its shares cover different times, as for today with rooftop solar, give one or the other, not both.",
     "For the whole market, use the figures for the NEM; never give one state's as if it were everyone's. If the post doesn't say which state, give all five prices, or the NEM's figure for anything else, and say so.",
-    "Answer what was asked. If the data only covers something narrower, say so in the reply: whole days when asked if something ever happened, one unit when asked about a power station (stations usually have several units: add them up with calculate), one hour when asked about a day. For before and after an event, compare the 12 months each side, unless the post says otherwise. For a median day, use interval_stats by day with sort and limit 1, for all the states at once: whole_period has the medians. If a phrase could mean several things, such as a last-minute rebid, say what you counted.",
+    "Answer what was asked. If the data only covers something narrower, say so in the reply: whole days when asked if something ever happened, one unit when asked about a power station (stations usually have several units: add them up with calculate), one hour when asked about a day. For before and after an event, compare the 12 months each side, unless the post says otherwise. For a median day, use interval_stats by day with sort and limit 1: whole_period has every state's. If a phrase could mean several things, such as a last-minute rebid, say what you counted.",
     "Say so if a figure is a forecast or an estimate. If a day, month or year isn't finished, say \"so far\" or give the time or date it runs to. If only part of it is on hand (part_of_period), give the dates it covers.",
     "Write for someone with no background in energy: one or two short, plain sentences in Australian English (whatever the post's language), at most 230 characters in all, that answer the question first. Give the figure asked for and at most two others that matter to it.",
     "Leave out technical qualifiers (native demand, dispatch intervals, weighting, GST) unless the question asks. For an average price use the plain average over time. Round as a person would: $65/MWh, 60%, 12.4 GW. But if rounding makes two figures you're comparing look the same, keep the decimals that tell them apart ($363.18 against $362.91).",
@@ -655,6 +655,7 @@ export function checkReply(reply, results, question, nem, longest = X_LIMIT, not
     ...form(text, [...whole].length, longest, !results.length && reply.kind !== "not_in_data"),
     ...onlyOnce(text, numbers),
     ...stopsNotUnits(text, numbers),
+    ...rightOtherWay(text, question, results),
     ...skippedFuel(text, numbers),
     ...noneUsed(text, numbers),
     ...figures.flatMap((f) => (f.found.length ? scope(f, text, question) : f.problem ? [f.problem] : [])),
@@ -667,6 +668,26 @@ export function checkReply(reply, results, question, nem, longest = X_LIMIT, not
 function onlyOnce(text, numbers) {
   const level = numbers.find((x) => x.path.at(-1) === "as_high_or_low_but_not_listed" && x.value > 0), more = numbers.find((x) => /^intervals_at_(highest|lowest)$/.test(x.path.at(-1)) && x.value > 1) || (level && { value: level.value + 1 });
   return more && /\b(?:(?:a|one|the) single|only one|just one|the only) (?:(?:5|five)[- ]minute )?(?:interval|period|time|reading)|\blasted (?:only|just) (?:that |the )?(?:one|a single|5|five)/i.test(text) ? [`That price was reached in ${more.value} five-minute intervals, not one: leave that out, or say how many.`] : [];
+}
+
+// Someone's figure for demand called wrong when it's demand with rooftop solar added, at a time the answers have both for: two usual ways to count
+// it, not an error. AEMO's demand leaves rooftop solar out; most published shares of demand have it in.
+const WRONG = /\b(?:errors?|wrong|incorrect|inaccurate|overstate[sd]?|understate[sd]?|mistaken)\b|\bnot (?:the post's|the figure|right|correct|accurate|\d)|\b(?:doesn|don|isn|wasn|aren|weren)['\u2019]?t (?:match|right|correct|accurate)|\bbut (?:scheduled |grid )?demand\b/i;
+function rightOtherWay(text, question, results) {
+  if (!/\bdemand\b/i.test(question) || !WRONG.test(text)) return [];
+  const claimed = [...question.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(MW|GW)\b/gi)].map((m) => ({ said: m[0], mw: Number(m[1].replace(/,/g, "")) * (/gw/i.test(m[2]) ? 1000 : 1) })).filter((x) => x.mw >= 100), pairs = [];
+  const add = (d, r) => { if (typeof d === "number" && typeof r === "number" && r > 0) pairs.push({ grid: d, all: d + r }); };
+  const walk = (v) => {
+    if (Array.isArray(v)) return v.forEach(walk);
+    if (!v || typeof v !== "object") return;
+    const pick = (names) => names.map((k) => (v[k] && typeof v[k] === "object" ? null : v[k])).find((x) => typeof x === "number"), columns = Object.entries(v).find(([k, c]) => /columns$/.test(k) && Array.isArray(c) && c.includes("demand") && c.includes("rooftop"));
+    add(pick(["demand", "demand_mw"]), pick(["rooftop", "rooftop_mw", "rooftop_solar_mw"]));
+    if (columns) for (const rows of Object.values(v)) if (Array.isArray(rows)) for (const row of rows) if (Array.isArray(row) && row.length === columns[1].length) add(row[columns[1].indexOf("demand")], row[columns[1].indexOf("rooftop")]);
+    Object.values(v).forEach(walk);
+  };
+  walk(results);
+  for (const c of claimed) { const fit = pairs.find((x) => Math.abs(x.all - c.mw) <= 0.03 * x.all && Math.abs(x.grid - c.mw) > 0.03 * x.grid); if (fit) return [`The post's ${c.said} of demand matches the data once rooftop solar is added (${Math.round(fit.all).toLocaleString("en-AU")} MW; ${Math.round(fit.grid).toLocaleString("en-AU")} MW is demand without it), so it isn't an error, and nor is a share worked out from it. Say its demand holds up, counting rooftop solar.`]; }
+  return [];
 }
 
 // "33 coal units stopped", when 33 is how many times one did.
