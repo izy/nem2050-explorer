@@ -4,7 +4,8 @@ AEMO sets them each financial year for the power lines between a unit and its re
 region's price times its factors. They are in its registration (DUDETAILSUMMARY), with the dates each set applied. A two-way
 unit, as batteries are now, has two: TRANSMISSIONLOSSFACTOR for what it draws and SECONDARY_TLF for what it sends out. A few
 registered as generators have had two as well (Tumut 3 and Shoalhaven, which pump), the other way round: the first is for what
-they send out, and the second is their pumps' own. AEMO can change a factor during a year, so a year's is the last that applied in it, which is also what
+they send out, and the second is their pumps' own. That was before two-way units began on 3 June 2024: since then a generator with
+two has them in the two-way order (Muggalg 1 and 2 beside their own batteries). AEMO can change a factor during a year, so a year's is the last that applied in it, which is also what
 AEMO's next list sets the new year's beside.
 
   losses/factors.json   {units: {unit: {station, region, fuel, type, years: {"2026-27": [loss factor, distribution loss factor, loss
@@ -76,7 +77,7 @@ def make(ctx) -> str:
     con = duckdb.connect()
     units = record.registration(con, root)
     both = "SECONDARY_TLF" in build.columns(root, "DUDETAILSUMMARY")     # a copy of the registration from before AEMO added it doesn't say a battery's factor for selling
-    rows = con.execute(f"""SELECT DUID, START_DATE, END_DATE, CAST(TRANSMISSIONLOSSFACTOR AS DOUBLE), CAST(DISTRIBUTIONLOSSFACTOR AS DOUBLE), {"CAST(SECONDARY_TLF AS DOUBLE)" if both else "NULL"}, upper(coalesce(DISPATCHTYPE, '')) = 'BIDIRECTIONAL'
+    rows = con.execute(f"""SELECT DUID, START_DATE, END_DATE, CAST(TRANSMISSIONLOSSFACTOR AS DOUBLE), CAST(DISTRIBUTIONLOSSFACTOR AS DOUBLE), {"CAST(SECONDARY_TLF AS DOUBLE)" if both else "NULL"}, upper(coalesce(DISPATCHTYPE, '')) = 'BIDIRECTIONAL' OR START_DATE >= TIMESTAMP '2024-06-03'
         FROM read_parquet('{root}/parquet/DUDETAILSUMMARY/*/*/*.parquet', hive_partitioning=true, union_by_name=true)""").fetchall()
     years, changed = by_year([(u, day_of(a), day_of(b), *rest) for u, a, b, *rest in rows], build.market_today(now))
     if not both:
