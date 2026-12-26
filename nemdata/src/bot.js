@@ -65,6 +65,8 @@ export const LINES = {
 };
 // When it has figures but no reply that passes its checks: not the same as not having them.
 export const UNSURE = "I couldn't get an answer to that one I'd stand behind, so I won't guess. The data to check it yourself: link in bio.";
+// The same, where what was asked for likely isn't held at all.
+export const UNSURE_HELD = "I don't think I have that one, so I won't guess. What I do have: link in bio.";
 // Added to a reply when the post asks for more than fits: the same data, for the asker's own AI.
 export const REPORT_LINE = "For the full report, your own AI can use this same data for free: link in bio.";
 // Not a record of the market but a model of 2050, with its own site.
@@ -701,13 +703,18 @@ function unlisted(left, found, numbers, said, question, conditions = "", notices
   return out;
 }
 
-// The second model's reading: does the data bear out what the reply says about the figures?
-const VERDICT = { type: "function", function: { name: "verdict", description: "Give your verdict on the reply.",
-  parameters: { type: "object", required: ["correct", "answers", "wrong_words", "should_be", "problem"], properties: {
-    answers: { type: "string", enum: ["yes", "partly", "no"], description: "Whether the reply answers what was asked. partly: some of it, or the nearest thing on hand, said to be so. no: it answers something else, or nothing." },
-    wrong_words: { type: "string", description: "The words in the reply that are false or mislead, copied from it exactly. Empty if there are none." },
-    should_be: { type: "string", description: "What the data says instead of those words. Empty if there are none." },
-    correct: { type: "boolean", description: "true if the data bears out everything the reply says and it answers the question." },
+// The second model's reading: does the data bear out what the reply says about the figures? It has to say what its
+// objection is about: those in PASSES are no reason to stop a reply, and naming them lets it say so instead of stretching.
+const STOPS = ["figure", "date or time", "place or name", "unit", "direction or order", "cause", "other fact"];
+const PASSES = ["nothing", "something left out", "a caveat", "wording or precision", "the reply says it can't be known", "common knowledge or a joke"];
+export const VERDICT = { type: "function", function: { name: "verdict", description: "Give your verdict on the reply.",
+  parameters: { type: "object", required: ["checks", "answers", "wrong_words", "should_be", "about", "correct", "problem"], properties: {
+    checks: { type: "array", items: { type: "string" }, description: "Every claim in the reply, one short line each: the claim, then what the data has for it (field and value), then right or wrong." },
+    answers: { type: "string", enum: ["yes", "partly", "no"], description: "Whether the reply answers what was asked. partly: some of it, the nearest thing on hand, or why it can't be known. no: it answers something else, or nothing." },
+    wrong_words: { type: "string", description: "The shortest run of words in the reply that is false, copied from it exactly. Empty if there are none." },
+    should_be: { type: "string", description: "What the data has instead of those words: its figure, date, place or words, copied from it with the name of the field. \"not in the data\" if it has nothing on them. Empty if there are none." },
+    about: { type: "string", enum: [...STOPS, ...PASSES], description: "What the objection is about. nothing: there isn't one." },
+    correct: { type: "boolean", description: "false only if wrong_words is false and is about one of the first seven, or the reply answers something else. Otherwise true." },
     problem: { type: "string", description: "If not correct: what's wrong, in one sentence, with the right figure if the data has it. Otherwise empty." } } } } };
 
 export function readerMessages(question, text, results, nem, report = false, held = "", refusals = []) {
@@ -718,27 +725,50 @@ export function readerMessages(question, text, results, nem, report = false, hel
   if (data.length > READER_DATA) data = JSON.stringify(inOrder.map((r) => { const { definitions, ...x } = r; return x; }));
   if (data.length > READER_DATA) data = `${data.slice(0, READER_DATA)} (cut short here)`;
   return [{ role: "system", content: [
-    "You check a short reply about Australia's National Electricity Market before it's posted. Use only the data given, never your memory.",
-    "Look for: a figure given for the wrong state, station, fuel, date or measure; a wrong unit; more, less, highest, last or cheapest where the data says otherwise; one state's figure given as the whole market's; one unit's given as its power station's, or whole days as \"ever\", without saying so; a condition or a share that isn't the one the data was worked out for (counted_only_when and share_of say which: a share of generation isn't a share of demand; flow, or a limit, either way isn't one way; net imports come from every neighbour, not one); an average for the whole NEM given as a price somewhere; something counted twice (generation already has rooftop solar in it); the highest or lowest where the data has a higher or lower one; a reason the data doesn't give; an answer to a different question from the one asked.",
+    "You check a short reply about Australia's National Electricity Market before it's posted. Code has already matched its figures to the data. You check that each one is what the reply says it is, and that nothing else in it is false.",
+    "Look for: a figure given for the wrong state, station, fuel, date or measure; a wrong unit; more, less, highest, last or cheapest where the data says otherwise; one state's figure given as the whole market's; one unit's given as its power station's, or whole days as \"ever\", without saying so; a condition or a share that isn't the one the data was worked out for (counted_only_when and share_of say which: a share of generation isn't a share of demand; flow, or a limit, either way isn't one way; net imports come from every neighbour, not one); an average for the whole NEM given as a price somewhere; something counted twice (generation already has rooftop solar in it); the highest or lowest where the data has a higher or lower one; a cause the data doesn't give; an answer to a different question from the one asked; rose, fell, above or below where the two figures beside it go the other way; a record or a first the data doesn't show.",
+    "In the data, solar means solar farms: rooftop solar always has its own field and is never in it. NEM time is AEST all year, so in summer clocks in Sydney, Melbourne and Hobart are an hour ahead of it, and Adelaide's half an hour.",
     "\"calculated\" entries are sums done exactly by code on the data's own numbers. They count as data; check only that they add up the right things. A share or total that's really of something else is wrong.",
-    "Rounding is fine at any level ($70.81 as $71, 64.97 as 65, 9.87 million as 9.9 million): never fail a reply for it. So is leaving things out, and saying which part of the question the data can't answer. If the data was cut short, don't fail a statement only because you can't see it. Prices, averages and notices needn't be explained. Fail it only for something in the reply that is false or would mislead the reader, not for what the data doesn't also prove, or for wording. If your objection would leave the reader with the same facts, it's correct.",
+    "Object only to words in the reply that the data contradicts, or that state as fact a figure, date, place, unit, direction or cause the data doesn't support and an ordinary informed reader wouldn't already know. Copy those words, and what the data has instead. Read the data again before you object: if it bears the words out, or your correction says what the reply already says, it's correct.",
+    `These are never a reason to object:
+- Saying that something can't be known, checked, confirmed or advised on, isn't held, hasn't happened yet, or is further off than any forecast reaches. Judge such a reply only by the figures and facts in it. It counts as an answer.
+- What it says about its own data, tools and pictures, such as what its figures cover or what it can draw, unless the data says the opposite.
+- Anything left out, however useful: a part of the question, a second cause, a limit on the data, when records began, how something was counted. Nor a caveat that is there, or how it's put.
+- Jokes, plain sense and what's widely known: one fridge is too small to move a price, Perth isn't on this grid, the NEM isn't the world's biggest, a new power station that isn't running yet makes nothing.
+- Rounding at any level ($70.81 as $71, 9.87 million as 9.9 million), or a few minutes: 11:00 for 11:05, a reading of ten minutes ago as now, a reading stamped just after the time it is; all day for a day still going; or eight days as the past week.
+- Everyday words for the data's own: sold or sent out for a dispatch target, tripped or broke down for a sudden stop, "none" or "no sign of any" where the search found none, a record where it's the highest on file.
+- Two facts put side by side. It's a cause only if the reply says because, due to, drove or the like.`,
+    "If the data was cut short, don't fail a statement only because you can't see it.",
     report ? "The question asks for more than fits in a post. The reply only has to give a main figure or two; a line after it says how to get the rest. Don't fail it for being short or for not being the list, chart or report asked for." : "",
-    pictured ? `A ${pictured.table ? "table" : "chart"} was drawn from the data and is attached to the reply as a picture; "shows" says what's on it, and it counts as part of the answer. Don't fail the reply for not listing what's on it; check only what the text says.` : "",
-    held ? "This reply says the data asked for isn't held and offers the nearest thing. That's right if none of the tools listed below covers the question, or if the ones that do have said they don't have it (see \"Asked, and not on hand\") or their answer below doesn't hold it. Fail it only if a tool that wasn't asked plainly has the very thing asked for, naming the tool, or if it says something false." : "",
+    pictured ? `A ${pictured.table ? "table" : "chart"} was drawn from the data and is attached to the reply as a picture; "shows" says what's on it, and it counts as part of the answer. Don't fail the reply for not listing what's on it; check only what the text says. Pictures are bars, lines, areas or tables: it can't draw a pie.` : "",
+    held ? "This reply says the data asked for isn't held and offers the nearest thing. That's right if none of the tools listed below covers the question, or if the ones that do have said they don't have it (see \"Asked, and not on hand\") or their answer below doesn't hold it. Fail it only if it says something false, or if a tool that wasn't asked plainly has the very thing asked for: then wrong_words is where it says it isn't held, should_be names the tool, and it's about another fact." : "",
     `It is ${nem.time} on ${nem.weekday} ${nem.date}, NEM time. Finish by calling verdict.`].filter(Boolean).join("\n") },
   { role: "user", content: `Question: ${question}\n\nReply: ${text}\n\n${held ? `Tools:\n${held}\n\n` : ""}${refusals.length ? `Asked, and not on hand (this counts as data):\n${refusals.map((x) => `- ${x.tool}: ${x.said}`).join("\n")}\n\n` : ""}Data: ${data}` }];
 }
 
-// Whether an objection holds together: it quotes words that are in the reply, and says something else should stand there. The
-// second reader at times rejects a reply for saying what it then says is right.
+// Whether an objection holds together: it's about something that matters, quotes words that are in the reply, and says what
+// the data has instead. That the data is silent is no answer to a reply saying there was none, or that it isn't known.
 const flat = (x) => tidy(x).toLowerCase().replace(/[^a-z0-9.$%-]+/g, " ").trim();
-export function objection({ wrong_words: words, should_be: right }, reply) {
+const SILENT = /not in the data|\bdoes(n.t| not) (say|state|establish|give|show|have)\b/i, DENIES = /\b(no|not|nothing|none|never|neither|nor|only|cannot)\b|n['\u2019]t\b/i;
+export function objection({ wrong_words: words, should_be: right, about }, reply) {
   if (words === undefined) return true;
-  const w = flat(words), r = flat(reply);
-  if (!w) return false;
-  const bits = w.split(" "), found = r.includes(w) || bits.filter((x) => r.includes(x)).length >= 0.8 * bits.length;
-  return found && flat(right) !== w && !(flat(right) && r.includes(flat(right)) && w.length > 12);
+  if (about !== undefined && !STOPS.includes(about)) return false;
+  const r = flat(reply), is = flat(right), bits = String(words).split(/\.{3}|\u2026/).map((x) => flat(x).replace(/^[ .]+|[ .]+$/g, "")).filter(Boolean), w = bits.join(" ");
+  if (!w || !is || !bits.every((x) => r.includes(x)) || is === w || (w.length > 12 && r.includes(is))) return false;
+  return !(SILENT.test(right) && DENIES.test(words));
 }
+// One reading is enough where it gives the data's own figure against the reply's.
+export const plainly = ({ should_be: right, about }) => ["figure", "direction or order"].includes(about) && /\d/.test(right || "") && !SILENT.test(right);
+// Whether it goes back on what it said of an earlier draft: it objects to the words or the figure it had asked for, or asks
+// for the ones it had objected to; or finds the data silent on words it had read before and let stand.
+const has = (all, part) => flat(part).length > 3 && flat(all).includes(flat(part));
+const numbersIn = (x) => (String(x || "").replace(/(\d),(?=\d{3})/g, "$1").match(/\d+\.\d+|\d{3,}/g) || []).filter((n) => !/^(19|20)\d\d$/.test(n)).map(Number);   // not dates or clock times
+const sameNumbers = (few, many) => few.length > 0 && few.every((n) => many.some((m) => Math.abs(m - n) <= 0.005 * Math.max(1, Math.abs(m))));
+export const goesBack = ({ wrong_words: words, should_be: right }, earlier) => earlier.some((o) => {
+  const now = numbersIn(words), then = numbersIn(o.words);
+  return has(o.right, words) || (has(right, o.words) && !has(words, o.words)) || (sameNumbers(now, numbersIn(o.right)) && !sameNumbers(now, then))
+    || (SILENT.test(right) && has(o.reply, words) && !has(o.words, words) && !has(words, o.words));
+});
 
 // ---- The conversation with the model ----
 // What each maker's models take. Workers AI's and OpenAI's take the same messages; Anthropic's have their own shape.
@@ -844,6 +874,7 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
   };
   const readAs = earlier.length ? `${question}\n\n(Said before it, oldest first, only to show what it refers to. This isn't data:\n${inLines(earlier)})` : question;
   let problems = [], misread = 0, unclear = 0, drew = false;   // drew: a picture was tried for, or the writer told once that none was
+  const objected = [];   // what the second reading has objected to so far
   const notes = new Set();
   for (let round = 0; round < MOST_ROUNDS; round++) {
     const { calls, text } = await ask(messages, [...[...open].map((n) => tools.get(n)), ...(all ? [] : [OPEN(names)]), CALCULATE, SEND], model);
@@ -880,22 +911,29 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
         problems = checkReply(c.args, results, asked, nem, X_LIMIT - tail.length, [...notes], refusals);
         const said = tidy(c.args.text);
         if (!problems.length) {
-          let v = null, empty = 0;
-          for (let go = 0; go < 3 && !v; go++) {
-            const read = await ask(readerMessages(readAs, said, results, nem, kind === "report", lacking ? toolLines(tools) : "", refusals), [VERDICT], reader);
-            v = read.calls.find((x) => x.name === "verdict" && x.args && typeof x.args.correct === "boolean");
-            if (v && !v.args.correct && v.args.answers !== "no" && !objection(v.args, said)) { v = go < 2 ? null : { args: { correct: true } }; empty++; if (empty >= 2) v = { args: { correct: true } }; }
+          const read = async () => {
+            for (let go = 0; go < 3; go++) {
+              const v = (await ask(readerMessages(readAs, said, results, nem, kind === "report", lacking ? toolLines(tools) : "", refusals), [VERDICT], reader)).calls.find((x) => x.name === "verdict" && x.args && typeof x.args.correct === "boolean");
+              if (v) return v.args;
+            }
+            return null;
+          };
+          // What it finds wrong, if anything. On the second look, words it calls false count even if it then says the reply is correct.
+          const fault = (v, look = 1) => (v.answers === "no" && !lacking ? `A second reading says it doesn't answer the question: ${clip(String(v.problem || "answer what was asked"), 300)}`
+            : (!v.correct || (look > 1 && v.wrong_words && v.should_be)) && objection(v, said) && !goesBack(v, objected) ? `A second reading of the data objects${v.wrong_words ? ` to "${clip(String(v.wrong_words), 120)}"` : ""}: ${clip(String(v.problem || v.should_be || "the data doesn't bear it out"), 300)}` : null);
+          const first = await read(), found = first && fault(first);
+          if (!first) problems = ["The second reading gave no verdict."];
+          else if (found) {   // a wrong objection often doesn't come up when it reads the same reply again; a right one nearly always does
+            const again = plainly(first) ? null : await read();
+            if (!again || fault(again, 2)) { problems = [found]; objected.push({ reply: said, words: first.wrong_words || "", right: first.should_be || "" }); }
           }
-          if (!v) problems = ["The second reading gave no verdict."];
-          else if (v.args.answers === "no" && !lacking) problems = [`A second reading says it doesn't answer the question: ${clip(String(v.args.problem || "answer what was asked"), 300)}`];
-          else if (!v.args.correct) problems = [`A second reading of the data says: ${clip(String(v.args.problem || "it doesn't bear this out"), 300)}`];
           if (problems.length) misread++;
         }
         trace.push({ reply: c.args, problems });
         if (!problems.length) return done({ ok: true, why: kind, text: said + tail, figures: c.args.figures, ...(chart && (!lacking || /\b(chart|graph|table|list|picture)\b/i.test(said)) ? { chart } : {}) });
-        if (misread >= 2 && lacking) return done({ ok: false, why: kind, text: UNSURE });
+        if (misread >= 3 && lacking) return done({ ok: false, why: kind, text: UNSURE_HELD });
         if (misread >= 4) return done({ ok: false, why: "failed the second reading", problems, text: null });
-        answer = { not_sent: problems, next: `${misread >= 2 ? "Give only the main figure or fact asked for, in one sentence, and nothing else. " : misread ? "Drop anything it objects to that wasn't asked for. " : ""}Fix these and call send_reply again. Use a tool first if a figure is missing. If the post asks for more than fits, such as a list or a chart, make it kind report only if no picture can show it.${round >= MOST_ROUNDS - 3 ? " Few goes are left: give the main figure only." : ""}` };
+        answer = { not_sent: problems, next: `${misread >= 2 ? "Give only the main figure or fact asked for, in one sentence, and nothing else. " : misread ? "Drop anything it objects to that wasn't asked for. " : ""}Fix these and call send_reply again.${misread ? " A second reading can be wrong: take no figure, name or statement from it that a tool's answer doesn't give. If the answers bear your words out, keep them, put more plainly." : ""} Use a tool first if a figure is missing. If the post asks for more than fits, such as a list or a chart, make it kind report only if no picture can show it.${round >= MOST_ROUNDS - 3 ? " Few goes are left: give the main figure only." : ""}` };
       } else if (c.name === "open_tools") {
         const wanted = (Array.isArray(c.args.names) ? c.args.names : []).filter((x) => tools.has(x)).slice(0, 4);
         wanted.forEach((x) => open.add(x));
@@ -948,7 +986,7 @@ export async function serveBotTry(request, env, ctx, now = Date.now()) {
   if (body.length > LONGEST_READ) return json(413, { error: "Too large" });
   let asked;
   try { asked = JSON.parse(body); } catch { return json(400, { error: "Not JSON" }); }
-  const reads = !!asked && !!asked.read && typeof asked.read === "object" && now < Date.parse("2026-12-26T03:30:00Z");   // only the second reading, of a reply and the answers it rests on
+  const reads = !!asked && !!asked.read && typeof asked.read === "object";   // only the second reading, of a reply and the answers it rests on
   if (!reads && body.length > LONGEST_MARK) return json(413, { error: "Too large" });
   const model = asked && asked.model ? asked.model : BOT_MODEL, reader = asked && asked.reader ? asked.reader : READER_MODEL;
   const marking = !!asked && !!asked.mark && typeof asked.mark === "object";
@@ -968,10 +1006,9 @@ export async function serveBotTry(request, env, ctx, now = Date.now()) {
   };
   try {
     if (reads) {
-      const { question, reply, results, at, report, lacking, refusals, rules, form } = asked.read;
+      const { question, reply, results, at, report, lacking, refusals } = asked.read;
       const messages = readerMessages(question, reply, results, nemNow(Number(at) || now), !!report, lacking ? toolLines(botTools()) : "", Array.isArray(refusals) ? refusals : []);
-      if (typeof rules === "string") messages[0].content = rules;   // other wording, to compare
-      const out = await ai(messages, [form && typeof form === "object" ? { type: "function", function: { ...VERDICT.function, parameters: form } } : VERDICT], reader);
+      const out = await ai(messages, [VERDICT], reader);
       const v = readModel(out).calls.find((x) => x.name === "verdict");
       return json(200, { reader, verdict: v ? v.args : null, usd: usd({ model: reader, ...readUsage(out) }), ms: Date.now() - started });
     }
