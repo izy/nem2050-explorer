@@ -283,6 +283,11 @@ out.oneOfTwo = (await b.serverTool("interconnector_flows", { link: "QNI" }, asyn
 // Numbers that aren't figures, and a highest price that came twice.
 const twice = [{ answer: { rows: [{ region: "South Australia", highest_price: 23200, highest_at: "2026-12-15 06:35", intervals_at_highest: 2, unit: "GSTONE2" }] } }], says = (text) => b.checkReply({ kind: "answer", text, figures: [{ shown: "$23,200/MWh", value: 23200, from: "highest_price" }] }, twice, "SA's highest price?", at26);
 out.plainNumbers = [says("South Australia's highest was $23,200/MWh at 6:35 am on 15 December, in a single interval."), says("South Australia's highest was $23,200/MWh at 6:35 am on 15 December."), says("1) South Australia, $23,200/MWh, at 6:35 am on 15 December."), says("South Australia's highest was $23,200/MWh, set by Gladstone unit 2.")];
+// Fuels in order of size with a bigger one left out, and "used no coal" said of a state that imported.
+const day25 = { coal: 69204, gas: 1027, hydro: 1636, wind: 38903, solar: 27415, battery: 7994, other: 0, rooftop: 20482 }, about = (text, answer) => b.checkReply({ kind: "answer", text, figures: [] }, [{ answer }], "NSW generation by fuel?", at26).filter((x) => /leaves out|isn't known/.test(x));
+out.skipped = ["Coal was the largest source, then wind and rooftop solar.", "Coal was the largest source, then wind, solar farms and rooftop solar.", "Coal was the largest source, then wind.", "Coal, wind and rooftop solar are in the chart."].map((t) => about(t, { energy_mwh: day25 }));
+out.skipped.push(about("Coal was the largest source, then wind and rooftop solar.", { rows: [{ energy_mwh: day25 }, { energy_mwh: day25 }], more: { energy_mwh: day25 } }));
+out.noneUsed = [["Hydro led, then wind. Tasmania used no coal.", 359565], ["Hydro led, then wind. Tasmania used no coal.", -5], ["Tasmania's own stations made no coal power.", 359565]].map(([t, net_imports_mwh]) => about(t, { energy_mwh_in_all: { hydro: 7199270, wind: 1754720, rooftop: 484991, gas: 250328 }, net_imports_mwh }));
 // A post answered long after it was written: "current" is from then. One answered within minutes isn't told.
 out.late = []; for (const ago of [14 * 3600e3, 5 * 60e3]) { const now = Date.parse("2026-12-26T03:00:00Z"); await b.answerQuestion("price for the current market day?", { now, tools, model: "anthropic/claude-haiku-5.5", before: { asked: now - ago }, ai: async (m) => { out.late.push(JSON.stringify(m)); return reply("", [], "stop"); }, call: async () => ({ structuredContent: {} }) }); }
 // Rooftop solar up to now: AEMO's estimate runs to 00:30, its forecast stands in for the last 5 minutes. All five states alike.
@@ -457,6 +462,14 @@ class Bot(unittest.TestCase):
         self.assertEqual(built["by_state"], [{"region": "Queensland", "capacity_added_mw": 60.5, "units": 2}, {"region": "Victoria", "capacity_added_mw": 100, "units": 1}])
         self.assertEqual(built["by_year"], [{"year": "2025", "capacity_added_mw": 100}, {"year": "2026", "capacity_added_mw": 60.5}])
         self.assertIn("flow between qld and nsw", self.out["oneOfTwo"])
+
+    def test_fuels_in_order_of_size(self):
+        skipped, whole, top, listed, many = self.out["skipped"]
+        self.assertEqual((len(skipped), whole, top, listed, many), (1, [], [], [], []))
+        self.assertTrue(skipped[0].startswith("The reply leaves out solar farms, which made more than rooftop solar"), skipped[0])
+        imported, exported, own = self.out["noneUsed"]
+        self.assertEqual((len(imported), exported, own), (1, [], []))
+        self.assertIn("don't say no coal was used", imported[0])
 
     def test_numbers_that_arent_figures_and_a_price_reached_twice(self):
         single, fine, numbered, unit = self.out["plainNumbers"]
