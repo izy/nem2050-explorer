@@ -68,14 +68,14 @@ class UsageMail(unittest.TestCase):
             "AI AGENTS (MCP SERVER)\n3 tool calls (1)\nFrom: Grok 3\nTools: prices 2, fuel_mix 1\nCouldn't answer: 1 (fuel_mix 1). The agent was told why, and usually asks again.",
             "MAKE A CHART\n1 question typed (0)\n- coal output in NSW",
             "PROBLEMS\n0 server errors, 1 turned away for too many requests\n/data/x.json (429) 1",
-            "COST\nAI for charts and the X bot this month: US$0.08 of US$10",
+            "COST\nAI for charts and the X bot this month: US$0.08 of US$50",
             "Everything: https://nemdata.gencost2050.au/admin/usage\n"])
         self.assertNotRegex(json.dumps([m["text"] for m in self.r["sent"]]), r"\d+\.\d+\.\d+\.\d+", "never an address")
 
     def test_the_x_account_and_the_credit(self):
         blocks = self.r["sent"][1]["text"].split("\n\n")
         self.assertIn("X BOT\n3 questions, 2 answered; 2 waiting for you now", blocks)
-        self.assertIn("COST\nAI for charts and the X bot this month: US$0.08 of US$10\nPrepaid AI credit left: about US$3.80", blocks)
+        self.assertIn("COST\nAI for charts and the X bot this month: US$0.08 of US$50\nPrepaid AI credit left: about US$3.80", blocks)
 
     def test_when(self):
         self.assertEqual(self.r["cron"], "0 20 * * *", "6 am NEM time")

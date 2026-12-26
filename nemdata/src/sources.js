@@ -14,6 +14,9 @@
 //
 // The raw fields (address, network, user agent, city) stay in the log and on the page underneath.
 
+import { UNSURE, UNSURE_HELD } from "./bot.js";
+import { capUsd } from "./budget.js";
+
 const quote = (s) => `'${String(s).replace(/'/g, "''")}'`;
 const like = (col, pats) => pats.map((p) => `${col} LIKE ${quote(p)}`).join(" OR ");
 
@@ -114,8 +117,9 @@ export async function summary(env, start, end) {
 // that fires. Only the kind and a plain sentence go out (the /health/alerts route), never an address. Our own traffic
 // is left out of every one, and so is the development site's (env dev).
 // sourceMin: requests in an hour from one source. Ordinary downloads by AI services reach 600 to 12,000 an hour, so it is well above them.
-export const ALERT_LIMITS = { errorsMin: 5, errorsTimes: 3, toolMin: 5, toolTimes: 3, sourceMin: 50000, sourceTimes: 10, aiUsd: 5, tailMinutes: 30 };
-const USAGE_PAGE = "https://nemdata.gencost2050.au/admin/usage";
+export const ALERT_LIMITS = { errorsMin: 5, errorsTimes: 3, toolMin: 5, toolTimes: 3, sourceMin: 50000, sourceTimes: 10, aiShare: 0.5, tailMinutes: 30, creditUsd: 2, xbotMinutes: 30,
+  xbotLast: 8, xbotNone: 5, xbotDays: 2 };
+const USAGE_PAGE = "https://nemdata.gencost2050.au/admin/usage", X_PAGE = "https://nemdata.gencost2050.au/admin/x";
 export async function alerts(env, now = Date.now(), L = ALERT_LIMITS) {
   const hour = iso(now - 3600e3), week = iso(now - 7 * 86400e3), end = iso(now);
   const t = `(${taggedFor(week, end)}) t`;
@@ -157,6 +161,23 @@ export async function alerts(env, now = Date.now(), L = ALERT_LIMITS) {
   const month = new Date(now + 10 * 3600e3).toISOString().slice(0, 7);
   let usd = 0;
   try { const s = await all(env, "SELECT usd FROM ai_spend WHERE month = ?1", month); usd = s.length ? Number(s[0].usd || 0) : 0; } catch { usd = 0; }
-  if (usd >= L.aiUsd) out.push({ kind: "ai_spend", text: `Make a chart's AI spending has passed US$${L.aiUsd} this month: US$${usd.toFixed(2)} of the US$10 cap.`, page: USAGE_PAGE });
+  const cap = capUsd(now);
+  if (usd >= cap * L.aiShare) out.push({ kind: "ai_spend", text: `The AI spending on charts and the X account has passed half this month's cap: US$${usd.toFixed(2)} of US$${cap}.`, page: USAGE_PAGE });
+  if (dev) return out;
+  // The credit other makers' models are paid from (budget.js counts it down), and whether the X account is still being read: it
+  // looks every two minutes while it's connected and not paused, and a run that can't reach X sends its own email (xbot.js).
+  // Or whether, for most of the newest questions that needed a reply, it had none it trusts: nothing written, or the line that says so.
+  const [k] = await all(env, "SELECT value FROM settings WHERE key = 'ai_credit'");
+  if (k && Number(k.value) < L.creditUsd) out.push({ kind: "ai_credit", text: `The prepaid credit for the X bot's AI is down to about US$${Math.max(0, Number(k.value)).toFixed(2)}, by our own count. At nought the bot stops answering. Add credit in Cloudflare: AI Gateway, Credits.`, page: X_PAGE });
+  try {
+    const rows = Object.fromEntries((await all(env, "SELECT key, at FROM xbot_state WHERE key IN ('tokens', 'paused', 'read', 'misses')")).map((r) => [r.key, Number(r.at)]));
+    const seen = Math.max(rows.read || 0, rows.misses || 0, rows.tokens || 0);
+    if (rows.tokens && !rows.paused && seen && now - seen > L.xbotMinutes * 60e3) out.push({ kind: "x_bot", text: `The X bot hasn't looked for questions for ${Math.round((now - seen) / 60e3)} minutes. It should every two minutes, so its timer has stopped.`, page: X_PAGE });
+    else if (rows.tokens && !rows.paused) {
+      const [b] = await all(env, `SELECT COUNT(*) AS n, coalesce(SUM(none), 0) AS none FROM (SELECT reply IS NULL OR reply IN (?2, ?4) AS none FROM xbot_posts
+        WHERE posted >= ?1 AND status IN ('draft', 'failed', 'queued', 'sending', 'sent', 'unsure', 'skipped') ORDER BY length(id) DESC, id DESC LIMIT ?3)`, iso(now - L.xbotDays * 864e5), UNSURE, L.xbotLast, UNSURE_HELD);
+      if (b.none >= L.xbotNone) out.push({ kind: "x_bot", text: `The X bot couldn't write a reply it trusts to ${b.none} of the last ${b.n} questions. Its page has the ones waiting.`, page: X_PAGE });
+    }
+  } catch { /* the account was never connected: no table yet */ }
   return out;
 }

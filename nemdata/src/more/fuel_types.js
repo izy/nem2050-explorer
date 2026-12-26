@@ -28,7 +28,7 @@ export function typeOf(duid, fuel, detail) {
 
 export default function add(kit) {
   const { tool, CHECK, AskError, read, REGIONS, RID, SITE_URL, PAGE_DEFS, regionList, periodDays, yearlyRows, checkPage, monthsFrom, dayRows, dayOrMonth, fuelDetails,
-    r1, sum, sumOrNull, addDays, daysBetween, lastOfMonth, nextMonth, ending, isRebuilt, noRoof, roofNotes } = kit;
+    r1, sum, sumOrNull, addDays, daysBetween, lastOfMonth, nextMonth, ending, isRebuilt, noRoof, roofNotes, withRoof, roofFirst } = kit;
   const FUELS = ["black_coal", "brown_coal", "gas", "hydro", "wind", "solar", "battery", "other", "rooftop"];
 
   CHECK.fuel_types = (a) => { regionList(a.region); if (!a.from || !dayOrMonth(a.from) || !dayOrMonth(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to."); };
@@ -104,7 +104,7 @@ export default function add(kit) {
 
       const rowDefs = { ...said, period: "the day or month the row covers (whole period for the whole answer's total)", region: "the region, or the NEM: the five regions added up", days: "days with figures in the row",
         energy_mwh: "energy over the row by fuel, MWh, as measured: these add up to the row's generation; rooftop is AEMO's rooftop solar estimate, null where AEMO has none",
-        share_of_generation_pct: "each one's share of the row's generation (the fuels and rooftop solar), %. The shares leave rooftop solar out for days without it (days_without_rooftop_solar)", days_without_rooftop_solar: "days in the row with no rooftop solar figure in the daily totals: the shares leave it out for those days, so the others read higher than they were",
+        share_of_generation_pct: "each one's share of the row's generation (the fuels and rooftop solar), %. The shares leave rooftop solar out for days without it (days_without_rooftop_solar)", shares_leave_out: "what the row's shares don't count: say so with any share quoted from it", days_without_rooftop_solar: "days in the row with no rooftop solar figure in the daily totals: the shares leave it out for those days, so the others read higher than they were",
         by_type_mwh: "energy by type, MWh, from dispatch targets: the split of gas, then diesel and kerosene, which are already counted in energy_mwh's gas and other"
           + (detail === "monthly" ? "; null for a month that isn't over or is only partly asked for (use detail: daily)" : ""),
         gas_not_by_type: "measured gas less the types: units that don't bid (mostly engines burning coal mine gas in New South Wales and Queensland, and a cogeneration plant in New South Wales). A small figure either side of zero is only the difference "
@@ -117,7 +117,7 @@ export default function add(kit) {
         const items = monthsFrom(dates[0].slice(0, 7), last.slice(0, 7)).flatMap((m) => regs.map((r) => [m, r]));
         checkPage(page, items.length);
         const [m, reg] = items[page - 1], mine = dates.filter((d) => d.slice(0, 7) === m);
-        const [doc, list] = await Promise.all([read(env, `summary/${reg}/${m.slice(0, 4)}.json`, seen), read(env, "bids/units.json", seen)]);
+        const [doc, list] = await Promise.all([read(env, `summary/${reg}/${m.slice(0, 4)}.json`, seen).then((d) => withRoof(env, reg, d, mine[0], mine[mine.length - 1], seen)), read(env, "bids/units.json", seen)]);
         const units = Object.entries((list && list.units) || {}).map(([slug, u]) => ({ slug, ...u, kind: typeOf(u.duid, u.fuel, u.fuel_detail) }))
           .filter((u) => u.kind && RID[u.region] === reg && u.first <= m && m <= u.last && !(u.missing || []).includes(m));
         const files = await Promise.all(units.map((u) => read(env, `bids/unit/${u.slug}/${m}.json`, seen)));
@@ -131,12 +131,12 @@ export default function add(kit) {
           return [withTypes(roll([x], d, REGIONS[reg]), units.length && missing.length === units.length ? null : t)];
         });
         if (!rows.length && items.length === 1) throw none();
-        notes.push(...roofNotes(rows));
+        notes.push(...roofFirst([doc]), ...roofNotes(rows));
         return { answer: { ...head, page, pages: items.length, next_page: page < items.length ? page + 1 : null, rows_by: "day", month_on_page: m, region_on_page: REGIONS[reg], rows, ...(notes.length ? { notes } : {}) },
           definitions: { ...rowDefs, month_on_page: "the month this page covers (a page holds one region's month: by month, then region)", region_on_page: "the region this page covers" }, method: how, page: `${SITE_URL}/#${reg}/${mine[mine.length - 1]}` };
       }
 
-      const y = await yearlyRows(env, seen, { regs, dates, byDay: false, page, rowsPerPage: MONTHS_PER_PAGE * (regs.length + (all ? 1 : 0)), file: (r, v) => `summary/${r}/${v}.json`, dayOf, roll });
+      const y = await yearlyRows(env, seen, { regs, dates, byDay: false, page, rowsPerPage: MONTHS_PER_PAGE * (regs.length + (all ? 1 : 0)), file: (r, v) => `summary/${r}/${v}.json`, dayOf, roll, fill: (r, doc, a, b) => withRoof(env, r, doc, a, b, seen) });
       if (!y.rows.length && y.pages === 1) throw none();
       // The split, from each whole month's statistics: every unit's energy dispatched.
       const months = [...new Set(y.rows.map((x) => x.period))].filter((m) => `${m}-01` >= dates[0] && lastOfMonth(m) <= last), split = {};
@@ -149,7 +149,7 @@ export default function add(kit) {
       }));
       const lacking = [...new Set(y.rows.map((x) => x.period))].filter((m) => !split[m]);
       if (lacking.length) notes.push(`${lacking.join(", ")}: no split by type, which needs a whole month's figures. detail: daily gives it day by day.`);
-      notes.push(...roofNotes(y.rows, y.whole));
+      notes.push(...roofFirst(y.docs), ...roofNotes(y.rows, y.whole));
       const rows = y.rows.map((x) => withTypes(x, split[x.period] && split[x.period][x.region]));
       const whole = y.whole && y.whole.map((x) => {
         const of = y.pages === 1 ? rows.filter((r) => r.region === x.region) : [];

@@ -64,7 +64,7 @@
       <div>
         <p class="kicker">MCP server</p>
         <h2>Plug it into Claude, or any agent that takes MCP</h2>
-        <p>34 tools: prices, forecasts, bids, rebids, who set the price, every power station's output, batteries and the 2050 model. Add this address as a custom connector and name it NEM data:</p>
+        <p>39 tools: prices, forecasts, bids, rebids, who set the price, every power station's output, batteries and the 2050 model. Add this address as a custom connector and name it NEM data:</p>
         <div class="mcpaddr"><code id="mcp-address">https://nemdata.gencost2050.au/mcp</code><button type="button" class="btn btn-main" id="mcp-copy" hidden>Copy</button></div>
         <p class="mcpgo"><a class="btn" href="/connect">Step-by-step setup</a></p>
         <p class="muted">Read-only. Every answer names the files its figures come from. <a href="#mcp">What each tool does</a></p>
@@ -118,9 +118,14 @@
       <li><code>search</code>: find a unit, station or company, or list a region's units.</li>
       <li><code>unit_bids</code>: a unit's bids on a day, every 5 minutes.</li>
       <li><code>unit_output</code>: AEMO's measured output of any unit or station, every 5 minutes, from November 2010 to a few minutes ago; a row a day on request.</li>
-      <li><code>batteries</code>: when each battery charged and sold, at what prices, and an estimate of what it made in the energy market.</li>
+      <li><code>batteries</code>: when each battery charged and sold, at what prices, and estimates of what it made in the energy market and from the frequency services.</li>
       <li><code>frequency_prices</code>: the prices of the ten frequency services, every 5 minutes, from July 2009 to a few minutes ago; by day or month on request.</li>
-      <li><code>network_limits</code>: which limits on the grid were binding, every 5 minutes, from July 2009 to a few minutes ago.</li>
+      <li><code>frequency_earnings</code>: what batteries, power stations and demand response earned from the ten frequency services, estimated by service, from July 2009.</li>
+      <li><code>interval_stats</code>: averages, totals and counts over any hours, days or months, or only when something else was true (such as a price below zero), with the sums done for you, from November 2010.</li>
+      <li><code>sudden_stops</code>: when coal units went from a good output to nothing within ten minutes, how much was lost and how long until they ran again, from November 2010.</li>
+      <li><code>loss_factors</code>: each unit's marginal loss factor by financial year, and which rose or fell most, from 2009-10.</li>
+      <li><code>planned_outages</code>: which units are out or will be, and when each is due back, as generators have told AEMO, for about three years ahead. Plans change.</li>
+      <li><code>network_limits</code>: which limits on the grid were binding, every 5 minutes, from July 2009 to a few minutes ago, or how often each bound over whole months.</li>
       <li><code>price_forecast</code>: AEMO's own forecast of price, demand and rooftop solar, every half hour for the next 16 to 40 hours, one region or all five.</li>
       <li><code>forecast_record</code>: AEMO's past forecasts of price and demand, 1 to 24 hours ahead, beside what happened, from December 2024.</li>
       <li><code>market_notices</code>: AEMO's notices to the market, in full, a few minutes after each.</li>
@@ -234,6 +239,11 @@
     <ul class="filelist">
       <li><a href="/data/frequency/sa/2026-11.json"><code>/data/frequency/&lt;region&gt;/&lt;month&gt;.json</code></a>: The prices of the ten frequency services, every 5 minutes of a month.</li>
       <li><a href="/data/frequency/sa/2026.json"><code>/data/frequency/&lt;region&gt;/&lt;year&gt;.json</code></a>: The same by day.</li>
+    </ul>
+    <h3 class="now-h2">Each unit&#x27;s output</h3>
+    <ul class="filelist">
+      <li><a href="/data/services/2026.json"><code>/data/services/&lt;year&gt;.json</code></a>: What each unit was enabled for in each of the ten frequency services, and about what it earned, by month.</li>
+      <li><a href="/data/services/days/sa/2026.json"><code>/data/services/days/&lt;region&gt;/&lt;year&gt;.json</code></a>: Each unit&#x27;s estimated earnings from the frequency services, by day.</li>
     </ul>
     <h3 class="now-h2">Records</h3>
     <ul class="filelist">

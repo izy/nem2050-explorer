@@ -2,6 +2,7 @@
 // of US$10 a month (US$50 for December 2026) by our own counter, which fails closed (no AI once the counter can't be read), with daily limits
 // per address and overall; Cloudflare-side, the READ_LIMIT and READ_ALL rate limits (wrangler.jsonc) and the account's
 // US$5 and US$10 spending alerts. Past any of these the Worker doesn't call the AI and the fixed rules carry on.
+// The X account's replies (xbot.js) count towards the same cap, and wait once it's reached.
 //
 // The counter lives in the private D1 database nemdata-log (bound as LOG), table ai_spend: one row a month (NEM
 // time) with the dollars and calls so far. Other makers' models are paid from credit bought ahead: what's left of it, as last
@@ -35,8 +36,9 @@ export function cost(model, usage, prices = PRICES) {
 }
 
 // A budget for one request (the address it came from), with the limits above; options override them. cap can only be lower than the month's own.
+// With no daily limits (perAddress and overall Infinity), only the money counts: its calls don't use up everyone's daily number either.
 export function budget(ip, { cap = Infinity, perAddress = PER_ADDRESS_DAY, overall = OVERALL_DAY, prices = PRICES, model = null } = {}) {
-  const closed = (why) => ({ ok: false, why: `${why}: the fixed rules' reading stands.` });
+  const closed = (why) => ({ ok: false, why: `${why}: the fixed rules' reading stands.` }), daily = perAddress < Infinity || overall < Infinity;
   return {
     async allow(env, now) {
       if (!env.LOG) return closed("The AI's spending can't be counted");
@@ -48,6 +50,7 @@ export function budget(ip, { cap = Infinity, perAddress = PER_ADDRESS_DAY, overa
         await table(env.LOG);
         const spent = await env.LOG.prepare("SELECT usd FROM ai_spend WHERE month = ?").bind(month(now)).first();
         if ((spent ? spent.usd : 0) >= Math.min(cap, capUsd(now))) return closed("This month's AI budget is used");
+        if (!daily) return { ok: true };
         const mine = await env.LOG.prepare("SELECT calls FROM ai_calls WHERE day = ? AND ip = ?").bind(day(now), ip || "unknown").first();
         if ((mine ? mine.calls : 0) >= perAddress) return closed("Today's AI readings for this address are used");
         const all = await env.LOG.prepare("SELECT COALESCE(SUM(calls), 0) AS n FROM ai_calls WHERE day = ?").bind(day(now)).first();
@@ -67,7 +70,7 @@ export function budget(ip, { cap = Infinity, perAddress = PER_ADDRESS_DAY, overa
         await env.LOG.batch([
           env.LOG.prepare("INSERT INTO ai_spend (month, usd, calls) VALUES (?, ?, 1) ON CONFLICT (month) DO UPDATE SET usd = usd + excluded.usd, calls = calls + 1")
             .bind(month(now), usd == null ? 1 : usd),
-          env.LOG.prepare("INSERT INTO ai_calls (day, ip, calls) VALUES (?, ?, 1) ON CONFLICT (day, ip) DO UPDATE SET calls = calls + 1").bind(day(now), ip || "unknown"),
+          ...(daily ? [env.LOG.prepare("INSERT INTO ai_calls (day, ip, calls) VALUES (?, ?, 1) ON CONFLICT (day, ip) DO UPDATE SET calls = calls + 1").bind(day(now), ip || "unknown")] : []),
           ...(usd && model && !model.startsWith("@cf/") ? [env.LOG.prepare("UPDATE settings SET value = CAST(CAST(value AS REAL) - ? AS TEXT) WHERE key = 'ai_credit'").bind(usd)] : []),
           env.LOG.prepare("DELETE FROM ai_calls WHERE day < ?").bind(day(now - 2 * 864e5)),
         ]);

@@ -41,7 +41,7 @@ function count(f, h, from, to, same, sumOf) {
 const added = (list) => list.reduce((a, b) => Object.fromEntries(Object.keys(a).map((k) => [k, a[k] + b[k]])), nothing());
 
 export default function add(kit) {
-  const { tool, CHECK, AskError, read, REGIONS, SITE_URL, PAGE_DEFS, regionList, checkPage, periodDays, monthsFrom, dayOrMonth, ending, r1, r2 } = kit;
+  const { tool, CHECK, AskError, read, REGIONS, SITE_URL, PAGE_DEFS, regionList, checkPage, periodDays, monthsFrom, dayOrMonth, ending, r1, r2, addDays, lastOfMonth } = kit;
   CHECK.forecast_record = (a) => { regionList(a.region); if (!a.from || !dayOrMonth(a.from) || !dayOrMonth(a.to)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM, with from no later than to.");
     if (a.compare === "same_half_hours" && (a.detail || "30min") === "30min") throw new AskError("compare: same_half_hours goes with detail: daily, monthly or by_hour."); };
   const figures = (h, t) => [h, t.n, ...(t.n ? [r2(t.size / t.n), r2(t.sum / t.n), t.only, t.called, t.both, r1(t.dsize / t.n), r1(t.dsum / t.n)] : [null, null, null, null, null, null, null])];
@@ -69,11 +69,16 @@ export default function add(kit) {
       const held = n ? monthsFrom(asked.dates[0].slice(0, 7), asked.dates[n - 1].slice(0, 7)) : [];
       const docs = {};
       while (held.length && !(docs[`${regs[0]}/${held[held.length - 1]}`] = await file(regs[0], held[held.length - 1]))) held.pop();
-      if (!held.length) throw new AskError(`No past forecasts on hand for ${asked.from} to ${asked.to}. They run from 1 ${FIRST_MONTH} to the newest month in AEMO's archive, which arrives about 3 weeks after the month ends.`);
-      const dates = asked.dates.filter((d) => d.slice(0, 7) <= held[held.length - 1]), last = dates[dates.length - 1];
+      if (!held.length) {
+        // Say to which day they do run: the newest of the last few months that is on hand.
+        let m = String(asked.newest || "").slice(0, 7), newest = null;
+        for (let i = 0; i < 4 && m && asked.to >= FIRST_DAY && !newest; i += 1, m = addDays(`${m}-01`, -1).slice(0, 7)) if (await file(regs[0], m)) newest = lastOfMonth(m);
+        throw new AskError(`No past forecasts on hand for ${asked.from} to ${asked.to}. They run from 1 ${FIRST_MONTH} to ${newest ? `${newest}, ` : ""}the end of the newest month in AEMO's archive: a whole month arrives at once, about 3 weeks after it ends${newest ? `, so nothing after ${newest} is on hand yet` : ""}.`);
+      }
+      const dates = asked.dates.filter((d) => d.slice(0, 7) <= held[held.length - 1]), last = dates[dates.length - 1], late = last < asked.dates[n - 1] ? { not_on_hand_yet: `${addDays(last, 1)} to ${asked.dates[n - 1]}: past forecasts run to ${last}, and a whole month arrives at once, about 3 weeks after it ends` } : {};
       const load = (keys) => Promise.all([...new Set(keys)].map(async (k) => { docs[k] = docs[k] || await file(...k.split("/")); }));
-      const common = (pages) => ({ regions: names, from: dates[0], to: last, detail, hours_ahead: aheads, ...(detail === "30min" ? {} : { compare }), page, pages, next_page: page < pages ? page + 1 : null });
-      const done = (answer, defs) => ({ answer, definitions: { ...PAGE_DEFS, hours_ahead: SUMMARY_DEFS.hours_ahead, ...defs, method: METHOD }, note: NOTE, page: `${SITE_URL}/prices#${regs[0]}/${last}` });
+      const common = (pages) => ({ regions: names, from: dates[0], to: last, ...late, detail, hours_ahead: aheads, ...(detail === "30min" ? {} : { compare }), page, pages, next_page: page < pages ? page + 1 : null });
+      const done = (answer, defs) => ({ answer, definitions: { ...PAGE_DEFS, ...(late.not_on_hand_yet ? { not_on_hand_yet: "the days asked for that AEMO's archive doesn't have yet" } : {}), hours_ahead: SUMMARY_DEFS.hours_ahead, ...defs, method: METHOD }, note: NOTE, page: `${SITE_URL}/prices#${regs[0]}/${last}` });
 
       if (detail === "30min" || detail === "daily") {
         const byDay = detail === "daily", items = dates.flatMap((d) => regs.map((r) => [d, r]));

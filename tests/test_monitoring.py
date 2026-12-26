@@ -52,7 +52,7 @@ const who = db.prepare(`SELECT user_agent, ip, who, via, ours_label FROM (${src.
 const env = { LOG };
 const summary = await src.summary(env, ...range);
 
-// Alerts: none on a quiet log; then a burst of errors, tool errors, one hot source and spend past US$5.
+// Alerts: none on a quiet log; then a burst of errors, tool errors, one hot source and spend past half the month's cap.
 const quiet = await src.alerts(env, now);
 for (let i = 0; i < 30; i += 1) row(10, "198.51.100." + i, "Somewhere", 1, "Mozilla/5.0", "data", "/data/x.json", { status: 500, outcome: "error" });
 for (let i = 0; i < 12; i += 1) row(9, "44.1.1.1", "Amazon", 14618, "Cursor/1.0.0", "mcp", "/mcp", { tool: "prices", outcome: "tool_error" });
@@ -65,11 +65,42 @@ const under = (await src.alerts(env, now)).map((a) => a.kind);
 more(1);
 // Our own burst never alerts.
 for (let i = 0; i < 900; i += 1) row(5, "34.1.1.1", "Anthropic, PBC", 396982, "HeadlessChrome", "page", "/", { test: 1, status: 500, outcome: "error" });
-db.prepare("INSERT INTO ai_spend (month, usd, calls) VALUES ('2026-12', 5.2, 999)").run();
+db.prepare("INSERT INTO ai_spend (month, usd, calls) VALUES ('2026-12', 25.2, 999)").run();
 // Any uncaught error alerts, ours included; the development site's are left out.
 row(3, "192.0.2.50", "Home ISP", 38195, "Mozilla/5.0 (Windows)", "page", "/prices", { status: 500, outcome: "exception" });
 db.prepare("INSERT INTO requests (ts, route, path, status, outcome, env) VALUES (?, 'page', '/', 500, 'exception', 'dev')").run(at(2));
 const loud = await src.alerts(env, now);
+// The X bot: its AI credit running low, and its timer stopped; nothing while it's paused or was never connected.
+const only = async (at = now, e = env) => (await src.alerts(e, at)).filter((a) => /^(ai_credit|x_bot)$/.test(a.kind)).map((a) => `${a.kind}: ${a.text}`);
+const bot = { never: await only() };
+db.exec("CREATE TABLE xbot_state (key TEXT PRIMARY KEY, value TEXT, at INTEGER NOT NULL)");
+const state = (key, ms) => db.prepare("INSERT OR REPLACE INTO xbot_state (key, value, at) VALUES (?, '1', ?)").run(key, ms);
+state("tokens", now - 5e6); state("read", now - 2 * 60e3); state("misses", now - 2 * 60e3);
+db.prepare("INSERT INTO settings (key, value, added) VALUES ('ai_credit', '2.4', 'x')").run();
+bot.fine = await only();
+bot.stopped = await only(now + 45 * 60e3);
+const { budget } = await import(process.argv[1].replace("sources.js", "budget.js"));
+LOG.batch = async (list) => { for (const s of list) await s.run(); };
+await budget("x", { prices: { "maker/a": { in: 1, out: 1 }, "@cf/b": { in: 1, out: 1 } }, model: "maker/a" }).spend(env, now, { prompt_tokens: 5e5, completion_tokens: 1e5 });
+await budget("x", { prices: { "maker/a": { in: 1, out: 1 }, "@cf/b": { in: 1, out: 1 } }, model: "@cf/b" }).spend(env, now, { prompt_tokens: 5e5, completion_tokens: 1e5 });
+bot.low = await only();
+bot.dev = await only(now, { LOG, SITE_ENV: "dev" });
+// Most of its newest questions with no reply it trusts. Posts that needed none don't count, nor ones over two days old; a good run of answers clears it.
+const { UNSURE, UNSURE_HELD } = await import(process.argv[1].replace("sources.js", "bot.js"));
+db.prepare("UPDATE settings SET value = '5' WHERE key = 'ai_credit'").run();
+db.exec("CREATE TABLE xbot_posts (id TEXT PRIMARY KEY, username TEXT NOT NULL, question TEXT NOT NULL, posted TEXT, status TEXT NOT NULL, reply TEXT, at INTEGER NOT NULL)");
+let nth = 995; const tag = (status, reply = null, hours = 1) => db.prepare("INSERT INTO xbot_posts VALUES (?, 'someone', '?', ?, ?, ?, ?)").run(String(++nth), new Date(now - hours * 3600e3).toISOString(), status, reply, now);
+for (let i = 0; i < 6; i += 1) tag("failed", null, 49);
+for (const s of ["sent", "sent", "sent", "sent"]) tag(s, "A figure.");
+for (const s of ["failed", "skipped"]) tag(s);
+tag("sent", UNSURE);
+for (const s of ["nothing", "aside", "quiet", "limit", "stopped", "joined", "new", "working"]) tag(s);
+tag("sent", UNSURE_HELD); bot.four = await only();
+tag("failed"); bot.five = await only(); bot.fiveStopped = await only(now + 45 * 60e3);
+tag("skipped", "A figure."); tag("draft", "A figure."); bot.still = (await only()).length; tag("queued", "A figure."); tag("unsure", "A figure."); bot.better = await only();
+for (let i = 0; i < 5; i += 1) tag("failed"); bot.again = (await only()).length; state("read", now + 48 * 3600e3); bot.old = await only(now + 48 * 3600e3); state("read", now - 2 * 60e3);
+db.prepare("UPDATE settings SET value = '1.8' WHERE key = 'ai_credit'").run();
+state("paused", now); bot.paused = await only(now + 45 * 60e3);
 // Programs apart from people: worked out on a range of its own (an hour from ten days on).
 const later = Date.parse(at(0)) + 10 * 864e5, L = (ip, network, asn, ua) => db.prepare("INSERT INTO requests (ts, ip, network, asn, user_agent, route, path, status, outcome) VALUES (?, ?, ?, ?, ?, 'page', '/', 200, 'answered')")
   .run(new Date(later + 60e3).toISOString(), ip, network, asn, ua);
@@ -112,7 +143,7 @@ logged.length = 0; waits.length = 0;
 await worker.scheduled({ scheduledTime: now + 7 * 60e3 }, { LOG: LOGW, SITE: { get: async () => boom("tick"), head: async () => boom("tick") } }, ctx);
 await Promise.all(waits);
 const cronRows = logged.map((e) => ({ route: col(e, "route"), path: col(e, "path"), status: col(e, "status"), outcome: col(e, "outcome"), error: col(e, "error") }));
-process.stdout.write(JSON.stringify({ apart, apartSummary, who, summary, quiet, ordinary, under, loud, pageLength: text.length, loggedTest: col(firstLogged[0], "test"), loggedBytes: col(firstLogged[0], "bytes"),
+process.stdout.write(JSON.stringify({ apart, apartSummary, who, summary, quiet, ordinary, under, loud, bot, pageLength: text.length, loggedTest: col(firstLogged[0], "test"), loggedBytes: col(firstLogged[0], "bytes"),
   alertsStatus: r2.status, alertsBody, summaryDay: summaryWritten.day, crashed, crashRows, cronRows, stored: db.prepare("SELECT day FROM daily_summary").all().map((x) => x.day) }));
 """
 
@@ -162,6 +193,23 @@ class Sources(unittest.TestCase):
         self.assertEqual(s["bytes_sent"], 13 * 1000 - 1000 + 50000, "every row but ours")
         self.assertEqual((self.r["summaryDay"], self.r["stored"]), ("2026-12-19", ["2026-12-19"]))
 
+    def test_the_x_bots_alerts(self):
+        b = self.r["bot"]
+        self.assertEqual((b["never"], b["fine"], b["dev"]), ([], [], []))
+        self.assertEqual(len(b["stopped"]), 1)
+        self.assertIn("x_bot: The X bot hasn't looked for questions for 47 minutes", b["stopped"][0])
+        self.assertEqual(len(b["low"]), 1)
+        self.assertIn("about US$1.80", b["low"][0], "60 cents of another maker's model comes off it; Workers AI's own doesn't")
+        self.assertEqual([x.split(":")[0] for x in b["paused"]], ["ai_credit"])
+
+    def test_the_x_bot_with_no_reply_it_trusts(self):
+        b = self.r["bot"]
+        self.assertEqual(b["four"], [], "four of the last eight, and older ones")
+        self.assertEqual(b["five"], ["x_bot: The X bot couldn't write a reply it trusts to 5 of the last 8 questions. Its page has the ones waiting."])
+        self.assertIn("hasn't looked for questions", b["fiveStopped"][0])
+        self.assertEqual((len(b["fiveStopped"]), b["still"], b["better"], b["again"]), (1, 1, [], 1), "one alert at a time, and it clears by itself")
+        self.assertEqual(b["old"], [], "and after two days without any")
+
     def test_alerts(self):
         self.assertEqual(self.r["quiet"], [])
         self.assertEqual((self.r["ordinary"], self.r["under"]), (["errors", "tool_errors"], ["errors", "tool_errors"]), "700 or 49,999 requests in an hour from one source is ordinary downloading")
@@ -172,7 +220,7 @@ class Sources(unittest.TestCase):
             self.assertNotRegex(a["text"], r"\d+\.\d+\.\d+\.\d+", "never an address")
         self.assertIn("30 in the last hour", self.r["loud"][0]["text"], "our own 900 errors left out")
         self.assertIn("50,000 requests in the last hour", self.r["loud"][2]["text"])
-        self.assertIn("US$5.20", self.r["loud"][4]["text"])
+        self.assertIn("US$25.20 of US$50", self.r["loud"][4]["text"])
         self.assertIn("failed 1 time in the last hour", self.r["loud"][3]["text"], "ours counted, the development site's left out")
 
     def test_the_worker_logs_the_test_header_and_sizes(self):
@@ -249,6 +297,8 @@ class Monitor(unittest.TestCase):
         def gh(method, path, token, body=None):
             if "/actions/workflows/aemo-daily.yml/runs" in path:
                 return {"workflow_runs": [{"conclusion": self.daily, "updated_at": "2026-12-19T21:00:00Z", "html_url": "https://github.com/x/actions/runs/1"}]}
+            if "/actions/workflows/display-more.yml/runs" in path:
+                return {"workflow_runs": self.more}
             if method == "GET" and "/issues?" in path:
                 return [i for i in self.issues.values() if i["state"] == "open"]
             if method == "POST" and path.endswith("/issues"):
@@ -263,6 +313,7 @@ class Monitor(unittest.TestCase):
                 return {}
             raise AssertionError(path)
         self.m.gh = gh
+        self.more = []
         self.emails, self.email_ok = [], True
 
         def email(state, alert, issue, post=None):
@@ -288,6 +339,17 @@ class Monitor(unittest.TestCase):
         self.assertEqual(self.run_once(), 0)
         self.assertEqual(self.issues, {})
         self.assertTrue(all(h for _, h in self.calls), "every request carries the test header")
+
+    def test_the_mornings_second_update(self):
+        run = lambda title, end, at: {"display_title": title, "conclusion": end, "updated_at": at, "html_url": f"https://github.com/x/actions/runs/{at[8:10]}"}  # noqa: E731
+        now = datetime(2026, 12, 28, 0, tzinfo=timezone.utc)
+        ask = lambda runs: setattr(self, "more", runs) or self.m.daily_update("r", "t", now)  # noqa: E731
+        good, other = run("display-more daily live", "success", "2026-12-27T21:30:00Z"), run("display-more stops dev", "failure", "2026-12-27T23:00:00Z")
+        self.assertIsNone(ask([other, good]), "a build on development, or one by hand, isn't the morning's")
+        bad = ask([run("display-more daily live", "failure", "2026-12-27T21:30:00Z"), good])
+        self.assertIn("second data update (display-more) failed at 7:30 am, 28 Dec", bad["text"])
+        old = ask([run("display-more daily live", "success", "2026-12-26T17:00:00Z")])
+        self.assertIn("hasn't run since 3:00 am, 27 Dec", old["text"])
 
     def test_one_issue_per_alert_kept_open_then_closed(self):
         self.down = {"nemdata.gencost2050.au/data/status.json"}
