@@ -292,7 +292,8 @@ out.skipped.push(about("Coal was the largest source, then wind and rooftop solar
   const judged = (text, data = at710, q = post) => b.checkReply({ kind: "answer", text, figures: [] }, data, q, at26).filter((x) => /once rooftop solar is added/.test(x)).length;
   out.otherWay = [judged("Several errors. Demand was 1,186 MW, not the post's figure."), judged("Several errors. Demand was 1,186 MW, not the post's figure.", columns), judged("The figures hold up: demand was about 1,519 MW with rooftop solar."), judged("That's wrong: demand was 1,186 MW.", at710, "was SA demand 2,400 MW at 7:10am?"), judged("Not right: wind was lower.", at710, "was wind 1,503 MW at 7:10?"), judged("Demand holds up at about 1,519 MW with rooftop solar, but wind was 1,930 MW, not 2,500 MW.")];
   const record = (text, q) => b.checkReply({ kind: "answer", text, figures: [] }, at710, q, at26).filter((x) => /record is for a share/.test(x)).length;
-  out.record = [record("Mostly right, but it wasn't a record: wind peaked at 2,288 MW in August.", post.replace("renewables reached", "a new record: renewables reached")), record("The figures hold up. I can't confirm the record.", post.replace("renewables reached", "a new record: renewables reached")), record("It wasn't a record: wind peaked at 2,288 MW.", "was SA wind of 1,930 MW a record?")];
+  out.record = [record("Mostly right, but it wasn't a record: wind peaked at 2,288 MW in August.", post.replace("renewables reached", "a new record: renewables reached")), record("The figures hold up. I can't confirm the record.", post.replace("renewables reached", "a new record: renewables reached")), record("It wasn't a record: wind peaked at 2,288 MW.", "was SA wind of 1,930 MW a record?"), record("AEMO's data shows no 158.75% share or SA record that morning.", post.replace("renewables reached", "a new record: renewables reached"))];
+  out.aloud = ["Mostly right. Date is Tuesday's not Wednesday's? No: it is the Wednesday.", "Was it the dearest? The dearest was $85.21/MWh.", "Wait, that was Tuesday."].map((text) => b.checkReply({ kind: "answer", text, figures: [] }, at710, post, at26).filter((x) => /own working/.test(x)).length);
   out.windNotDemand = judged("Wrong: demand was 1,021 MW.", [{ answer: { intervals: [{ demand: 1021, rooftop: 880 }] } }]);   // 1,901 MW is near the post's wind, not its demand
   out.quoted = b.checkReply({ kind: "answer", text: "Demand of 1,503 MW holds up: 1,519 MW with rooftop solar counted.", figures: [{ shown: "1,503 MW", value: 1503, field: "claimed" }, { shown: "1,519 MW", value: 1519, field: "demand_and_rooftop" }] }, [{ answer: { intervals: [{ interval_ending: "07:10", demand_and_rooftop: 1519 }] } }], post, at26);
   out.withRoof = (await b.serverTool("day_on_the_grid", { region: "sa", date: "2026-12-23" }, async () => ({ structuredContent: { answer: { region: "South Australia", intervals: [{ interval_ending: "07:10", demand: 1185.7, rooftop: 333.3, wind: 1930, solar: 191, hydro: 0 }, { interval_ending: "07:15", demand: 1184, rooftop: null, wind: 1, solar: 1, hydro: 0 }] } } }))).answer;
@@ -480,7 +481,7 @@ class Bot(unittest.TestCase):
         self.assertEqual(self.out["otherWay"], [1, 1, 0, 0, 0, 0], "an error only if neither way of counting demand fits")
         self.assertEqual(self.out["close"], [1, 1, 0, 1, 1])
         self.assertEqual((self.out["windNotDemand"], self.out["quoted"]), (0, []))
-        self.assertEqual(self.out["record"], [1, 0, 0])
+        self.assertEqual((self.out["record"], self.out["aloud"]), ([1, 0, 0, 1], [1, 0, 1]))
         self.assertIn("demand_and_rooftop", json.dumps(self.out["withRoof"]))
         self.assertIn("1519", json.dumps(self.out["withRoof"]))
 
