@@ -7,7 +7,7 @@ const SAME = { batteries: "battery", bess: "battery", storage: "battery", "batte
 const COMMON = { black_coal: "coal", brown_coal: "coal" };   // the name every tool uses
 
 export default function add(kit) {
-  const { tool, CHECK, AskError, read, REGIONS, SITE_URL, regionList, nemToday } = kit;
+  const { tool, CHECK, AskError, read, REGIONS, SITE_URL, regionList, nemToday, plainName, hasName } = kit;
   const r4 = (v) => (v == null ? null : Math.round(v * 1e4) / 1e4);
   const places = (v) => regionList(/^(?:the |whole )?nem$|^national$/i.test(String(v ?? "").trim()) ? null : v);
   const yearOf = (v) => { const m = /^(\d{4})(?:-(\d{2}|\d{4}))?$/.exec(String(v).trim()); if (!m || (m[2] && +m[2].slice(-2) !== (+m[1] + 1) % 100)) throw new AskError("Give year as a financial year, such as 2026-27."); return m[2] ? `${m[1]}-${m[2].slice(-2)}` : `${m[1]}-${String((+m[1] + 1) % 100).padStart(2, "0")}`; };
@@ -30,8 +30,8 @@ export default function add(kit) {
       const doc = await read(env, "losses/factors.json", seen);
       if (!doc) throw new AskError("The loss factors aren't on hand right now.");
       const today = nemToday(now), y0 = +today.slice(0, 4) - (today.slice(5) < "07" ? 1 : 0), year = args.year == null ? yearOf(String(y0)) : yearOf(args.year), before = yearOf(String(+year.slice(0, 4) - 1));
-      const regs = places(args.region), st = String(args.station || "").trim().toLowerCase(), un = String(args.unit || "").trim().toUpperCase(), fuel = args.fuel != null && String(args.fuel).trim() ? fuelOf(args.fuel) : null;
-      const mine = Object.entries(doc.units).filter(([u, x]) => (!un || u === un) && (!st || String(x.station || "").toLowerCase().includes(st)) && regs.includes(x.region) && (!fuel || FUELS[fuel].includes(x.fuel)));
+      const regs = places(args.region), st = plainName(args.station), un = String(args.unit || "").trim().toUpperCase(), fuel = args.fuel != null && String(args.fuel).trim() ? fuelOf(args.fuel) : null;
+      const mine = Object.entries(doc.units).filter(([u, x]) => (!un || u === un) && (!st || hasName(x.station, st)) && regs.includes(x.region) && (!fuel || FUELS[fuel].includes(x.fuel)));
       if (!mine.length) throw new AskError(un || st ? `No unit "${args.unit || args.station}" in AEMO's registration${args.region || fuel ? " with that region and fuel" : ""}. Use search to find it.` : `No ${fuel} units in ${regs.map((r) => REGIONS[r]).join(", ")}.`);
       // A year's factors: s for what it sells, c for what it draws where that differs. A file without columns has only the second for a battery.
       const of = (x, y) => { const v = x.years[y]; return !v ? null : !doc.columns && x.type === "BIDIRECTIONAL" ? { s: null, d: v[1], c: v[0], two: true } : { s: v[0], d: v[1], c: v[2] ?? v[0], two: v.length > 2 }; };

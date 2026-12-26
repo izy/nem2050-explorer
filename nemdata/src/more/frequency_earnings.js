@@ -47,7 +47,7 @@ export function kinds(units) {
 }
 
 export default function add(kit) {
-  const { tool, CHECK, AskError, read, REGIONS, RID, SITE_URL, PAGE_DEFS, regionList, checkPage, r2, sum, nemToday, isDay, isMonth, lastOfMonth, monthsFrom, dayList, dayOrMonth } = kit;
+  const { tool, CHECK, AskError, read, REGIONS, RID, SITE_URL, PAGE_DEFS, regionList, checkPage, r2, sum, nemToday, isDay, isMonth, lastOfMonth, monthsFrom, dayList, dayOrMonth, plainName, hasName } = kit;
 
   CHECK.frequency_earnings = (a) => {
     regionList(a.region);
@@ -107,9 +107,9 @@ export default function add(kit) {
         mine = all.filter((u) => u.duid === code);
         if (!mine.length) throw new AskError(`${code} wasn't enabled for any frequency service in this period, or isn't a unit's code (search finds codes).`);
       } else if (args.station) {
-        const q = String(args.station).trim().toLowerCase();
+        const q = plainName(args.station);
         if (q.length < 3) throw new AskError("Give at least three letters of a station's name (station), or a unit's code (unit).");
-        const hits = inRegion.filter((u) => String(u.station).toLowerCase().includes(q)), places = [...new Set(hits.map((u) => `${u.region}/${u.station}`))], exact = places.filter((p) => p.toLowerCase().split("/").slice(1).join("/") === q);
+        const hits = inRegion.filter((u) => hasName(u.station, q)), places = [...new Set(hits.map((u) => `${u.region}/${u.station}`))], exact = places.filter((p) => plainName(p.split("/").slice(1).join("/")) === q);
         if (!hits.length) throw new AskError(`No station with "${args.station}" in its name was enabled for a frequency service in this period. search lists stations.`);
         if (places.length > 1 && exact.length !== 1) throw new AskError(`"${args.station}" matches ${places.length} stations: ${places.slice(0, 12).map((p) => p.split("/").slice(1).join("/")).join("; ")}${places.length > 12 ? "; ..." : ""}. Give more of the name, or a unit's code.`);
         mine = hits.filter((u) => `${u.region}/${u.station}` === (exact[0] || places[0]));

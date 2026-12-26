@@ -47,7 +47,9 @@ out.none = [(await get("live/units/sa/2026-12-24.json")).status, (await get("liv
 out.midnight = await call("unit_output", { unit: "ER01" }, Date.parse("2026-12-23T14:02:00Z")); out.er = await call("unit_output", { station: "eraring" }); out.one = await call("unit_output", { unit: "hpr1" }); out.tiny = await call("unit_output", { unit: "tiny" }); out.pump = await call("unit_output", { unit: "PUMP1" });
 out.torr = await call("unit_output", { station: "Torrens" }); out.torrLast = await call("unit_output", { station: "Torrens", page: out.torr.answer.pages });
 out.fp = await call("frequency_prices", {}); out.fp3 = await call("frequency_prices", { page: 3 }); out.fsa = await call("frequency_prices", { region: "SA" });
-out.notices = await call("market_notices", {}); out.notices2 = await call("market_notices", { page: 2 }); out.sa1 = await call("market_notices", { about: "sa1" }); out.one22 = await call("market_notices", { from: "2026-12-22", to: "2026-12-22" });
+out.notices = await call("market_notices", {}); out.notices2 = await call("market_notices", { page: 2 }); out.sa1 = await call("market_notices", { about: "sa1" });
+{ const day = "2026-12-25", said = ["MSL1 condition in the SA Region", "Direction in South Australia", "VISA cards and USA", "Flow on V-SA", "Reserve in the NSW region", "Constraint on VIC1-NSW1"], b = { SITE: { get: async (k) => (k === T.noticesKey(day) ? { text: async () => JSON.stringify({ date: day, notices: said.map((x, i) => note(i + 1, day, "08:00:00", "GENERAL NOTICE", x)) }) } : null), head: async () => null } };
+  const { runTool } = await import("@/mcp.js"); out.states = {}; for (const w of ["SA1", "sa", "South Australia", "SA Region", "South  Australian region", "direction in SA", "reserve NSW", "NSW, QLD", "VIC1-NSW1", "Victoria", "usa", "TAS1"]) { const r = await runTool(b, "market_notices", { about: w, from: day }, now + 2 * 864e5, null); out.states[w] = r.structuredContent.answer.notices.map((x) => x.id).sort(); } } out.one22 = await call("market_notices", { from: "2026-12-22", to: "2026-12-22" });
 out.nfile = await get("live/notices/2026-12-22.json"); out.nerr = [(await call("market_notices", { from: "2026-12-01", to: "2026-12-10" })).error, (await call("market_notices", { page: 9 })).error];
 out.lfile = await get(`live/limits/${D}.json`); out.lim = await call("network_limits", {}); out.lim2 = await call("network_limits", { page: 2 }); out.hey = await call("network_limits", { constraint: "heywood", start: "07:55", end: "08:05" }); out.sum = await call("network_limits", { detail: "constraints" });
 out.lerr = [(await call("network_limits", { start: "10:00", end: "09:00" })).error, (await call("network_limits", { date: "2026-12-22" })).error];
@@ -167,10 +169,17 @@ class Recent(unittest.TestCase):
         self.assertLess(len(json.dumps(self.r["notices"])), 60000)
         self.assertEqual([x["id"] for x in self.r["sa1"]["answer"]["notices"]], [1])
         self.assertEqual([x["id"] for x in self.r["one22"]["answer"]["notices"]], [2, 1])
+        self.assertIn("on hand from 2026-12-22", self.r["sa1"]["answer"]["on_hand"])
         f = self.r["nfile"]["j"]
         self.assertEqual((f["notices"][0], "file" in f["notices"][0]), ({"id": 1, "created": "2026-12-22T20:30:00", "type": "RESERVE NOTICE", "type_words": "w", "reference": "ref 1", "text": "Lack of reserve in SA1"}, False))
         self.assertIn("from 2026-12-22", self.r["nerr"][0])
         self.assertIn("page 1 to 2", self.r["nerr"][1])
+
+    def test_a_state_in_any_form_finds_all_of_its_forms(self):
+        s, sa = self.r["states"], [1, 2, 4]
+        self.assertEqual([s[k] for k in ("SA1", "sa", "South Australia", "SA Region", "South  Australian region")], [sa] * 5, "whole words: not VISA or USA")
+        self.assertEqual((s["direction in SA"], s["reserve NSW"], s["NSW, QLD"]), ([2], [5], [5, 6]), "with the rest of the words; either of two states")
+        self.assertEqual((s["VIC1-NSW1"], s["Victoria"], s["usa"], s["TAS1"]), ([6], [6], [3], []), "a line's code as it stands")
 
     def test_what_cant_be_answered_says_why(self):
         e = self.r["err"]

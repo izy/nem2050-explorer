@@ -18,7 +18,7 @@ const STATES = {
 const stateWords = (code) => (code == null ? "none given" : STATES[String(code).toUpperCase().replace(/^DERATINGS/, "DERATING").replace(/BASICS$/, "BASIC")] || `AEMO's code ${code}`);
 
 export default function add(kit) {
-  const { tool, CHECK, AskError, read, REGIONS, SITE_URL, FUEL_KEYS, regionList, r1, sum, nemToday, addDays, daysBetween, isDay, isMonth, lastOfMonth } = kit;
+  const { tool, CHECK, AskError, read, REGIONS, SITE_URL, FUEL_KEYS, regionList, r1, sum, nemToday, addDays, daysBetween, isDay, isMonth, lastOfMonth, plainName, hasName } = kit;
   const monthsOn = (d, n) => { const t = new Date(`${d.slice(0, 7)}-01T00:00:00Z`); t.setUTCMonth(t.getUTCMonth() + n); const m = t.toISOString().slice(0, 7), end = lastOfMonth(m); return `${m}-${d.slice(8)}` > end ? end : `${m}-${d.slice(8)}`; };
   const period = (a, now) => {
     const one = (v, end) => { const x = String(v).trim(), d = isMonth(x) ? (end ? lastOfMonth(x) : `${x}-01`) : x; if (!isDay(d)) throw new AskError("Give from and to as YYYY-MM-DD or YYYY-MM."); return d; };
@@ -66,13 +66,13 @@ export default function add(kit) {
       totals: { type: "string", enum: ["day", "month"], description: `Optional: also give the MW out by fuel for each day (up to ${MOST_DAYS} days) or each month.` },
       limit: { type: "integer", description: `Optional: how many outages to list, up to ${MOST}. Defaults to ${LIMIT}. The totals cover all of them.` } },
     [], async (env, args, seen, now) => {
-      const asked = period(args, now), regs = regionList(args.region), fuel = fuelOf(args.fuel), st = String(args.station || "").trim().toLowerCase(), un = String(args.unit || "").trim().toUpperCase();
+      const asked = period(args, now), regs = regionList(args.region), fuel = fuelOf(args.fuel), st = plainName(args.station), un = String(args.unit || "").trim().toUpperCase();
       const doc = await read(env, "outages/planned.json", seen);
       if (!doc || !doc.units) throw new AskError("Planned outages aren't on hand right now.");
       if (asked.from > doc.last_day) throw new AskError(`What generators have told AEMO covers ${doc.first_day} to ${doc.last_day}.`);
       // AEMO's file starts tomorrow, so a question about today alone gets its first day.
       const from = asked.from < doc.first_day ? doc.first_day : asked.from, to = asked.to > doc.last_day ? doc.last_day : asked.to < doc.first_day ? doc.first_day : asked.to;
-      const mine = Object.entries(doc.units).filter(([u, x]) => (!un || u === un) && (!st || String(x.station || "").toLowerCase().includes(st)) && regs.includes(x.region) && (!fuel || x.fuel === fuel));
+      const mine = Object.entries(doc.units).filter(([u, x]) => (!un || u === un) && (!st || hasName(x.station, st)) && regs.includes(x.region) && (!fuel || x.fuel === fuel));
       if (!mine.length) throw new AskError(un || st ? `No unit "${args.unit || args.station}" in what generators have told AEMO${args.region || args.fuel ? ", with that region and fuel" : ""}. Use search to find its code. Loads, and units not registered yet, aren't in it.` : /^(wind|solar)$/.test(fuel || "") ? "Wind and solar farms aren't in what generators tell AEMO here: only scheduled units are." : "No units of that kind.");
       const kinds = args.kind === "outages" ? ["out"] : args.kind === "reductions" ? ["reduced"] : ["out", "reduced"], name = (u, x) => ({ unit: u, station: x.station, region: REGIONS[x.region], fuel: x.fuel });
 

@@ -44,6 +44,7 @@ out.received = await ask({ measure: "price", region: "nsw", from: "2026-12-01", 
 out.flow = await ask({ measure: "flow, at_limit", link: "QNI", towards: "qld", from: "2026-12-01", to: "2026-12-01" });
 out.when = await ask({ measure: "price", region: "nsw", from: "2026-12-01", to: "2026-12-03", only_when: "flow qni towards qld > 0" });
 out.days = await ask({ measure: "price", region: "nsw", from: "2026-12-01", to: "2026-12-24", only_days_when: "average price 17:00-20:00 >= 120" });
+out.first = [await ask({ measure: "price", region: "nsw", from: "2026-12", only_when: "price > 105" }), await ask({ measure: "price", region: "nsw", from: "2026-12", only_days_when: "highest price > 105", group_by: "day" }), await ask({ measure: "price", region: "nsw", from: "2026", only_days_when: "highest price > 105", group_by: "day" }), await ask({ measure: "price", region: "nsw", from: "2026", group_by: "day" })];
 out.top = await ask({ measure: "price, output", unit: "Big Battery", region: "sa", from: "2026-12-01", to: "2026-12-24", top: "2 highest price", top_by: "hour" });
 out.battery = await ask({ measure: "charged, sold", unit: "Big Battery", from: "2026-12-01", to: "2026-12-01" });
 out.hours = await ask({ measure: "price", region: "nsw", from: "2026-12-01", to: "2026-12-02", group_by: "hour", sort: "highest", limit: 1 });
@@ -108,6 +109,15 @@ class IntervalStats(unittest.TestCase):
         self.assertEqual(self.out["negative"]["longest_runs"][0], {"region": "New South Wales", "longest_run_hours": 2, "from": "2026-12-01 12:00", "to": "2026-12-01 14:00", "separate_runs": 10, "average_run_hours": 2})
         self.assertEqual((self.row("when")["average_price"], self.row("when")["hours"]), (101, 9))
         self.assertEqual(self.row("days")["days"], 4, "the evenings of 21 to 24 December")
+
+    def test_the_first_time_and_the_days_that_match(self):
+        when, few, year, all_days = self.out["first"]
+        self.assertEqual((when["rows"][0]["first_at"], when["rows"][0]["last_at"]), ("2026-12-07 17:05", "2026-12-24 20:00"), "100 on the 1st, and 1 more a day")
+        self.assertEqual((few["whole_period"][0]["first_day"], few["whole_period"][0]["last_day"], few["whole_period"][0]["days"]), ("2026-12-07", "2026-12-24", 18))
+        self.assertEqual((len(year["rows"]), year["rows"][0]["period"]), (18, "2026-12-07"), "a whole year asked, with room for the days that match")
+        self.assertIn("342 more, left out", year["rows_with_nothing_counted"])
+        self.assertIn("That is 360 rows", all_days["error"], "with nothing to match, every day is a row")
+        self.assertNotIn("first_at", self.row("evening"))
 
     def test_shares_weights_and_flows(self):
         self.assertEqual(self.row("share")["share_pct"], round(100 * 300 * 24 / (300 * 24 + 120 * 21 + 180 * 2), 1), "energy added up, then divided")

@@ -201,6 +201,63 @@ out.covers = [cov("Hornsdale charged 975.2 MWh from 19 to 25 December.".replace(
   cov("The average price was $61.50/MWh in November 2026.", 61.5, "average_price", lone), cov("The average price was $61.50/MWh in November 2026.", 61.5, "average_price", lone, "price in qld?")];
 const lim = (f, e, m) => b.flowInWords("power_flows", { answer: { from: "Victoria", to: "South Australia", intervals: [{ interval_ending: "06:00", flow: f, export_limit: e, import_limit: m }] } }).answer.newest_limit_in_words;
 out.limits = [lim(0, 0, 0), lim(599.5, 600, -500), lim(-500, 600, -500), lim(100, 600, -500)];
+// Every sign a limit can have: one on the far side of nought is the least the line had to carry the other way.
+out.far = [lim(-406.4, -200, -416.8), lim(-416.5, -200, -416.8), lim(-200, -200, -416.8), lim(300, 350, 120), lim(350, 350, 120), lim(120.5, 350, 120), lim(314.2, 314.2, 314.2), lim(0, 0, -200), lim(0, 97, 0), lim(-50, 0, -200)];
+{ // Today by the hour: the hour under way is left out, and the newest 5 minutes given instead.
+  const five = [["11:00", -420, -210, -420], ["11:05", -406.4, -200, -416.8], ["11:10", null, null, null]].map(([interval_ending, flow, export_limit, import_limit]) => ({ interval_ending, flow, export_limit, import_limit })), about = { interconnector: "t-v-mnsp1", from: "Tasmania", to: "Victoria", date: "2026-12-26", live_so_far: "to 11:05, as AEMO first publishes it" };
+  const link = async (n, a) => ({ structuredContent: { answer: a.detail ? { ...about, hourly_averages: [{ hour_ending: "11:00", flow: -417.5 }, { hour_ending: "12:00", flow: -406.4 }] } : { ...about, intervals: five } } });
+  out.partHour = (await b.serverTool("power_flows", { link: "Basslink", detail: "hourly" }, link)).answer;
+  out.wholeDay = (await b.serverTool("power_flows", { link: "Basslink", detail: "hourly" }, async () => ({ structuredContent: { answer: { ...about, live_so_far: false, hourly_averages: [{ hour_ending: "24:00", flow: -10 }] } } }))).answer;
+  // Batteries charging apart from pumps, where the units' readings are on hand; without them, the name says both are in it.
+  const pumped = (parts) => async (n) => ({ structuredContent: n === "day_on_the_grid" ? { answer: { intervals: [{ interval_ending: "11:05", price: 1, demand: 1000, coal: 1, charging: -2443.5 }] } } : n === "fuel_parts" && parts ? { answer: { rows: [{ region: "New South Wales", pumping: Array.from({ length: 288 }, (_, i) => (i === 132 ? 703.4 : 1)) }] } } : { error: "none" } });
+  out.used = await Promise.all([["nsw", true], ["nsw", false], ["vic", true]].map(async ([region, parts]) => Object.entries((await b.rightNow({ region }, pumped(parts), Date.parse("2026-12-26T01:08:00Z"))).answer.regions[0]).filter(([k]) => /charging|pumping/.test(k))));
+  // A state's batteries over some days: measured, in place of what AEMO's targets give.
+  const fleetAsked = [], fleet = async (n, a) => { fleetAsked.push(a); const row = (measure, more) => ({ region: "South Australia", measure, ...more }); return { structuredContent: { answer: { rows: a.weighted_by ? [row("price", a.weighted_by === "battery" ? { weighted_average: 243.8, value_dollars: 2817971 } : { weighted_average: 49.01, value_dollars: 748108 })] : [row("battery", { energy_mwh: 11558.3 }), row("battery_charging", { energy_mwh: 15265.5 })] } } }; };
+  const targets = { answer: { regions: ["South Australia"], from: "2026-12-14", to: "2026-12-20", whole_period: [{ region: "South Australia", batteries: 18, sold_mwh: 10497.8, average_price_received: 279.09, registered_mw: 1958, frequency_income: 17529 }], rows: [1, 2] } };
+  out.fleetMeasured = [(await b.measuredBattery("batteries", targets, fleet)).answer, fleetAsked, (await b.measuredBattery("batteries", targets, async () => ({ structuredContent: { error: "none" } }))) === targets];
+  // All seven lines now, and what two between the same states carry together.
+  const at = { QNI: 0, "t-v-mnsp1": [-406.4, -200, -416.8, "Tasmania", "Victoria"], "v-sa": [-530, 600, -600, "Victoria", "South Australia"], "nsw1-qld1": [-532, 400, -600, "New South Wales", "Queensland"], "n-q-mnsp1": [97, 97, -100, "New South Wales", "Queensland"], "v-s-mnsp1": [0, 0, 0, "Victoria", "South Australia"], "vic1-nsw1": [158.6, 700, -200, "Victoria", "New South Wales"], "nsw1-sa1": [350, 350, -350, "New South Wales", "South Australia"] };
+  const all = async (n, a) => { const x = at[a.link]; return { structuredContent: n === "day_on_the_grid" ? { answer: { intervals: [{ interval_ending: "11:05", price: 1, demand: 1000, coal: 1 }] } } : x ? { answer: { from: x[3], to: x[4], intervals: [{ interval_ending: a.link === "v-s-mnsp1" ? "11:00" : "11:05", flow: x[0], export_limit: x[1], import_limit: x[2] }] } } : { error: "none" } }; };
+  out.linksNow = (await b.rightNow({ region: "vic" }, all, Date.parse("2026-12-26T01:08:00Z"))).answer;
+}
+{ // The trading day isn't today; figures and dates the tools have in another form; and what still doesn't pass.
+  const n26 = b.nemNow(Date.parse("2026-12-26T01:03:00Z")), tell = (text, figures, data, q = "how is it going?") => b.checkReply({ text, figures: figures.map(([shown, value, field]) => ({ shown, value, field })) }, data, q, n26);
+  const day = [{ answer: { trading_day: "2026-12-26", from: "2026-12-26T04:00", to: "2026-12-26T11:00", regions: [{ region: "Victoria", average_price: -10.64, highest_price: 88.55, highest_at: "2026-12-26T06:00" }, { region: "Queensland", average_price: 12.5, highest_price: 95.02, highest_at: "2026-12-27T02:25" }] } }], avg = [["-$10.64", -10.64, "average_price"]], top = [["$88.55", 88.55, "highest_price"]], late = [["$95.02", 95.02, "highest_price"]];
+  out.from4 = [tell("Victoria's average so far today is -$10.64/MWh, and may reach $0 by 4 am.", avg, day), tell("Victoria's highest price today was $88.55/MWh at 6 am.", top, day), tell("The gap so far is $23.14/MWh.", [["$23.14", 23.14, "result"]], [...day, { calculated: { what: "gap", numbers: [12.5, -10.64], result: 23.14 } }]),
+    tell("Victoria's average since 4 am is -$10.64/MWh.", avg, day), tell("Victoria averaged -$10.64/MWh in the trading day so far.", avg, day), tell("Victoria's price was $88.55/MWh at 6 am.", top, day), tell("Queensland's highest was $95.02/MWh at 2:25 am.", late, day), tell("Victoria averages -$10.64/MWh so far today.", avg, [...day, { answer: { region: "Victoria", average_price: -10.64 } }])];
+  const link = [{ answer: { intervals: [{ interval_ending: "11:05", flow: -406.4, export_limit: -200, import_limit: -416.8 }] } }];
+  out.farLimit = [tell("Basslink's limit towards Victoria is 200 MW.", [["200 MW", 200, "export_limit"]], link), tell("Basslink had to carry at least 200 MW into Tasmania.", [["200 MW", 200, "export_limit"]], link), tell("Basslink's limit into Tasmania is 416.8 MW.", [["416.8 MW", 416.8, "import_limit"]], link)];
+  const shut = [{ answer: { columns: ["station", "mw", "closure_year"], rows: [["Bayswater", 2715, 2033], ["Mt Piper 2", 1400, 2040]] } }];
+  out.years = [tell("Bayswater is due to close in 2033 and Mt Piper in 2040.", [], shut), tell("Bayswater is due to close in 2034.", [], shut), tell("Bayswater is due to close in 2715.", [], shut)];
+  const cond = [{ answer: { counted_only_days_when: ["the day's total output of ER04 below 1"], rows: [{ station: "Eraring", days: 52 }] } }], days = [["52", 52, "days"]];
+  out.levels = [tell("Eraring's unit 4 made under 1 MW on 52 days.".replace("unit 4", "last unit"), days, cond), tell("Eraring's last unit made over 1 MW on 52 days.", days, cond), tell("Eraring's last unit made under 10 MW on 52 days.", days, cond)];
+  const codes = [{ answer: { units: ["TARONG#1"], average_mw: 140.2 } }], mw = [["140 MW", 140.2, "average_mw"]];
+  out.codes = [tell("Tarong #1 is at 140 MW.", mw, codes), tell("TARONG#1 is at 140 MW.", mw, codes), tell("Tarong #2 is at 140 MW.", mw, codes), tell("Tarong is at 140 MW #auspol.", mw, codes)];
+  const list = [{ answer: { first_interval_ending: "19:05", days: [{ date: "2026-12-25", region: "Victoria", prices: [-0.56, 0, -9.5, 0.01] }] } }], cheap = [["$0", 0, "prices"]], low = [["-$9.50", -9.5, "prices"]];
+  const winter = [{ answer: { first_interval_ending: "19:05", days: [{ date: "2026-07-25", region: "Victoria", prices: [-0.56, 0, -9.5, 0.01] }] } }];
+  out.times = [tell("Victoria's price was $0/MWh at 7:10 pm.", cheap, list), tell("Victoria's price was $0/MWh at 8:10 pm Melbourne time (7:10 pm NEM time).", cheap, list), tell("Victoria's low was -$9.50/MWh at 19:15.", low, list),
+    tell("Victoria's low was -$9.50/MWh at 19:10.", low, list), tell("Victoria's price was $0/MWh at 8:10 pm.", cheap, list), tell("Victoria's price was $0/MWh at 9:10 pm Melbourne time.", cheap, list), tell("Victoria's price was $0/MWh at 8:10 pm Melbourne time.", cheap, winter)];
+  const priced = b.timedPrices("prices", { answer: JSON.parse(JSON.stringify(list[0].answer)), definitions: { prices: "a list" } });
+  out.timed = [priced.answer.days[0], priced.definitions.prices, b.timedPrices("prices", { answer: { first_interval_ending: "00:05", days: [{ date: "2026-12-26", region: "Victoria", prices: Array.from({ length: 400 }, (_, i) => i % 288) }] } }).answer.days[0].prices.length];
+  // A share the data gives as a number of times; cents a kWh from dollars a MWh; a notice's own figure; and the hour the clocks change.
+  const calm = [{ answer: { counted_only_when: ["wind below 0.15 times wind capacity"], rows: [{ region: "the NEM", separate_runs: 127 }] } }], runs = [["127", 127, "separate_runs"]], dear = [{ answer: { rows: [{ region: "Queensland", average_price: 104.72, energy_mwh: 104.72 }] } }], paid = [["$104.72", 104.72, "average_price"]];
+  const note = [{ answer: { notices: [{ id: 1, text: "Unit: YARANSF1 Duration: 0750 to 0905 hrs Amount: 81 MW" }], stops: 3 } }], jump = [{ answer: { from: "2026-10-04", rows: [{ region: "New South Wales", at: "2026-10-04 02:30", price: 96.99 }] } }], cold = [["$96.99", 96.99, "price"]];
+  out.forms2 = { share: [tell("The NEM's wind fell below 15% of capacity in 127 spells.", runs, calm), tell("The NEM's wind fell below 20% of capacity in 127 spells.", runs, calm), tell("The NEM's wind was above 15% of capacity in 127 spells.", runs, calm)],
+    cents: [tell("Queensland averaged $104.72/MWh, about 10.5c/kWh.", paid, [{ answer: { rows: [{ region: "Queensland", average_price: 104.72 }] } }]), tell("Queensland averaged $104.72/MWh, about 10.5 cents a kWh.", paid, dear.map(() => ({ answer: { rows: [{ region: "Queensland", average_price: 104.72 }] } }))), tell("Queensland averaged $104.72/MWh, about 105c/kWh.", paid, dear), tell("Queensland averaged $104.72/kWh.", paid, dear)],
+    notice: [tell("A solar farm was off its targets (81 MW).", [["81 MW", 81, "text"]], note), tell("A solar farm was off its targets (81 MW).", [], note), tell("A solar farm was off its targets (82 MW).", [["82 MW", 82, "text"]], note), tell("A solar farm was off its targets (905 MW).", [["905 MW", 905, "text"]], note)],
+    clocks: [tell("New South Wales was $96.99/MWh at 2:30 am NEM time: Sydney's clocks went from 2 am to 3 am.", cold, jump), tell("New South Wales was $96.99/MWh at 3 am.", cold, jump)] };
+  out.placed = ["The table is drawn above.", "The chart above shows it.", "It went above $300, as the table below shows.", "Prices were above and demand below average.", "The table is attached."].map(b.placed);
+  { // A picture asked for and not drawn: told once, and only once.
+    const go = async (post, steps) => { let n = 0; const told = []; const r = await b.answerQuestion(post, { now, tools, model: "anthropic/claude-haiku-5.5", ai: async (m, offered) => { if (offered[0].function.name === "verdict") return yes; told.push(m.at(-1).content); return steps[Math.min(n++, steps.length - 1)]; }, call: async () => ({ structuredContent: { answer: DATA[0].answer } }) }); return [r.ok, told.filter((x) => /none was drawn/.test(x)).length]; };
+    out.undrawn = [await go("table of qld prices yesterday?", [get, right]), await go("qld price yesterday?", [get, right]), await go("chart of qld prices?", [say("draw_chart", { what: "price", regions: ["nem"] }), get, right]), await go("any new coal on the table in qld yesterday?", [get, right])]; }
+  // Local time: the same clock times put to a tool that takes NEM time.
+  const ask = "How much of tonight's NSW evening peak, 6 to 8 pm local, was met by batteries?", args = { measure: "battery", region: "nsw", from: "2026-12-25", hours: "18:00-20:00" };
+  out.local = [b.localNote(ask, args, n26), b.localNote(ask, { ...args, hours: "17:00-19:00" }, n26), b.localNote(ask, { ...args, from: "2026-07-25" }, n26), b.localNote(ask, { ...args, region: "qld" }, n26), b.localNote(ask.replace(" local", ""), args, n26), b.localNote("SA price on 25 July at 5pm Adelaide time?", { region: "sa", from: "2026-07-25", start: "17:00", end: "17:05" }, n26), b.localNote("Did the local council outage at 6 pm move prices?", { region: "nsw", start: "18:00" }, n26)];
+  out.clocks = [b.clocksIn("6 to 8 pm local"), b.clocksIn("8:10 last night"), b.clocksIn("11am-2pm")];
+  out.summer = ["2026-10-03", "2026-10-04", "2026-04-04", "2026-04-05", "2026-01-01", "2026-07-01"].map(b.summerTime);
+  const told = []; await b.answerQuestion(ask, { now: Date.parse("2026-12-26T01:03:00Z"), tools, model: "anthropic/claude-haiku-5.5", ai: async (m) => { told.push(m.at(-1).content); return told.length > 1 ? reply("", [], "stop") : say("interval_stats", args); }, call: async () => ({ structuredContent: { answer: { rows: [] } } }) });
+  out.localTold = told;
+}
 const nowRows = { "05:55": 21, "06:00": 12 }, nowCall = async (n, a) => ({ structuredContent: a.date === "2026-12-26" ? { answer: { intervals: Object.entries(nowRows).map(([k, v]) => ({ interval_ending: k, price: v, demand: 1000, net_imports: -5, coal: 1, charging: -3, rooftop: k === "05:55" ? 90 : null })) } } : { error: "none" } });
 out.rightNow = (await b.rightNow({ region: "sa" }, nowCall, Date.parse("2026-12-25T20:02:00Z"))).answer.regions;
 // What a tool said it doesn't have: its dates may be given, and the second reading is told.
@@ -279,11 +336,83 @@ class Bot(unittest.TestCase):
         self.assertEqual((live["regions"][0]["emissions_intensity"], live["the_nem"]["emissions_intensity"]), (0.45, 0.45), "450 tonnes over 450 MW of coal sent out and 550 of wind; a battery makes none")
         self.assertEqual((none["emissions_intensity_is"], "emissions_intensity" in none["regions"][0]), ("not on hand just now", False))
         self.assertEqual(self.out["refused"], [[], True, True, False])
-        self.assertEqual([w[:32] for w in self.out["limits"]], ["AEMO's limits were zero both way", "at its limit towards South Austr", "at its limit towards Victoria", "not at a limit: it could carry u"])
+        self.assertEqual([w[:32] for w in self.out["limits"]], ["AEMO's limits were zero both way", "at its limit towards South Austr", "at its limit towards Victoria, 5", "not at a limit: it could carry u"])
+
+    def test_a_limit_on_the_far_side_of_nought(self):
+        """from Victoria to South Australia is above zero; the first limit is the most that way, the second the most the other way."""
+        need = "it had to carry at least 200 MW towards Victoria and could carry up to 416.8 MW that way, so it could send nothing towards South Australia"
+        other = "it had to carry at least 120 MW towards South Australia and could carry up to 350 MW that way, so it could send nothing towards Victoria"
+        self.assertEqual(self.out["far"], [f"not at a limit: {need}", f"at its limit towards Victoria, 416.8 MW ({need})", f"at the least it had to carry towards Victoria, 200 MW ({need})",
+            f"not at a limit: {other}", f"at its limit towards South Australia, 350 MW ({other})", f"at the least it had to carry towards South Australia, 120 MW ({other})",
+            "held at 314.2 MW towards South Australia: AEMO's limits left no room either way", "carrying nothing: it could carry nothing towards South Australia, or up to 200 MW towards Victoria",
+            "carrying nothing: it could carry up to 97 MW towards South Australia, or nothing towards Victoria", "not at a limit: it could carry nothing towards South Australia, or up to 200 MW towards Victoria"])
+        wrong, *right = self.out["farLimit"]
+        self.assertIn("the least the line had to carry the other way", wrong[0])
+        self.assertEqual(right, [[], []])
+
+    def test_an_hour_that_isnt_over_is_left_out(self):
+        a = self.out["partHour"]
+        self.assertEqual(([x["hour_ending"] for x in a["hourly_averages"]], a["newest_in_words"], a["newest_5_minutes"]["interval_ending"]), (["11:00"], "406.4 MW from Victoria to Tasmania, at 11:05", "11:05"))
+        self.assertTrue(a["newest_limit_in_words"].startswith("not at a limit: it had to carry at least 200 MW towards Tasmania"))
+        self.assertEqual(self.out["wholeDay"]["newest_in_words"], "10 MW from Victoria to Tasmania, on average in the hour ending 24:00")
+
+    def test_every_interconnector_now(self):
+        a = self.out["linksNow"]
+        by = {x["name"]: x for x in a["interconnectors"]}
+        self.assertEqual((len(by), a["interconnectors_as_of"]), (7, "2026-12-26 11:05"))
+        self.assertEqual(by["Basslink"], {"name": "Basslink", "from": "Victoria", "to": "Tasmania", "mw": 406.4, "limit_mw": 416.8, "at_its_limit": False, "had_to_carry_at_least_mw": 200})
+        self.assertEqual(by["EnergyConnect"], {"name": "EnergyConnect", "from": "New South Wales", "to": "South Australia", "mw": 350, "limit_mw": 350, "at_its_limit": True})
+        self.assertEqual((by["Murraylink"]["mw"], by["Murraylink"]["as_of"], "neither maxed out" in by["Murraylink"]["limits"]), (0, "2026-12-26 11:00", True))
+        self.assertEqual(a["both_lines_between_the_same_two_states"], [{"lines": "QNI and Terranora (Directlink)", "from": "Queensland", "to": "New South Wales", "mw": 435}, {"lines": "Heywood and Murraylink", "from": "South Australia", "to": "Victoria", "mw": 530}])
+        self.assertLess(len(json.dumps({k: v for k, v in a.items() if "lines" in k or "inter" in k or "limits" in k})), 1700)
+
+    def test_a_trading_days_figure_isnt_todays(self):
+        *wrong, a, c, d, e, f = self.out["from4"]
+        for w in wrong:
+            self.assertIn("counts from 4 am", " ".join(w))
+        self.assertEqual([a, c, d, e, f], [[]] * 5, "said to be since 4 am or the trading day's, given with its own time, or the same by the clock")
+        self.assertIn("since 4 am", self.out["day"]["answer"]["say_with_these_figures"])
+
+    def test_right_figures_in_another_form_pass_and_wrong_ones_dont(self):
+        for name, good in (("years", 1), ("levels", 1), ("codes", 2), ("times", 3)):
+            self.assertEqual([not x for x in self.out[name]], [i < good for i in range(len(self.out[name]))], (name, self.out[name]))
+
+    def test_figures_the_code_can_work_out_pass(self):
+        for name, good in (("share", 1), ("cents", 2), ("notice", 2), ("clocks", 1)):
+            got = self.out["forms2"][name]
+            self.assertEqual([not x for x in got], [i < good for i in range(len(got))], (name, got))
+
+    def test_batteries_charging_is_apart_from_pumps(self):
+        self.assertEqual(self.out["used"], [[["batteries_charging_mw", 1740.1], ["pumped_hydro_pumping_mw", 703.4]], [["batteries_charging_and_pumped_hydro_pumping_mw", 2443.5]], [["batteries_charging_mw", 2443.5]]])
+
+    def test_a_states_batteries_are_measured(self):
+        a, asked, same = self.out["fleetMeasured"]
+        self.assertEqual(a["measured"], [{"region": "South Australia", "batteries": 18, "registered_mw": 1958, "sold_mwh": 11558.3, "average_price_received": 243.8, "bought_mwh": 15265.5, "average_price_paid": 49.01, "net_revenue": 2069863, "frequency_income": 17529}])
+        self.assertEqual(({x["region"] for x in asked}, "rows" in a, same), ({"South Australia"}, False, True), "and AEMO's targets where nothing measured is on hand")
+
+    def test_a_picture_asked_for_is_drawn_and_attached(self):
+        self.assertEqual(self.out["undrawn"], [[True, 1], [True, 0], [True, 0], [True, 0]])
+        self.assertEqual(self.out["placed"], ["The table is attached.", "The attached chart shows it.", "It went above $300, as the attached table shows.", "Prices were above and demand below average.", "The table is attached."])
+
+    def test_each_price_has_its_time(self):
+        day, said, many = self.out["timed"]
+        self.assertEqual(day["prices"], {"19:05": -0.56, "19:10": 0, "19:15": -9.5, "19:20": 0.01})
+        self.assertEqual((day["highest"], day["highest_at"], day["lowest"], day["lowest_at"], day["average"]), (0.01, "2026-12-25 19:20", -9.5, "2026-12-25 19:15", -2.51))
+        self.assertEqual(("by the time" in said, many), (True, 400), "a longer list stays a list")
+
+    def test_local_time_asked_as_nem_time(self):
+        note, right, winter, qld, plain, sa, council = self.out["local"]
+        self.assertIn("18:00 there is 17:00 NEM time, 20:00 there is 19:00 NEM time", note)
+        self.assertEqual((right, winter, qld, plain, council), (None,) * 5)
+        self.assertIn("half an hour behind NEM time: 17:00 there is 17:30 NEM time", sa)
+        self.assertEqual(self.out["clocks"], [["18:00", "20:00"], ["08:10", "20:10"], ["11:00", "14:00"]])
+        self.assertEqual(self.out["summer"], [False, True, True, False, True, False])
+        self.assertIn("clocks in NSW, the ACT, Victoria and Tasmania are an hour ahead of it (6 pm there is 17:00)", self.out["localTold"][0])
+        self.assertIn("check_the_hours", self.out["localTold"][1])
 
     def test_right_now(self):
         r = self.out["rightNow"][0]
-        self.assertEqual((r["region"], r["interval_ending"], r["price"], r["charging_mw"], r["rooftop_solar_mw"], r["rooftop_solar_as_of"]), ("South Australia", "2026-12-26 06:00", 12, 3, 90, "2026-12-26 05:55"))
+        self.assertEqual((r["region"], r["interval_ending"], r["price"], r["batteries_charging_mw"], r["rooftop_solar_mw"], r["rooftop_solar_as_of"]), ("South Australia", "2026-12-26 06:00", 12, 3, 90, "2026-12-26 05:55"))
 
     def test_objections_that_hold_together(self):
         self.assertEqual(self.out["objections"], [True, False, False, False, True])
