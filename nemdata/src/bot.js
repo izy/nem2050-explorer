@@ -742,20 +742,24 @@ const json = (status, body, extra = {}) => new Response(JSON.stringify(body), { 
   "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex", ...extra } });
 
 // Its spending counts under the same monthly cap as Make a chart's, and it stops short of it, so it can't use that up.
+const LONGEST_READ = 600000;
 export const TRY_LIMITS = { cap: 14, perAddress: Infinity, overall: Infinity };
 
 export async function serveBotTry(request, env, ctx, now = Date.now()) {
   if (!isDev(env) || !request.headers.get("X-Nemdata-Test")) return new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   if (request.method !== "POST") return json(405, { error: "POST only" }, { Allow: "POST" });
   const body = await request.text();
-  if (body.length > LONGEST_MARK) return json(413, { error: "Too large" });
+  if (body.length > LONGEST_READ) return json(413, { error: "Too large" });
   let asked;
   try { asked = JSON.parse(body); } catch { return json(400, { error: "Not JSON" }); }
+  const reads = !!asked && !!asked.read && typeof asked.read === "object" && now < Date.parse("2026-12-26T03:30:00Z");   // only the second reading, of a reply and the answers it rests on
+  if (!reads && body.length > LONGEST_MARK) return json(413, { error: "Too large" });
   const model = asked && asked.model ? asked.model : BOT_MODEL, reader = asked && asked.reader ? asked.reader : READER_MODEL;
   const marking = !!asked && !!asked.mark && typeof asked.mark === "object";
   if (marking && !MARKERS.includes(model)) return json(400, { error: "A marker on the list" });
-  if (!marking && body.length > 4096) return json(413, { error: "Too large" });
-  if (!asked || (!marking && typeof asked.question !== "string") || !BOT_MODELS[model] || !BOT_MODELS[reader]) return json(400, { error: "A question, and a model on the list" });
+  if (!marking && !reads && body.length > 4096) return json(413, { error: "Too large" });
+  if (reads && (typeof asked.read.question !== "string" || typeof asked.read.reply !== "string" || !Array.isArray(asked.read.results))) return json(400, { error: "A question, a reply and results" });
+  if (!asked || (!marking && !reads && typeof asked.question !== "string") || !BOT_MODELS[model] || !BOT_MODELS[reader]) return json(400, { error: "A question, and a model on the list" });
   if (!env.AI) return json(503, { error: "No AI here" });
   const started = Date.now();
   const ai = async (messages, tools, using) => {
@@ -767,6 +771,14 @@ export async function serveBotTry(request, env, ctx, now = Date.now()) {
     return out;
   };
   try {
+    if (reads) {
+      const { question, reply, results, at, report, lacking, refusals, rules, form } = asked.read;
+      const messages = readerMessages(question, reply, results, nemNow(Number(at) || now), !!report, lacking ? toolLines(botTools()) : "", Array.isArray(refusals) ? refusals : []);
+      if (typeof rules === "string") messages[0].content = rules;   // other wording, to compare
+      const out = await ai(messages, [form && typeof form === "object" ? { type: "function", function: { ...VERDICT.function, parameters: form } } : VERDICT], reader);
+      const v = readModel(out).calls.find((x) => x.name === "verdict");
+      return json(200, { reader, verdict: v ? v.args : null, usd: usd({ model: reader, ...readUsage(out) }), ms: Date.now() - started });
+    }
     if (marking) {
       const usage = [];
       const m = await markReply(asked.mark, { model, tools: toolLines(botTools()), ask: async (messages, tools, using) => { const out = await ai(messages, tools, using); usage.push({ model: using, ...readUsage(out) }); return readModel(out); } });
