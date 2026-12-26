@@ -18,10 +18,11 @@ export const round = (v, n = 2) => Math.round(v * 10 ** n) / 10 ** n;
 
 export const CHART_TOOL = { type: "function", function: { name: "draw_chart",
   description: "Draw a chart, which is attached to your reply as a picture. Use it when the post asks for a chart, graph or plot, or to be shown something over time. It draws generation (stacked by fuel, with rooftop solar, and batteries charging and pumped hydro pumping below zero, each by itself, for one region or the NEM), price or demand (a line for each region), or price_and_demand, one above the other. "
-    + "Up to two days is drawn every 5 minutes; up to two months, by day; longer, by month. Its answer gives the main figures on it. Then call send_reply with one short sentence to go with the picture: don't list what it shows. For anything else (shares, one fuel, a power station, hours below zero, an average day, only some hours) use chart_stats; so too for batteries alone, charging and discharging: measure \"battery, battery_charging\", with group_by each_hour for a day or two.",
+    + "Up to two days is drawn every 5 minutes; up to two months, by day; longer, by month. Its answer gives the main figures on it. Then call send_reply with one short sentence to go with the picture: don't list what it shows. For anything else (by week, shares, one fuel, a power station, hours below zero, an average day, only some hours) use chart_stats; so too for batteries alone, charging and discharging: measure \"battery, battery_charging\", with group_by each_hour for a day or two.",
   parameters: { type: "object", required: ["what", "regions"], properties: {
     what: { type: "string", enum: ["generation", "price", "demand", "price_and_demand", "bid_stack"], description: "bid_stack: what was on offer at one moment, by price and fuel, in one state: give the day in from, and at." },
     regions: { type: "array", items: { type: "string", enum: Object.keys(REGIONS) }, description: "One for generation; one to five for the others. nem is all five added up (not for price)." },
+    imports: { type: "boolean", description: "For one state's generation: true when the post asks where its power came from, or for its consumption or supply by source. Adds what it bought from other states on top, and what it sent them below zero." },
     period: { type: "string", enum: ["trading_day", "today", "last_24_hours", "dates"], description: "trading_day: the market day so far, from 4 am. today: from midnight. dates: use from and to." },
     from: { type: "string", description: "First day, YYYY-MM-DD, when period is dates." },
     to: { type: "string", description: "Last day, YYYY-MM-DD, when period is dates." },
@@ -214,6 +215,8 @@ function inParts(list, per, whole, states) {
     about: whole ? `Below zero the picture shows batteries charging${pumps ? " and pumped hydro pumping, each by itself in its own colour" : ""}. In the totals coal is black and brown together${pumps ? " and hydro has pumped hydro's output in it; the picture has them apart. Pumped hydro is Shoalhaven, Wivenhoe and Kidston; Tumut 3 can pump too, but its output is counted with other hydro" : ""}.`
       : "Coal is black and brown coal together; hydro has pumped hydro's output in it; charging, below zero, is batteries charging and pumped hydro pumping together, in the picture too." };
 }
+// What a state bought from the others less what it sent them, over the whole picture.
+const netOf = (list, per) => ({ net_imports_mwh: Math.round(list.reduce((s, b) => s + b.imports - b.exports, 0) / per), about_imports: "Imports less exports over the interconnectors, each one of the picture's times by itself. Which fuels made the power that came in isn't known: a reply doesn't say." });
 // The totals by fuel: what batteries and pumps used apart where the picture has them so, else together as charging.
 const totals = (mwh, used) => { if (!used) return mwh; const { charging, ...made } = mwh; return { ...made, ...used }; };
 
@@ -250,7 +253,8 @@ export async function drawChart(args, call, now) {
   else if (period === "trading_day") { trading = true; start = today + 4 * 3600e3; if (nem < start + 6 * 60e3) start -= DAY; end = start + DAY; }
   else { start = today; end = today + DAY; }
   const place = regions.length === 1 ? REGIONS[regions[0]].replace("the NEM", "The NEM") : regions.length === 5 && !regions.includes("nem") ? "All five regions" : regions.map((r) => r.toUpperCase().replace("TAS", "Tas").replace("VIC", "Vic").replace("QLD", "Qld")).join(", ");
-  const name = { generation: "generation by fuel", price: "wholesale price", demand: "demand", price_and_demand: "price and demand" }[what], title = `${place}: ${name}`;
+  const net = what === "generation" && args.imports === true && regions[0] !== "nem";
+  const name = { generation: net ? "generation by fuel, and imports" : "generation by fuel", price: "wholesale price", demand: "demand", price_and_demand: "price and demand" }[what], title = `${place}: ${name}`;
   try {
     if (end - start <= 2 * DAY) {
       const stop = Math.min(end, nem), got = {};
@@ -265,12 +269,13 @@ export async function drawChart(args, call, now) {
       if (cut && end > nem && period !== "last_24_hours") end = Math.min(end, Math.max(start + 6 * 3600e3, Math.ceil(last / 3600e3) * 3600e3));   // a day so far ends at the next hour, not in a blank
       const when = (t) => clock(Math.round(((t % DAY) + DAY) % DAY / 60e3)), one = iso(start) === iso(last - 1), both = `${when(start)}${one ? "" : `, ${words(iso(start))},`} to ${when(last)}`;
       const said = trading ? `Market day of ${words(iso(start))}, ${when(start)} to ${when(last)}${cut ? " so far" : ""}` : one ? `${words(iso(start))}, ${last - start >= DAY ? "midnight to midnight" : both.replace("12 am", "midnight")}${cut && period !== "last_24_hours" ? " so far" : ""}` : (last - start) % DAY === 0 && start % DAY === 0 ? `${words(iso(start))} to ${words(iso(last - 1))}` : `${both}, ${words(iso(last - 1))}`;
+      const stamp = (t) => new Date(t).toISOString().slice(0, 16).replace("T", " "), ran5 = { from: stamp(start), to: stamp(last) };
       if (what === "generation") {
         // Each state's figures at each time, then all of them together: a time without every state's output is left out.
         const states = regions[0] === "nem" ? FIVE : regions, parts = await partsOf(call, states, iso(start), dayOf(stop), "5min");
         const pts = got[regions[0]].map((p) => ({ t: p.t, each: p.each || [p] })).filter((p) => p.each.every(ran)).map(({ t, each }) => {
           const at = Math.round((t - ms(dayOf(t))) / 3e5) - 1, q = states.map((r) => { const x = parts.get(`${REGION_SAID[r]}|${dayOf(t)}`); return x ? Object.fromEntries(Object.entries(x).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, v[at]])) : null; });
-          return { t, ...Object.fromEntries(FUELS.map((k) => [k, k === "rooftop" ? sumOf(each, k) : each.reduce((s, x) => s + (x[k] || 0), 0)])), charging: each.reduce((s, x) => s + (x.charging || 0), 0), forecast: sumOf(each.map((x, i) => ({ mw: x.rooftop ?? (q[i] || {}).rooftop_forecast })), "mw"), split: states.every((r, i) => !hasPumps(r) || q[i]), bands: sumBands(each.map((x, i) => bandsOf(states[i], x, q[i]))) };
+          return { t, ...Object.fromEntries(FUELS.map((k) => [k, k === "rooftop" ? sumOf(each, k) : each.reduce((s, x) => s + (x[k] || 0), 0)])), charging: each.reduce((s, x) => s + (x.charging || 0), 0), forecast: sumOf(each.map((x, i) => ({ mw: x.rooftop ?? (q[i] || {}).rooftop_forecast })), "mw"), split: states.every((r, i) => !hasPumps(r) || q[i]), bands: sumBands(each.map((x, i) => bandsOf(states[i], net ? { ...x, net: x.net_imports } : x, q[i]))) };
         });
         if (!pts.length) return { error: "No output by fuel on hand for that time." };
         // AEMO's estimate of rooftop solar is half an hour or more behind the rest. From its end, today's picture has AEMO's forecast of it where
@@ -285,13 +290,13 @@ export async function drawChart(args, call, now) {
         const roof = guessed ? "" : !lastRoof ? `no rooftop solar estimate${cut ? " yet" : ""}` : lastRoof.t < last ? `rooftop solar to ${when(lastRoof.t)}` : "", from = lastRoof ? ` from ${when(lastRoof.t)}` : "";
         const peak = pts.reduce((m, p) => { const v = FUELS.reduce((s, k) => s + made(p, k), 0); return v > m.v ? { v, t: p.t } : m; }, { v: 0 });
         const svg = areas(pts, start, end, { title, sub: `${said}. NEM time, every 5 minutes${roof ? `; ${roof}` : ""}${tumut(states, used)}` }, { ...(whole ? {} : TOGETHER), ...(guessed ? { rooftop: `Rooftop solar (${lastRoof ? "includes " : ""}AEMO's forecast${from})` } : {}) });
-        return { chart: { svg, alt: `${title}. ${said}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}. ${said}`, energy_mwh: totals(mwh, used), ...of, most_generation: { mw: Math.round(peak.v), at: new Date(peak.t).toISOString().slice(0, 16) }, ...(roof ? { rooftop_solar: roof } : {}), ...(guessed ? { rooftop_solar: `${lastRoof ? `AEMO's estimate to ${when(lastRoof.t)}; the picture goes on with` : "no estimate yet; the picture has"} AEMO's forecast, as its key says. The figures here have it too: a reply that gives rooftop solar's says "including AEMO's forecast${from}"` } : {}) } };
+        return { chart: { svg, alt: `${title}. ${said}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}. ${said}`, ...ran5, energy_mwh: totals(mwh, used), ...of, ...(net ? netOf(counted.map((p) => p.bands), 12) : {}), most_generation: { mw: Math.round(peak.v), at: new Date(peak.t).toISOString().slice(0, 16) }, ...(roof ? { rooftop_solar: roof } : {}), ...(guessed ? { rooftop_solar: `${lastRoof ? `AEMO's estimate to ${when(lastRoof.t)}; the picture goes on with` : "no estimate yet; the picture has"} AEMO's forecast, as its key says. The figures here have it too: a reply that gives rooftop solar's says "including AEMO's forecast${from}"` } : {}) } };
       }
       const x = (t) => BOX.l + ((t - start) / (end - start)) * (W - BOX.l - BOX.r), k = what;
       const setOf = (f) => regions.map((r) => ({ name: REGIONS[r].replace("the NEM", "The NEM"), colour: LINES[r], points: got[r].flatMap((p, i) => [...(i && p.t - got[r][i - 1].t > 3e5 ? [{ at: p.t - 3e5, v: null }] : []), { at: p.t, v: p[f] }]) }));
       const info = { title, sub: `${said}. NEM time, every 5 minutes` }, svg = two ? priceOverDemand([setOf("price"), setOf("demand")], info, times(start, end, x), x) : lines(setOf(k), info, times(start, end, x), x, k === "price");
       const of = (two ? ["price", "demand"] : [k]).flatMap((f) => regions.map((r) => { const l = got[r].filter((p) => typeof p[f] === "number"), hi = l.reduce((m, p) => (p[f] > m[f] ? p : m)), lo = l.reduce((m, p) => (p[f] < m[f] ? p : m)), at = (p) => new Date(p.t).toISOString().slice(0, 16); return { region: REGIONS[r], ...(two ? { measure: f } : {}), average: round(l.reduce((s, p) => s + p[f], 0) / l.length), highest: hi[f], highest_at: at(hi), lowest: lo[f], lowest_at: at(lo), latest: l[l.length - 1][f] }; }));
-      return { chart: { svg, alt: `${title}. ${said}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}. ${said}`, regions: of } };
+      return { chart: { svg, alt: `${title}. ${said}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}. ${said}`, ...ran5, regions: of } };
     }
     const monthly = end - start > 62 * DAY, detail = monthly ? "monthly" : "daily", from = iso(start), to = iso(Math.min(end - DAY, today - DAY));
     const get = async (tool) => (await coarse(call, tool, { from, to, detail, region: regions.includes("nem") ? "all" : regions.join(",") })).rows;
@@ -302,18 +307,18 @@ export async function drawChart(args, call, now) {
     if (what === "generation") {
       const states = regions[0] === "nem" ? FIVE : regions, at = new Map(rows.map((x) => [`${x.region}|${x.period}`, x])), parts = await partsOf(call, states, from, to, detail);
       const list = keys.map((key) => {
-        const each = states.map((r) => { const x = at.get(`${REGION_SAID[r]}|${key}`); return { ...((x && x.energy_mwh) || {}), charging: x && x.charging_mwh }; }), q = states.map((r) => parts.get(`${REGION_SAID[r]}|${key}`) || null), x = at.get(`${wanted[0]}|${key}`);
+        const each = states.map((r) => { const x = at.get(`${REGION_SAID[r]}|${key}`); return { ...((x && x.energy_mwh) || {}), charging: x && x.charging_mwh, ...(net ? { net: x && x.net_imports_mwh } : {}) }; }), q = states.map((r) => parts.get(`${REGION_SAID[r]}|${key}`) || null), x = at.get(`${wanted[0]}|${key}`);
         return { key, v: { ...x.energy_mwh, charging: x.charging_mwh }, split: states.every((r, i) => !hasPumps(r) || q[i]), bands: sumBands(each.map((e, i) => bandsOf(states[i], e, q[i]))) };
       });
       const noRoof = list.filter((r) => r.v.rooftop == null).length, note = noRoof === list.length ? ". No rooftop solar estimate for these dates" : noRoof ? ". Rooftop solar only where AEMO has an estimate" : "", whole = list.every((r) => r.split), { used, ...of } = inParts(list.map((r) => r.bands), 1, whole, states);
-      const one = (r) => { const x = inParts([r.bands], 1, whole, states); return { period: r.key, energy_mwh: totals(r.v, x.used), of_which_mwh: x.of_which_mwh }; };
-      return { chart: { svg: bars(list, { title, sub: `${said}${note}${tumut(states, used)}` }, whole ? {} : TOGETHER), alt: `${title}. ${said}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}. ${said}${note}`, first: one(list[0]), last: one(list[list.length - 1]), energy_mwh_in_all: totals(Object.fromEntries([...FUELS, "charging"].map((k) => [k, Math.round(list.reduce((s, r) => s + (r.v[k] || 0), 0))])), used), ...of } };
+      const one = (r) => { const x = inParts([r.bands], 1, whole, states); return { period: r.key, energy_mwh: totals(r.v, x.used), of_which_mwh: x.of_which_mwh, ...(net ? { net_imports_mwh: Math.round(r.bands.imports - r.bands.exports) } : {}) }; };
+      return { chart: { svg: bars(list, { title, sub: `${said}${note}${tumut(states, used)}` }, whole ? {} : TOGETHER), alt: `${title}. ${said}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}. ${said}${note}`, from, to, first: one(list[0]), last: one(list[list.length - 1]), energy_mwh_in_all: totals(Object.fromEntries([...FUELS, "charging"].map((k) => [k, Math.round(list.reduce((s, r) => s + (r.v[k] || 0), 0))])), used), ...of, ...(net ? netOf(list.map((r) => r.bands), 1) : {}) } };
     }
     const x = (i) => BOX.l + (keys.length === 1 ? 0.5 : i / (keys.length - 1)) * (W - BOX.l - BOX.r - 24) + 12, under = labels(keys.map((key) => ({ key })), x);
     const seriesOf = (list, k) => regions.map((r) => { const at = new Map(list.filter((q) => q.region === REGIONS[r]).map((q) => [q.period, q[k] ?? (k !== "average" && q.demand_mwh ? round(q.demand_mwh / ((q.days || 1) * 24), 1) : undefined)])); return { r, name: REGIONS[r].replace("the NEM", "The NEM"), colour: LINES[r], points: keys.map((key, i) => ({ at: i, key, v: at.get(key) })) }; });
     const price = what === "price" || two, series = seriesOf(rows, price ? "average" : "demand_average_mw"), second = two ? seriesOf(more, "demand_average_mw") : [];
     const svg = two ? priceOverDemand([series, second], { title: `${place}: average price and demand`, sub: said }, under, x) : lines(series, { title: price ? `${place}: average wholesale price` : `${place}: average demand`, sub: said }, under, x, price);
     const sum = (s, measure) => { const l = s.points.filter((p) => typeof p.v === "number"), hi = l.reduce((m, p) => (p.v > m.v ? p : m)), lo = l.reduce((m, p) => (p.v < m.v ? p : m)); return { region: REGIONS[s.r], ...(measure ? { measure } : {}), first: l[0].v, last: l[l.length - 1].v, highest: hi.v, highest_period: hi.key, lowest: lo.v, lowest_period: lo.key }; };
-    return { chart: { svg, alt: `${title}. ${said}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}, the average for each ${monthly ? "month" : "day"}. ${said}`, regions: [...series.map((s) => sum(s, two ? "price" : null)), ...second.map((s) => sum(s, "demand"))] } };
+    return { chart: { svg, alt: `${title}. ${said}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}, the average for each ${monthly ? "month" : "day"}. ${said}`, from, to, regions: [...series.map((s) => sum(s, two ? "price" : null)), ...second.map((s) => sum(s, "demand"))] } };
   } catch (e) { return { error: `The chart couldn't be drawn: ${String((e && e.message) || e).slice(0, 200)}` }; }
 }

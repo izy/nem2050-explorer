@@ -5,7 +5,7 @@ import { BLUE, BOX, GREY, H, LINES, REGIONS, T, W, along, f1, frame, lineOf, pai
 import { MONTHS, STATES, asObject, capital, clock, figure, headOf, hoursSaid, placesFor, plant, spanSaid, titleOf, unitOf, widthOf, words, wrap } from "./botlabels.js";
 
 export const STATS_CHART = { type: "function", function: { name: "chart_stats",
-  description: "Draw a chart of what interval_stats works out, attached to your reply as a picture: for any measure, share, power station, condition or hours of the day; or a scatter of one measure against another. Give the inputs you'd give interval_stats (use group_by for what goes along the bottom: hour for an average day, each_hour for hours one after another, day, month, quarter, year), and which figure to plot. A line or colour for each region, measure or span of hours, six at most; two measures with different units (price and demand, or a battery's output and the price) become two charts, one above the other. Its answer has the figures too, so you needn't call interval_stats as well. Then call send_reply with one short sentence that gives the main figure.",
+  description: "Draw a chart of what interval_stats works out, attached to your reply as a picture: for any measure, share, power station, condition or hours of the day; or a scatter of one measure against another. Give the inputs you'd give interval_stats (use group_by for what goes along the bottom: hour for an average day, each_hour for hours one after another, day, week, month, quarter, year), and which figure to plot. A line or colour for each region, measure or span of hours, six at most; two measures with different units (price and demand, or a battery's output and the price) become two charts, one above the other. Its answer has the figures too, so you needn't call interval_stats as well. Then call send_reply with one short sentence that gives the main figure.",
   parameters: { type: "object", required: ["inputs", "kind"], properties: {
     inputs: { type: "object", description: "interval_stats inputs, such as {\"measure\": \"coal share\", \"region\": \"nem\", \"from\": \"2015\", \"to\": \"2026\", \"group_by\": \"year\"}. For a scatter: two measures and one state, such as {\"measure\": \"residual_demand, price\", \"region\": \"nsw\", \"from\": \"2026-07\", \"to\": \"2026-09\", \"days\": \"weekdays\", \"group_by\": \"each_hour\"}: the first goes along the bottom, with a dot for each hour, each day (group_by day) or each 5 minutes (no group_by)." },
     kind: { type: "string", enum: ["bars", "lines", "scatter"], description: "bars for up to about 40 things to compare; lines for something over time or through the day; scatter for one measure against another." },
@@ -44,6 +44,7 @@ const short = (p) => {
   if ((m = /^(\d{4})-(\d{2})$/.exec(p))) return `${MONTHS[m[2] - 1].slice(0, 3)} ${m[1]}`;
   if ((m = /^(\d{2}):00-\d{2}:00$/.exec(p))) return clock(Number(m[1]) * 60);
   if ((m = /^(\d{4}) (Q\d)$/.exec(p))) return `${m[2]} ${m[1]}`;
+  if ((m = /^week from (\d{4})-(\d{2})-(\d{2})$/.exec(p))) return `${Number(m[3])} ${MONTHS[m[2] - 1].slice(0, 3)} ${m[1]}`;
   return p.replace(/^financial year /, "").replace(/^(\w)(\w+) (\d{4})/, (a, b, c, d) => `${b.toUpperCase()}${c} ${d}`);
 };
 export const inDollars = (condition) => condition.replace(/^((?:the day's \w+ )?price\b.* (?:below|above|equal to) )(-?)(\d[\d.]*)$/, "$1$2$$$3");
@@ -70,7 +71,7 @@ export const measureSaid = (x) => `${words(x.measure)}${x.less ? `, less ${x.les
 export const shareSaid = (x) => `share of ${String(x.share_of || "generation").replace(/_/g, " ")}`;
 export const unitsSaid = (x) => (x.station || x.units ? `${plant(x.station || x.units[0])}${x.units && x.units.length === 1 && x.station ? ` (${x.units[0]})` : ""}` : "");
 // Periods in the order they come: those named by date sort as they are; days of the week and hours keep the tool's order.
-export const inOrder = (list) => (list.every((p) => /^(\d{4}|financial year)/.test(p)) ? [...list].sort() : list.every((p) => /^\d\d:/.test(p)) ? [...list].sort() : list);
+export const inOrder = (list) => (list.every((p) => /^(\d{4}|financial year|week from)/.test(p)) ? [...list].sort() : list.every((p) => /^\d\d:/.test(p)) ? [...list].sort() : list);
 
 // Too many rows to read: each line's highest, lowest and average.
 const brief = (rows, field) => {
@@ -84,17 +85,21 @@ const brief = (rows, field) => {
 
 // Whose figures a picture has: temperatures are Open-Meteo's to be credited.
 export const dataOf = (a) => (a.weather_credit ? "AEMO, Open-Meteo.com" : undefined);
+// A year or month as its first or last day; a date as it is.
+const wholeDate = (d, last) => { const m = /^(\d{4})(?:-(\d{2}))?$/.exec(d || ""); return !m ? d : !last ? `${m[1]}-${m[2] || "01"}-01` : m[2] ? new Date(Date.UTC(m[1], +m[2], 0)).toISOString().slice(0, 10) : `${m[1]}-12-31`; };
 export async function chartStats(args, call, now = 0) {
   const inputs = asObject(args.inputs);
   if (!inputs || !["bars", "lines", "scatter"].includes(args.kind)) return { error: "Give inputs (an object with interval_stats' inputs) and kind (bars, lines or scatter)." };
   if (args.kind === "scatter") return scatter(args, inputs, call, now);
   const get = async (a) => { const r = await call("interval_stats", a); return (r && r.structuredContent) || JSON.parse(r.content[0].text); };
   let b;
-  const isDate = /^\d{4}-\d{2}-\d{2}$/, ends = [inputs.from, inputs.to || inputs.from];
-  if (inputs.group_by === "each_hour" && ends.every((d) => isDate.test(d || "")) && ends[1] > ends[0]) {   // more hours than one answer holds: a few days at a time
-    const at = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10), step = Math.max(1, Math.floor(8 / Math.max(1, String(inputs.measure).split(",").length * String(inputs.region || "x").split(",").length)));
-    if ((Date.parse(ends[1]) - Date.parse(ends[0])) / 864e5 / step > 12) return { error: "That's too many hours for one chart: group by day." };
-    for (let d = ends[0]; d <= ends[1]; d = at(d, step)) { const x = await get({ ...inputs, from: d, to: [at(d, step - 1), ends[1]].sort()[0] }); if (x.error || !x.answer) { if (b) continue; b = x; break; } if (!b) b = x; else { b.answer.rows.push(...x.answer.rows); b.answer.to = x.answer.to; } }
+  // More hours, days or weeks than one answer holds are asked for a piece at a time.
+  const isDate = /^\d{4}-\d{2}-\d{2}$/, ends = [wholeDate(inputs.from), wholeDate(inputs.to || inputs.from, true)], per = { each_hour: 1 / 24, day: 1, week: 7 }[inputs.group_by];
+  const lines = Math.max(1, String(inputs.measure).split(",").length) * (/^(all|each|every)\b/i.test(inputs.region || "") ? 5 : Math.max(1, String(inputs.region || "x").split(",").length)), piece = per < 7 ? Math.max(1, Math.floor((200 * per) / lines)) : 7 * Math.floor(200 / lines);
+  if (per && !inputs.sort && !inputs.limit && ends.every((d) => isDate.test(d || "")) && (Date.parse(ends[1]) - Date.parse(ends[0])) / 864e5 >= piece) {
+    const at = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10), monday = (d) => at(d, -((new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7));
+    if ((Date.parse(ends[1]) - Date.parse(ends[0])) / 864e5 / piece > 12) return { error: `That's too many ${{ each_hour: "hours", day: "days", week: "weeks" }[inputs.group_by]} for one chart: group by ${{ each_hour: "day", day: "week", week: "month" }[inputs.group_by]}.` };
+    for (let d = ends[0], next; d <= ends[1]; d = next) { next = at(per === 7 ? monday(d) : d, piece); const x = await get({ ...inputs, from: d, to: [at(next, -1), ends[1]].sort()[0] }); if (x.error || !x.answer) { b = b || x; continue; } if (!b || !b.answer) b = x; else { b.answer.rows.push(...x.answer.rows); b.answer.to = x.answer.to; } }
     if (b.answer) delete b.answer.whole_period;
   } else b = await get(inputs);
   if (b.error || !b.answer) return { error: String(b.error || "no figures").slice(0, 400) };
@@ -146,7 +151,7 @@ export async function chartStats(args, call, now = 0) {
   const plants = [...new Set(rows.map((x) => (x.station || x.units ? plant(x.station || x.units[0]) : "")))], place = only("station") || (plants.length === 1 && plants[0]) || only("interconnector") || only("region"), what = [...new Set(rows.map((x) => words(x.measure)))].slice(0, 2).join(" and ").toLowerCase();
   const title = titleOf(args.title, [inputs, xs.length], place ? `${place}: ${what}` : `${capital(what)}${new Set(rows.map(parts.region)).size > 1 ? " by state" : ""}`);
   const figureSaid = fields.length > 1 ? "" : fields[0] === "share_pct" ? shareSaid(rows[0]) : fields[0] === "tonnes_per_mwh" ? "emissions intensity" : fields[0].replace(/_/g, " ").replace(/ mwh$| mw$| pct$/, "");
-  const sub = [...covers(b.answer, only("hours_of_day") ? rows[0].hours_of_day : "", now), capital(figureSaid), ...holds(rows), ...(charts.length === 1 && charts[0].below && (charts[0].names.length > 1 || charts[0].each.size > 1) ? [`Below zero is ${charts[0].below}`] : []), ...(charts.some((c) => c.back) ? ["Below zero is the other way"] : [])].filter(Boolean).join(". "), info = { title, sub: `${sub}. NEM time`, xs: under, data: dataOf(b.answer) };
+  const sub = [...covers(b.answer, only("hours_of_day") ? rows[0].hours_of_day : "", now), capital(figureSaid), ...(b.answer.group_by === "week" ? ["Weeks are Monday to Sunday"] : []), ...holds(rows), ...(charts.length === 1 && charts[0].below && (charts[0].names.length > 1 || charts[0].each.size > 1) ? [`Below zero is ${charts[0].below}`] : []), ...(charts.some((c) => c.back) ? ["Below zero is the other way"] : [])].filter(Boolean).join(". "), info = { title, sub: `${sub}. NEM time`, xs: under, data: dataOf(b.answer) };
   let svg;
   if (charts.length === 1) {
     const [c] = charts, ys = ticks(c.lo, c.hi), y = (v) => H - BOX.b - ((v - ys[0]) / (ys[ys.length - 1] - ys[0])) * (H - BOX.t - BOX.b);
