@@ -1,13 +1,14 @@
 // A table as a picture, for replies on X: rows and columns filled in from one of the server's own tools. The model names the
 // tool, its inputs and the columns; this asks the tool and writes every figure, so none in a table ever comes from the model.
-import { FUELS, GREY, REGIONS, T, W, sheet } from "./botchart.js";
+import { BLUE, FUELS, GREY, LINES, REGIONS, T, W, sheet } from "./botchart.js";
+import { edgeOf, measureColour } from "./botcolours.js";
 import { STATES, asObject, capital, figure, fit, headOf, hoursSaid, inFont, periodSaid, placesFor, plant, sized, spanSaid, titleOf, unitOf, widthOf, words, wrap } from "./botlabels.js";
 import { MAIN, covers, dataOf, inDollars, inOrder, measureSaid, shareSaid } from "./botstats.js";
 
 export const MOST_ROWS = 12, MOST_COLUMNS = 6;
 const LONG_ROWS = 10;      // where each row is a sentence
 export const TABLE_TOOL = { type: "function", function: { name: "draw_table",
-  description: "Draw a table from any tool's figures, attached to your reply as a picture: for a table, a list or a ranking, or more figures than a post holds. You say which tool, its inputs and the columns, and it's filled in for you, so you needn't call that tool as well. "
+  description: "Draw a table from any tool's figures (or, with as: bars, a bar chart of one), attached to your reply as a picture: for a table, a list or a ranking, or more figures than a post holds. You say which tool, its inputs and the columns, and it's filled in for you, so you needn't call that tool as well. "
     + "interval_stats gives a row for each state, month, year, hour or span of hours, with a column for each measure, state or year: averages, highs, lows, shares, counts. sudden_stops gives its list of trips, loss_factors its units, network_limits the limits that bound (give from, a month), rank_units its ranking, batteries its ranking; records, right_now, trading_day_prices and others work too. "
     + "Up to 12 rows (24 with one or two columns of figures) and 6 columns: group by something longer, or use the tool's sort and limit. Its answer has the figures. Then call send_reply with one short sentence that gives the main figure.",
   parameters: { type: "object", required: ["tool", "inputs"], properties: {
@@ -18,6 +19,7 @@ export const TABLE_TOOL = { type: "function", function: { name: "draw_table",
     rows: { type: "integer", description: "Optional: how many rows, such as 10 for a top 10. Up to 12." },
     list: { type: "string", description: "Optional: which list of the answer, where it has several, such as by_station." },
     only: { type: "string", description: "Optional: only the rows with this in their words, such as rooftop with records." },
+    as: { type: "string", enum: ["table", "bars"], description: "Optional: bars draws the first figure in columns as a bar chart, a bar for each row, for a chart of a ranking or of any tool's list; table is the usual." },
     title: { type: "string", description: "A plain title of up to 60 characters, without figures, such as: Average wholesale price by state." } } } } };
 
 // ---- Drawing ----
@@ -77,7 +79,7 @@ const USUAL = {
   right_now: { regions: ["region", "price", "demand_mw", "net_imports_mw", "rooftop_solar_mw"] },
   prices: { rows: ["average"] }, emissions: { rows: ["intensity"] }, fleet_capacity_factor: { periods: ["fleet_capacity_factor_pct"] },
 };
-const TITLES = { sudden_stops: "Coal units that stopped suddenly", loss_factors: "Marginal loss factors", network_limits: "The network limits reached most often", rank_units: "Power stations ranked", records: "Records", right_now: "The grid right now", trading_day_prices: "Prices by market day", fleet_capacity_factor: "Capacity factor of a whole fleet" };
+const TITLES = { whats_been_built: "What's been built", batteries: "Batteries", sudden_stops: "Coal units that stopped suddenly", loss_factors: "Marginal loss factors", network_limits: "The network limits reached most often", rank_units: "Power stations ranked", records: "Records", right_now: "The grid right now", trading_day_prices: "Prices by market day", fleet_capacity_factor: "Capacity factor of a whole fleet" };
 const FLEET = { wind: "Wind farms", solar: "Solar farms", battery: "Batteries", coal: "Coal", gas: "Gas", hydro: "Hydro" };
 const LABELS = { year: "Year", financial_year: "Financial year", quarter: "Quarter", season: "Season", month: "Month", day: "Day", each_hour: "Hour", hour: "Hour", day_of_week: "Day", weekday_or_weekend: "Days" };
 const scalars = (x) => Object.fromEntries(Object.entries(x).filter(([, v]) => v === null || typeof v !== "object"));
@@ -217,7 +219,20 @@ function upright(all, alone) {
   return [{ head: [{ t: "", strong: true }], cells: columns.map((c) => ({ t: line(c) })) }, { right: true, head: [{ t: "", strong: true }], cells: columns.map((c) => ({ t: [c.cells[0].t, c.cells[0].after].filter(Boolean).join(" ") })) }];
 }
 
-const NAMED_BY = ["battery", "unit", "station", "name", "record", "interconnector", "description", "constraint", "company", "interval_ending", "date"];
+// Bars across the picture, a row each, with the figure at the end of each bar. A state's are its own colour, and a fuel's or a station's its fuel's.
+const ONLY = { batteries: { fuel: "battery" }, sudden_stops: { fuel: "coal" } };   // tools whose lists are all one fuel
+const BAR = { top: 118, high: 38, most: 430 };
+const barColour = (x, name) => { const state = Object.entries(REGIONS).find(([k, v]) => v === name || STATES[v] === name); return state ? LINES[state[0]] : measureColour(x.fuel, x.region) || BLUE; };
+function across({ title, sub, note, rows, data }) {
+  const size = 22, wide = Math.min(BAR.most, Math.max(...rows.map((r) => widthOf(inFont(r.name), size)))), figures = Math.max(...rows.map((r) => widthOf(r.t, size))), left = LEFT + wide + 18, right = W - LEFT - figures - 14, all = rows.map((r) => (typeof r.v === "number" ? r.v : 0)), lo = Math.min(0, ...all), hi = Math.max(0, ...all), x = (v) => left + (lo < 0 ? figures + 14 : 0) + ((v - lo) / (hi - lo || 1)) * (right - left - (lo < 0 ? figures + 14 : 0));
+  const body = rows.map((r, i) => {
+    const y = BAR.top + i * BAR.high, mid = y + BAR.high / 2 + 8, v = typeof r.v === "number" ? r.v : 0, a = Math.min(x(0), x(v)), b = Math.max(x(0), x(v)), light = edgeOf(r.fill);
+    return `${T(left - 14, mid, size, fit(inFont(r.name), size, wide), { anchor: "end" })}<rect x="${a.toFixed(1)}" y="${y + 5}" width="${Math.max(1, b - a).toFixed(1)}" height="${BAR.high - 10}" rx="3" fill="${r.fill}"${light ? ` stroke="${light}" stroke-width="1.5"` : ""}/>${T(v < 0 ? a - 10 : b + 10, mid, size, r.t, { anchor: v < 0 ? "end" : "start", fill: "#ffffff", weight: 600 })}`;
+  }).join("");
+  const foot = BAR.top + rows.length * BAR.high;
+  return sheet({ title, sub, data, height: Math.max(420, foot + 58), body: `<line x1="${x(0).toFixed(1)}" x2="${x(0).toFixed(1)}" y1="${BAR.top}" y2="${foot}" stroke="#7d858b" stroke-width="2"/>${body}${note ? T(LEFT, foot + 24, 18, fit(inFont(note), 18, FULL), { fill: GREY }) : ""}` });
+}
+const NAMED_BY = ["battery", "unit", "station", "name", "record", "interconnector", "description", "constraint", "company", "interval_ending", "date", "year"];
 // ---- The tool ----
 export async function drawTable(args, call) {
   const inputs = asObject(args.inputs), tool = String(args.tool || (inputs && inputs.measure ? "interval_stats" : ""));
@@ -287,6 +302,13 @@ export async function drawTable(args, call) {
   const covered = [...new Set(sub.filter(Boolean))].map(capital).join(". "), timed = /interval_stats|sudden_stops|trading_day|right_now|network_limits/.test(tool);
   const columns = upright(made.columns, made.alone), body = columns[0].cells.length, plainOne = named || (made.measures ? `${made.alone ? `${made.alone}: ` : ""}${brief(made.measures, !made.alone)}${made.alone || !made.byState ? "" : " by state"}` : headOf(tool)), title = titleOf(args.title, [inputs, args.against || "", body, shown], plainOne);
   const dashes = columns.some((c) => c.cells.some((x) => x.t === NONE)), note = [...(made.note || []), dashes ? `${NONE} means no figure` : ""].filter(Boolean).join(". ");
+  if (args.as === "bars") {
+    const c = columns.find((x) => x.right && x.values && x.values.some((v) => typeof v === "number"));
+    if (!c || columns !== made.columns) return { error: "There's no list of figures there to draw as bars: ask for a table." };
+    const names = columns.filter((x) => !x.right && !x.tight && x !== c), what = [...c.head.map((h) => h.t).filter(Boolean)].join(", ");
+    const drawnBars = across({ title, sub: `${covered}${covered ? ". " : ""}${what}${timed ? ". NEM time" : ""}`, note, column: c, data: dataOf(a), rows: c.values.map((v, i) => ({ v, t: c.cells[i].t, name: names.slice(0, 2).map((x) => [x.cells[i].t, x.cells[i].after].filter(Boolean).join(" ")).filter((x) => x && x !== NONE).join(", ").replace(/Battery Energy Storage System(?: \(BESS\))?/gi, "BESS"), fill: barColour(made.measures ? { fuel: (rows.find((r) => r.measure && names.length && measureSaid(r) === names[0].cells[i].t) || rows[0]).measure, region: rows[0].region } : { ...ONLY[tool], ...rows[i] }, names.length ? names[0].cells[i].t : "") })) });
+    return { chart: { svg: drawnBars, alt: `${title}. ${covered}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}. ${covered}. A bar for each of ${c.values.length} rows: ${what}`, ...answer }, ...(b.definitions ? { definitions: b.definitions } : {}) };
+  }
   const svg = table({ title, sub: `${covered}${timed ? `${covered ? ". " : ""}NEM time` : ""}`, note, over: columns === made.columns ? made.over || "" : "", columns, halves: !!made.halves, data: dataOf(a) });
   const heads = made.columns.map((c) => c.head.map((h) => h.t).filter(Boolean).join(" ")).filter(Boolean);
   return { chart: { svg, alt: `${title}. ${covered}.` }, answer: { table: "drawn, and attached to the reply", shows: `${title}. ${covered}. ${made.columns[0].cells.length} row${made.columns[0].cells.length === 1 ? "" : "s"}; columns: ${heads.join("; ")}${made.over ? `. All are: ${made.over}` : ""}`, ...answer }, ...(b.definitions ? { definitions: b.definitions } : {}) };
