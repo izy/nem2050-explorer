@@ -78,6 +78,10 @@ class Fives(unittest.TestCase):
         coal = self.get("fives/sa/coal/2026.json")["values"]
         self.assertEqual((coal[0], coal[2 * 288]), (0, None), "a state without coal has nought, not a gap")
 
+    def test_generation_has_rooftop_solar_in_it_from_august_2016(self):
+        with_it, without = day(1.0, 1.0, coal=500.0), day(1.0, 1.0, coal=500.0, roof=None)
+        self.assertEqual([fives.day_series(d, when)["generation"][200] for d, when in ((without, "2016-07-31"), (with_it, "2016-08-01"), (without, "2016-08-01"))], [600.0, 660.0, None], "from the 1st a day without the estimate is a gap")
+
     def test_flows_and_units(self):
         self.build()
         f = self.get("fives/link/v-sa/2026.json")

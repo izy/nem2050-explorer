@@ -1,5 +1,5 @@
 // Make a chart's AI budget (docs/chart-generator-plan.md, "Models and cost"; audit part B requirement 6): a hard cap
-// of US$10 a month by our own counter, which fails closed (no AI once the counter can't be read), with daily limits
+// of US$10 a month (US$50 for December 2026) by our own counter, which fails closed (no AI once the counter can't be read), with daily limits
 // per address and overall; Cloudflare-side, the READ_LIMIT and READ_ALL rate limits (wrangler.jsonc) and the account's
 // US$5 and US$10 spending alerts. Past any of these the Worker doesn't call the AI and the fixed rules carry on.
 //
@@ -11,6 +11,7 @@
 import { MODELS } from "./chartread.js";
 
 export const CAP_USD = 10;
+export const MONTH_CAPS = { "2026-12": 50 };   // a month with a cap of its own
 export const PER_ADDRESS_DAY = 40;   // AI readings an address can ask for in a day
 export const OVERALL_DAY = 3000;     // AI readings in a day, everyone together
 // US dollars per million tokens, in and out, for the model the Worker uses (nemdata/src/chartread.js).
@@ -18,6 +19,7 @@ export const PRICES = Object.fromEntries(Object.entries(MODELS).map(([m, p]) => 
 
 const month = (now) => new Date(now + 10 * 3600e3).toISOString().slice(0, 7);
 const day = (now) => new Date(now + 10 * 3600e3).toISOString().slice(0, 10);
+export const capUsd = (now) => MONTH_CAPS[month(now)] ?? CAP_USD;
 let made = false;
 async function table(db) {
   if (made) return;
@@ -32,8 +34,8 @@ export function cost(model, usage, prices = PRICES) {
   return ((usage.prompt_tokens || 0) * p.in + (usage.completion_tokens || 0) * p.out) / 1e6;
 }
 
-// A budget for one request (the address it came from), with the limits above; options override them for tests.
-export function budget(ip, { cap = CAP_USD, perAddress = PER_ADDRESS_DAY, overall = OVERALL_DAY, prices = PRICES, model = null } = {}) {
+// A budget for one request (the address it came from), with the limits above; options override them. cap can only be lower than the month's own.
+export function budget(ip, { cap = Infinity, perAddress = PER_ADDRESS_DAY, overall = OVERALL_DAY, prices = PRICES, model = null } = {}) {
   const closed = (why) => ({ ok: false, why: `${why}: the fixed rules' reading stands.` });
   return {
     async allow(env, now) {
@@ -45,7 +47,7 @@ export function budget(ip, { cap = CAP_USD, perAddress = PER_ADDRESS_DAY, overal
       try {
         await table(env.LOG);
         const spent = await env.LOG.prepare("SELECT usd FROM ai_spend WHERE month = ?").bind(month(now)).first();
-        if ((spent ? spent.usd : 0) >= cap) return closed("This month's AI budget is used");
+        if ((spent ? spent.usd : 0) >= Math.min(cap, capUsd(now))) return closed("This month's AI budget is used");
         const mine = await env.LOG.prepare("SELECT calls FROM ai_calls WHERE day = ? AND ip = ?").bind(day(now), ip || "unknown").first();
         if ((mine ? mine.calls : 0) >= perAddress) return closed("Today's AI readings for this address are used");
         const all = await env.LOG.prepare("SELECT COALESCE(SUM(calls), 0) AS n FROM ai_calls WHERE day = ?").bind(day(now)).first();

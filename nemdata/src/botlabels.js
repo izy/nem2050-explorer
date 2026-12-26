@@ -85,8 +85,8 @@ export function spanSaid(from, to, short = false) {
 }
 
 // ---- Figures ----
-const DOLLARS = /price|^cap_payout_average|_gap$|^(widest|narrowest)_gap|^average_daily|^(standard_deviation|sum_of_prices|weighted_average|price_received)$|marginal_value/;
-const UNIT = [[/^mlf|^dlf|_mlf$/, ""], [DOLLARS, "$/MWh", true], [/dollars|revenue|earnings|income|_cost$/, "$", true], [/^cap_payout_total/, "$ a MW", true], [/pct/, "%"], [/tonnes_per|intensity/, "t CO2-e/MWh"], [/tonnes/, "tonnes"], [/mwh/, "MWh"], [/(^|_)mw(_|$)/, "MW"]];
+const DOLLARS = /price|^cap_payout_average|_gap$|_gap_|^(widest|narrowest)_gap|^average_daily|^(standard_deviation|sum_of_prices|weighted_average|price_received)$|marginal_value/;
+const UNIT = [[/^mlf|^dlf|_mlf$/, ""], [DOLLARS, "$/MWh", true], [/dollars|revenue|earnings|income|_cost$/, "$", true], [/^cap_payout_total/, "$ a MW", true], [/pct_points/, "points"], [/pct/, "%"], [/temperature/, "Celsius"], [/tonnes_per|intensity/, "t CO2-e/MWh"], [/tonnes/, "tonnes"], [/mwh/, "MWh"], [/(^|_)mw(_|$)/, "MW"]];
 const OF_PRICES = /^(average|highest|lowest|weighted)$/;      // the prices tool's own names
 // The unit of a field: [unit, whether it's written with a $].
 export const unitOf = (field, tool = "") => { const f = String(field); if (tool === "prices" && OF_PRICES.test(f)) return ["$/MWh", true]; const u = UNIT.find(([re]) => re.test(f)); return u ? [u[1], !!u[2]] : ["", false]; };

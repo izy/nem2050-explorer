@@ -50,7 +50,7 @@ TITLES = {
     "tool_errors": "AI connection tool errors well above normal",
     "hot_source": "One source far above its normal use",
     "daily_update": "The daily data update failed",
-    "ai_spend": "Make a chart's AI spending has passed US$5 this month",
+    "ai_spend": "The AI spending has passed half this month's cap",
     "ai_credit": "The X bot's prepaid AI credit is running low",
     "x_bot": "The X bot has stopped looking for questions",
     "exceptions": "The data site's code failed (an uncaught error)",

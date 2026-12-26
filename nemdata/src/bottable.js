@@ -2,7 +2,7 @@
 // tool, its inputs and the columns; this asks the tool and writes every figure, so none in a table ever comes from the model.
 import { FUELS, GREY, REGIONS, T, W, sheet } from "./botchart.js";
 import { STATES, asObject, capital, figure, fit, headOf, hoursSaid, inFont, periodSaid, placesFor, plant, sized, spanSaid, titleOf, unitOf, widthOf, words, wrap } from "./botlabels.js";
-import { MAIN, covers, inDollars, inOrder, measureSaid, shareSaid } from "./botstats.js";
+import { MAIN, covers, dataOf, inDollars, inOrder, measureSaid, shareSaid } from "./botstats.js";
 
 export const MOST_ROWS = 12, MOST_COLUMNS = 6;
 const LONG_ROWS = 10;      // where each row is a sentence
@@ -24,7 +24,7 @@ const LEFT = 40, FULL = W - 2 * LEFT, HEAD = 24, SMALL = 22, GAP = 30;
 const wordsWide = (t, size, bold) => Math.max(0, ...String(t).split(/\s+/).map((w) => widthOf(w, size, bold)));
 // columns: { head: [{ t, strong }], right, cells: [{ t, after }], long }. after is a unit's code, in grey after its name; long is
 // for sentences. over is what all the figures are, above their headings. Two blocks go side by side where halves is true.
-export function table({ title, sub, note = "", over = "", columns, halves = false }) {
+export function table({ title, sub, note = "", over = "", columns, halves = false, data }) {
   const rows = columns[0].cells.length, per = halves ? Math.ceil(rows / 2) : rows, room = halves ? (FULL - 70) / 2 : FULL;
   for (const c of columns) { c.head = c.head.map((h) => ({ ...h, t: inFont(h.t) })); c.cells = c.cells.map((x) => ({ ...x, t: inFont(x.t), after: x.after ? inFont(x.after) : "" })); }
   const cellWide = (c, s) => Math.max(...c.cells.map((x) => widthOf(x.t, c.long ? HEAD : s) + (x.after ? 10 + widthOf(x.after, SMALL) : 0)));
@@ -57,7 +57,7 @@ export function table({ title, sub, note = "", over = "", columns, halves = fals
       if (after) out += T(x + widthOf(lines[lines.length - 1], s) + 10, y + (lines.length - 1) * line, SMALL, after, { fill: GREY });
     });
   }
-  return sheet({ title, sub, height: tall, body: `${out}${notes.map((l, i) => T(LEFT, tall - 18 - (notes.length - 1 - i) * 26, 20, l, { fill: GREY })).join("")}` });
+  return sheet({ title, sub, data, height: tall, body: `${out}${notes.map((l, i) => T(LEFT, tall - 18 - (notes.length - 1 - i) * 26, 20, l, { fill: GREY })).join("")}` });
 }
 const NONE = "–";
 
@@ -142,11 +142,12 @@ function listed(rows, fields, answer, tool) {
 // What a figure of a measure is called over its column: Average price, $/MWh; Highest demand, MW; Coal, % of generation.
 function valueHead(x, field) {
   const m = x.measure ? measureSaid(x) : "", how = /^(average|highest|lowest)_(mw|share_pct)$/.exec(field);
+  if (m && x.prices_are && /_price$/.test(field)) return `${headOf(field).replace(/ price$/, "")} ${m[0].toLowerCase()}${m.slice(1)} price`;   // Average raise 6 second price
   if (!m || /_price$|^tonnes_per/.test(field)) return headOf(field);
   if (how) return `${capital(how[1])} ${m[0].toLowerCase()}${m.slice(1)}${how[2] === "share_pct" ? " share" : ""}`;
   return /^(share_pct|energy_mwh|average_gap)$/.test(field) ? m : headOf(field);
 }
-const valueUnit = (x, c) => (c.field === "share_pct" ? `% of ${shareSaid(x).slice(9)}` : c.unit);
+const valueUnit = (x, c) => (c.field === "share_pct" ? `% of ${shareSaid(x).slice(9)}` : x.prices_are && c.unit === "$/MWh" ? "$/MW" : c.unit);   // a frequency service is priced for each MW
 
 // Which days of a period are on hand: "to 26 Dec 2026", "from 24 Jul 2025", or both ends.
 const FIRST_MONTHS = { year: ["01"], month: null, quarter: ["01", "04", "07", "10"], financial_year: ["07"], season: ["12", "03", "06", "09"] };
@@ -172,7 +173,7 @@ function turned(list, fields, { by, tool, sorted }) {
   });
   if (!values.length || (fields && !fields.some((f) => values.some((v) => v.field === f)))) return { error: `The rows have no ${(fields || ["figures"]).join(", ")}. They have: ${numbersIn(list[0]).join(", ")}.` };
   const order = (k, v) => (k === "period" && !sorted ? inOrder(v) : v), dims = [["period", (x) => x.period || ""], ["who", dimension ? whoOf : () => ""], ["hours", (x) => x.hours_of_day || ""], ["time", (x) => x.time || ""]].map(([k, of]) => ({ k, of, all: order(k, [...new Set(list.map(of))]) })).filter((d) => d.all.length > 1);
-  const alike = kinds.length > 1 && new Set(kinds.map((k) => values.filter((v) => v.kind === k).map((v) => v.field).join())).size === 1, perKind = values.length / kinds.length;
+  const alike = kinds.length > 1 && new Set(kinds.map((k) => values.filter((v) => v.kind === k).map((v) => `${v.field}${v.x.prices_are ? " a MW" : ""}`).join())).size === 1, perKind = values.length / kinds.length;
   const ways = [...dims.map((d) => ({ d, rows: d.all.length, columns: dims.filter((e) => e !== d).reduce((n, e) => n * e.all.length, values.length) })), ...(alike ? [{ d: { k: "measure", all: kinds, of: kindOf }, rows: kinds.length, columns: dims.reduce((n, e) => n * e.all.length, perKind) }] : [])];
   if (!ways.length) ways.push({ d: { k: "who", all: [whoOf(list[0])], of: whoOf }, rows: 1, columns: values.length });
   const fits = ways.filter((w) => (w.rows <= MOST_ROWS && w.columns <= MOST_COLUMNS) || (w.rows <= 2 * MOST_ROWS && w.columns <= 2)).sort((a, b) => b.rows - a.rows)[0];
@@ -189,7 +190,7 @@ function turned(list, fields, { by, tool, sorted }) {
   const partOf = (x) => (x && x.part_of_period ? x.part_of_period.replace(/ only$/, "") : ""), cellParts = columns.map((c) => c.rowsOf.map(partOf)), all = list.filter((x) => at(x, first.field) != null || x.hours === 0), every = all.length && all.every(partOf) && new Set(all.map(partOf)).size === 1 && !dims.some((e) => e.k === "period");
   const star = (e, v) => (!every && e.k === "period" ? [...new Set(list.filter((x) => e.of(x) === v).map(partOf).filter(Boolean))] : []), notes = new Map(), mark = (e, v) => { const p = star(e, v); if (!p.length) return ""; notes.set(v, p[0]); return "*"; };
   for (const c of columns) c.head = [...c.c.map(([e, v]) => ({ t: `${name(e.k, v, false)}${mark(e, v)}`, strong: true })), ...(one ? [] : [{ t: d.k === "measure" ? headOf(c.field) : c.v.head, strong: !c.c.length }, ...(c.date ? [] : [{ t: valueUnit(c.v.x, c) }])])].filter((h) => h.t);
-  if (d.k === "measure" && !one) for (const c of columns) c.head = [...c.c.map(([e, v]) => ({ t: `${name(e.k, v, false)}${mark(e, v)}`, strong: true })), ...(c.field === "share_pct" ? [{ t: valueUnit(c.v.x, c), strong: !c.c.length }] : [{ t: headOf(c.field), strong: !c.c.length }, { t: c.date ? "" : c.unit }])].filter((h) => h.t);
+  if (d.k === "measure" && !one) for (const c of columns) c.head = [...c.c.map(([e, v]) => ({ t: `${name(e.k, v, false)}${mark(e, v)}`, strong: true })), ...(c.field === "share_pct" ? [{ t: valueUnit(c.v.x, c), strong: !c.c.length }] : [{ t: headOf(c.field), strong: !c.c.length }, { t: c.date ? "" : valueUnit(c.v.x, c) }])].filter((h) => h.t);
   const side = { head: [{ t: d.k === "period" ? LABELS[by] || "Period" : d.k === "hours" ? "Hours" : d.k === "time" ? "" : d.k === "measure" ? "" : list.some(isPlant) ? "Station" : list.some((x) => x.interconnector) ? "Interconnector" : "State", strong: true }],
     cells: d.all.map((v) => ({ t: d.k === "measure" ? measureSaid(list.find((x) => kindOf(x) === v)) : `${name(d.k, v, true)}${mark(d, v)}` })) };
   const note = [notes.size ? `* Part only: ${[...new Set([...notes].map(([, p]) => partSaid(p, by)))].slice(0, 3).join("; ")}` : "", list.some((x) => x.missing) ? "A few 5-minute figures aren't in AEMO's records and are left out" : ""];
@@ -273,7 +274,7 @@ export async function drawTable(args, call) {
   const covered = [...new Set(sub.filter(Boolean))].map(capital).join(". "), timed = /interval_stats|sudden_stops|trading_day|right_now|network_limits/.test(tool);
   const columns = upright(made.columns, made.alone), body = columns[0].cells.length, plainOne = named || (made.measures ? `${made.alone ? `${made.alone}: ` : ""}${brief(made.measures, !made.alone)}${made.alone || !made.byState ? "" : " by state"}` : headOf(tool)), title = titleOf(args.title, [inputs, args.against || "", body, shown], plainOne);
   const dashes = columns.some((c) => c.cells.some((x) => x.t === NONE)), note = [...(made.note || []), dashes ? `${NONE} means no figure` : ""].filter(Boolean).join(". ");
-  const svg = table({ title, sub: `${covered}${timed ? `${covered ? ". " : ""}NEM time` : ""}`, note, over: columns === made.columns ? made.over || "" : "", columns, halves: !!made.halves });
+  const svg = table({ title, sub: `${covered}${timed ? `${covered ? ". " : ""}NEM time` : ""}`, note, over: columns === made.columns ? made.over || "" : "", columns, halves: !!made.halves, data: dataOf(a) });
   const heads = made.columns.map((c) => c.head.map((h) => h.t).filter(Boolean).join(" ")).filter(Boolean);
   return { chart: { svg, alt: `${title}. ${covered}.` }, answer: { table: "drawn, and attached to the reply", shows: `${title}. ${covered}. ${made.columns[0].cells.length} row${made.columns[0].cells.length === 1 ? "" : "s"}; columns: ${heads.join("; ")}${made.over ? `. All are: ${made.over}` : ""}`, ...answer }, ...(b.definitions ? { definitions: b.definitions } : {}) };
 }
