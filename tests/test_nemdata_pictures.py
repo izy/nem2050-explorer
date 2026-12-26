@@ -1,5 +1,6 @@
 """The pictures a reply on X can carry (nemdata/src/botchart.js, botstats.js, bottable.js), on made-up figures: every figure in a
 table comes from the tool's answer, and nothing on a picture runs over its edge or into its neighbour."""
+import csv
 import json
 import re
 import shutil
@@ -20,7 +21,7 @@ const crowded = (svg) => {
   for (const a of texts) { if (a.x < 0 || a.end > Number(W) + 0.5 || a.y > Number(H) || /undefined|NaN|null/.test(a.t)) bad.push(a.t); for (const b of texts) if (a !== b && Math.abs(a.y - b.y) < 8 && a.x < b.end - 0.5 && b.x < a.end - 0.5) bad.push(`${a.t} | ${b.t}`); }
   return { bad, texts: texts.map((x) => x.t) };
 };
-const keep = (name, r) => { if (r.error) { out[name] = { error: r.error }; return; } const c = crowded(r.chart.svg); out.pictures[name] = c.bad; out[name] = { texts: c.texts, answer: r.answer, alt: r.chart.alt, size: r.chart.svg.length, circles: (r.chart.svg.match(/<circle /g) || []).length }; };
+const keep = (name, r) => { if (r.error) { out[name] = { error: r.error }; return; } const c = crowded(r.chart.svg); out.pictures[name] = c.bad; out[name] = { texts: c.texts, answer: r.answer, alt: r.chart.alt, size: r.chart.svg.length, circles: (r.chart.svg.match(/<circle /g) || []).length, svg: r.chart.svg.length < 300000 ? r.chart.svg : "" }; };
 
 // ---- Tables of interval_stats' rows ----
 const STATES = ["New South Wales", "Queensland", "South Australia", "Tasmania", "Victoria"], months = Array.from({ length: 12 }, (_, m) => `2026-${String(m + 1).padStart(2, "0")}`);
@@ -66,6 +67,56 @@ keep("over", await drawChart({ what: "price_and_demand", regions: ["qld"], perio
 const monthly = async (name) => ({ structuredContent: { answer: { rows: ["2026-01", "2026-02", "2026-03"].flatMap((period) => ["Queensland", "Victoria"].map((region) => (name === "prices" ? { period, region, average: 80 } : { period, region, days: 30, demand_average_mw: 6000 }))), next_page: null } } });
 keep("overMonths", await drawChart({ what: "price_and_demand", regions: ["qld", "vic"], from: "2026-01-01", to: "2026-03-31" }, monthly, now));
 out.noNem = (await drawChart({ what: "price_and_demand", regions: ["nem"], period: "today" }, day, now)).error;
+
+// ---- Generation by fuel: the tool's figures, and the parts of them that units' readings tell apart ----
+const NAMES5 = { nsw: "New South Wales", qld: "Queensland", sa: "South Australia", tas: "Tasmania", vic: "Victoria" }, asks = [];
+const made = { coal: 3000, gas: 400, hydro: 500, wind: 600, solar: 700, battery: 300, other: 200, charging: -900, rooftop: 1000 }, parted = { pumped_hydro: 150, pumping: 350, biomass: 120, diesel: 60 };
+const grid = (withParts, gap = () => false) => async (name, a) => {
+  asks.push([name, a]);
+  const states = a.region === "all" ? Object.keys(NAMES5) : String(a.region).split(",");
+  if (name === "fuel_parts") return { structuredContent: withParts ? { answer: { rows: states.flatMap((r) => (a.detail === "5min" ? [{ region: NAMES5[r], date: a.from, ...Object.fromEntries(Object.entries(parted).map(([k, v]) => [k, new Array(288).fill(v)])) }] : ["2026-01", "2026-02", "2026-03", "2026-04"].map((period) => ({ region: NAMES5[r], period, ...Object.fromEntries(Object.entries(parted).map(([k, v]) => [k, v * 1000])) })))) } } : { error: "none" } };
+  if (name === "day_on_the_grid") return { structuredContent: { answer: { intervals: many(288, (i) => ({ interval_ending: `${String(Math.floor((i + 1) / 12)).padStart(2, "0")}:${String(((i + 1) % 12) * 5).padStart(2, "0")}`, price: 50, demand: 5000, ...(gap(i) ? Object.fromEntries(Object.keys(made).map((k) => [k, null])) : made) })) } } };
+  const energy = Object.fromEntries(Object.entries(made).filter(([k]) => k !== "charging").map(([k, v]) => [k, v * 1000])), times = (n) => Object.fromEntries(Object.entries(energy).map(([k, v]) => [k, v * n]));
+  return { structuredContent: { answer: { rows: ["2026-01", "2026-02", "2026-03", "2026-04"].flatMap((period) => [...states.map((r) => ({ period, region: NAMES5[r], energy_mwh: energy, charging_mwh: made.charging * 1000 })), ...(a.region === "all" ? [{ period, region: "the NEM", energy_mwh: times(5), charging_mwh: made.charging * 5000 }] : [])]), next_page: null } } };
+};
+const one = { what: "generation", regions: ["nsw"], period: "dates", from: "2026-12-20" }, year = { ...one, from: "2026-01-01", to: "2026-04-30" };
+keep("byFuel", await drawChart(one, grid(true), now)); keep("byFuelVic", await drawChart({ ...one, regions: ["vic"] }, grid(true), now)); keep("byFuelNem", await drawChart({ ...one, regions: ["nem"] }, grid(true), now));
+keep("notApart", await drawChart(one, grid(false), now)); keep("gappy", await drawChart(one, grid(true, (i) => i > 99 && i < 120), now));
+keep("fuelMonths", await drawChart(year, grid(true), now)); keep("fuelMonthsNem", await drawChart({ ...year, regions: ["nem"] }, grid(true), now)); keep("monthsNotApart", await drawChart(year, grid(false), now));
+out.partsAsked = asks.filter(([n]) => n === "fuel_parts").map(([, a]) => a).slice(0, 3);
+const c = await at("botcolours.js"), { PART_OF } = await at("more/fuel_parts.js"), { runTool } = await at("mcp.js");
+out.colours = { bands: Object.fromEntries([...c.BANDS, ...c.USED].map(([k, , v]) => [k, v])), load: c.LOAD, links: Object.fromEntries(["Terranora", "QNI", "Basslink", "Murraylink", "Heywood", "VNI", "EnergyConnect"].map((k) => [k, c.linkColour(k)])), edged: ["#8B4513", "#666666", "#473593", "#600060", "#008000", "#FFA500"].filter((x) => c.edgeOf(x)) };
+out.partOf = PART_OF;
+// The parts as they're read from the units' files, by day and by month.
+const unit = (fuel, kind, out_mwh, used_mwh) => ({ fuel, kind, out_mwh, used_mwh }), FILES = { "status.json": { latest_day: "2026-12-24", newest_day: "2026-12-24" },
+  "units/output/month/nsw/2026-11.json": { dates: ["2026-11-01", "2026-11-02", "2026-11-03"], days_held: ["2026-11-01", "2026-11-02"], units: { SHGEN: unit("hydro", "generator", [10, 20, 99], [0, 0, 0]), TUMUT3: unit("hydro", "generator", [500, 500, 500], [0, 0, 0]), SNOWYP: unit("hydro", "load", [0, 0, 0], [70, null, 9]), BWTR1: unit("other", "generator", [5, 6, 7], [0, 0, 0]), HPR1: unit("battery", "bidirectional", [40, 40, 40], [50, 50, 50]) } },
+  "units/output/nsw/2026-11-20.json": { about: { SHGEN: unit("hydro", "generator"), SHPUMP: unit("hydro", "load"), SNOWYP: unit("hydro", "load"), ERGT01: unit("other", "generator"), ER01: unit("coal", "generator") }, units: { SHGEN: many(288, (i) => (i ? 100 : null)), SHPUMP: many(288, () => 40), SNOWYP: many(288, () => 200), ERGT01: many(288, () => 3), ER01: many(288, () => 600) } } };
+const files = { SITE_ENV: "dev", SITE: { get: async (k) => (FILES[k] ? { text: async () => JSON.stringify(FILES[k]) } : null), head: async () => null } }, parts = async (a) => (await runTool(files, "fuel_parts", a, now, null)).structuredContent;
+out.partsByDay = (await parts({ region: "nsw", from: "2026-11-01", to: "2026-11-03", detail: "daily" })).answer.rows; out.partsByMonth = (await parts({ region: "nsw,vic", from: "2026-11-01", to: "2026-11-02", detail: "monthly" })).answer.rows;
+FILES["units/output/month/sa/2026-11.json"] = { dates: ["2026-11-01"], days_held: ["2026-11-01"], units: { ANGAST1: unit("other", "generator", [44], [0]) } };
+out.partsOfOne = (await parts({ region: "sa", from: "2026-11-01", to: "2026-11-01", detail: "monthly" })).answer; out.partsOfAll = (await parts({ region: "nsw,sa", from: "2026-11-01", to: "2026-11-01", detail: "monthly" })).answer;
+const fives = (await parts({ region: "nsw", from: "2026-11-20", detail: "5min" })).answer.rows[0]; out.partsByFive = Object.fromEntries(Object.entries(fives).map(([k, v]) => [k, Array.isArray(v) ? [v.length, v[0], v[1]] : v]));
+
+// ---- What was on offer at a time ----
+const offered = async (name, a) => { asked.push([name, a]); return { structuredContent: { answer: { region: "Queensland", date: a.date || "2026-12-24", units: { "W/HOE#1": { fuel: "hydro" }, "BARRON-1": { fuel: "hydro" }, CPP_3: { fuel: "coal" }, MSTUART1: { fuel: "other" }, WDBESS1: { fuel: "battery" }, PUMP1: { fuel: "hydro" }, DR1: { fuel: "other" } },
+  intervals: [{ interval_ending: a.end, price: 76.2, offers: [[-1000, 700, 600, 600, "CPP_3", 1], [49.99, 100, 90, 0, "CPP_3", 2], [50, 60, 55, 0, "BARRON-1", 1], [60, 285, 250, 0, "W/HOE#1", 3], [15000, 400, 380, 0, "MSTUART1", 10], [300, 200, 0, 0, "WDBESS1", 5]], bids_to_consume: [[40, 200, 150, 0, "WDBESS1", 2], [60, 240, 240, 0, "PUMP1", 1], [300, 30, 25, 0, "DR1", 1]] }] } } }; };
+keep("bids", await drawChart({ what: "bid_stack", regions: ["qld"], from: "2026-12-24", at: "17:32" }, offered, now)); out.bidsAsked = asked.at(-1); await drawChart({ what: "bid_stack", regions: ["qld"] }, offered, now); out.bidsUsual = asked.at(-1)[1];
+out.bidErrors = [await drawChart({ what: "bid_stack", regions: ["nem"] }, offered, now), await drawChart({ what: "bid_stack", regions: ["qld"], at: "6pm" }, offered, now), await drawChart({ what: "bid_stack", regions: ["qld"] }, async () => ({ structuredContent: { error: "The final bids aren't all in yet." } }), now)].map((r) => r.error);
+
+// ---- Colours of lines and bars: by fuel, a station's by its fuel, an interconnector's ----
+const UNITS = [["LYA1", "LOY YANG A POWER STATION", "Victoria", "coal", "generator"], ["BW01", "BAYSWATER POWER STATION", "New South Wales", "coal", "generator"], ["ER01", "ERARING POWER STATION", "New South Wales", "coal", "generator"], ["VP5", "VALES POINT", "New South Wales", "coal", "generator"], ["MP1", "MT PIPER", "New South Wales", "coal", "generator"],
+  ["WTAHB1", "Waratah Super Battery", "New South Wales", "battery", "bidirectional"], ["PUMP1", "WIVENHOE POWER STATION", "Queensland", "hydro", "load"], ["W/HOE#1", "WIVENHOE POWER STATION", "Queensland", "hydro", "generator"]].map(([unit, station, region, fuel, kind]) => ({ unit, station, region, fuel, kind }));
+const statsOf = (rows, more = {}) => async (name, a) => (name === "search" ? { structuredContent: { answer: { units: UNITS.filter((u) => u.unit === a.query || u.station === a.query) } } } : { structuredContent: { answer: stats(typeof rows === "function" ? rows(a) : rows, more) } });
+const days = ["2026-12-01", "2026-12-02", "2026-12-03"], made3 = (who, v) => days.map((period, i) => ({ ...who, period, average_mw: Array.isArray(v) ? v[i] : v, energy_mwh: 24 * (Array.isArray(v) ? v[i] : v) })), of = (code, measure = "output") => { const u = UNITS.find((x) => x.unit === code); return { region: u.region, station: u.station, units: UNITS.filter((x) => x.station === u.station).map((x) => x.unit), measure }; };
+const line = (interconnector, towards) => ({ interconnector, towards, measure: "flow" }), draw = (kind, rows, more = { group_by: "day" }, inputs = {}) => chartStats({ kind, inputs: { measure: "output", ...inputs } }, statsOf(rows, more));
+keep("coalStations", await draw("lines", [...made3(of("LYA1"), 1500), ...made3(of("BW01"), 1400), ...made3(of("ER01"), 1300), ...made3(of("VP5"), 800)]));
+keep("alike", await draw("lines", ["BW01", "ER01", "VP5", "MP1"].flatMap((u, i) => made3(of(u), 1000 + i))));
+keep("battery", await draw("lines", made3(of("WTAHB1"), [100, -200, 50]))); keep("pumped", await draw("bars", made3(of("PUMP1"), [100, -200, 50])));
+keep("flows", await draw("lines", [...made3(line("Basslink", "Victoria"), [300, -100, 5]), ...made3(line("QNI", "Queensland"), -400)]));
+keep("eachFuel", await draw("bars", ["coal", "hydro", "wind", "battery"].map((measure) => ({ region: "the NEM", measure, period: "whole period", average_mw: 500 })), { group_by: "none" }));
+keep("hours2", await draw("lines", ["06:00-09:00", "16:00-19:00"].flatMap((hours_of_day) => made3({ region: "Victoria", measure: "wind", hours_of_day }, 700))));
+keep("charged", await draw("bars", (a) => a.measure.split(", ").flatMap((m) => ["New South Wales", "Victoria"].flatMap((region) => made3({ region, measure: m }, m === "charging" ? 300 : region === "Victoria" ? 300 : 210))), { group_by: "day" }, { measure: "charging" }));
+keep("batteryDots", await chartStats({ kind: "scatter", inputs: { measure: "price, output" } }, async (name, a) => (name === "search" ? statsOf([])(name, a) : { structuredContent: { answer: pairs(100, (i) => i - 50, { of: [{ measure: "price", kind: "price", region: "New South Wales" }, { ...of("WTAHB1"), kind: "mw" }] }) } })));
 
 // ---- Words ----
 out.plants = NAMES.map(l.plant).concat(["CALLIDE C NETT OFF", "MacIntyre Wind Farm", "Orana Bess", "DR ENELX N1"].map(l.plant));
@@ -175,6 +226,106 @@ class Pictures(unittest.TestCase):
         self.assertEqual(self.out["spans"], ["24 December 2026", "2026", "November 2026", "December 2025 to February 2026", "1 to 26 December 2026 so far", "November 2026", "9:30 am, 25 December to 9:30 am, 26 December 2026"])
         self.assertEqual(self.out["titles"], ["Dearest days of 2026", "PLAIN", "Price, 5 to 8 pm", "Hours above $300", "PLAIN", "PLAIN"], "a number in a title is one it asked with")
         self.assertEqual(self.out["figures"], ["$0", "−$1,235", "+0.0101", "1,234,567.9"])
+
+    def test_the_colours_are_the_ones_in_common_use(self):
+        self.assertEqual(self.out["colours"]["bands"], {"brown_coal": "#8B4513", "black_coal": "#666666", "gas": "#FFA500", "biomass": "#FFA500", "diesel": "#FF6600", "hydro": "#4682B4", "pumped_hydro": "#473593", "other": "#8a8f93",
+            "battery": "#00FFFF", "wind": "#008000", "solar": "#FFFF00", "rooftop": "#FFF799", "battery_charging": "#009999", "pumping": "#66C2C2", "loads": "#06C2C2"})
+        self.assertEqual(self.out["colours"]["links"], {"Terranora": "#ff69b4", "QNI": "#9f339f", "Basslink": "#600060", "Murraylink": "#dd99dd", "Heywood": "#A050A0", "VNI": "#C080C0", "EnergyConnect": "#E6D6E6"})
+        self.assertEqual(self.out["colours"]["load"], "#06C2C2")
+        self.assertEqual(self.out["colours"]["edged"], ["#8B4513", "#666666", "#473593", "#600060"], "the dark ones get a light edge")
+
+    def test_batteries_and_pumped_hydro_are_apart_and_below_zero_when_they_take_power(self):
+        t, svg = self.texts("byFuel"), self.out["byFuel"]["svg"]
+        for words in ("Black coal", "Gas", "Biomass", "Diesel and kerosene", "Hydro", "Pumped hydro", "Batteries", "Wind", "Solar farms", "Rooftop solar", "Batteries charging", "Pumped hydro pumping"):
+            self.assertIn(words, t)
+        self.assertIn("Hydro includes Tumut 3, which also pumps", " ".join(t))
+        self.assertNotIn("Brown coal", t)
+        path = lambda colour: [[float(y) for y in re.findall(r"[ML][-\d.]+ ([-\d.]+)", d)] for d in re.findall(rf'<path fill="{re.escape(colour)}" d="([^"]+)"', svg)]
+        zero = min(path("#009999")[0])
+        self.assertEqual(zero, max(path("#666666")[0]), "charging starts where coal stands")
+        self.assertGreater(min(path("#66C2C2")[0]), zero, "pumping below that")
+        self.assertLess(max(path("#473593")[0]), min(path("#666666")[0]), "pumped hydro's output is above the coal")
+        self.assertIn('fill="url(#p1ffa500)"', svg, "biomass is striped, as it shares gas's orange")
+        self.assertIn('<pattern id="p1ffa500"', svg)
+        self.assertRegex(svg, r'fill="#473593" stroke="#d3d9dd"', "its square in the key has a light edge")
+
+    def test_the_bands_add_up_to_the_tools_figures(self):
+        a = self.out["byFuel"]["answer"]
+        self.assertEqual(a["energy_mwh"], {k: v * 24 for k, v in {"coal": 3000, "gas": 400, "hydro": 500, "other": 200, "battery": 300, "wind": 600, "solar": 700, "rooftop": 1000, "charging": -900}.items()})
+        self.assertEqual(a["of_which_mwh"], {"black_coal": 72000, "brown_coal": 0, "pumped_hydro_generating": 3600, "batteries_charging": 13200, "pumped_hydro_pumping": 8400})
+        self.assertEqual(self.out["byFuelVic"]["answer"]["of_which_mwh"]["brown_coal"], 72000)
+        nem = self.out["byFuelNem"]["answer"]
+        self.assertEqual((nem["energy_mwh"]["coal"], nem["of_which_mwh"]["black_coal"], nem["of_which_mwh"]["brown_coal"]), (360000, 216000, 144000))
+        months = self.out["fuelMonthsNem"]["answer"]
+        self.assertEqual((months["energy_mwh_in_all"]["charging"], months["of_which_mwh"]["batteries_charging"], months["of_which_mwh"]["pumped_hydro_pumping"]), (-18000000, 11000000, 7000000))
+        self.assertEqual(self.out["partsAsked"], [{"region": "nsw", "from": "2026-12-20", "to": "2026-12-20", "detail": "5min"}, {"region": "vic", "from": "2026-12-20", "to": "2026-12-20", "detail": "5min"}, {"region": "nsw,qld,sa,tas,vic", "from": "2026-12-20", "to": "2026-12-20", "detail": "5min"}])
+
+    def test_where_units_readings_are_missing_the_picture_says_what_is_together(self):
+        for name in ("notApart", "monthsNotApart"):
+            t = self.texts(name)
+            self.assertIn("Hydro, pumped hydro included", t)
+            self.assertIn("Batteries charging and hydro pumping", t)
+            self.assertNotIn("Pumped hydro pumping", t)
+            self.assertNotIn("pumped_hydro_pumping", self.out[name]["answer"]["of_which_mwh"])
+        self.assertEqual(len(re.findall(r'<path fill="#666666"', self.out["gappy"]["svg"])), 2, "a gap in the output isn't drawn over, or as nothing")
+        self.assertEqual(self.out["gappy"]["answer"]["energy_mwh"]["coal"], round(3000 * (288 - 20) / 12))
+
+    def test_the_parts_come_from_units_readings(self):
+        self.assertEqual(self.out["partsByDay"], [{"region": "New South Wales", "period": "2026-11-01", "pumped_hydro": 10, "pumping": 70, "biomass": 5, "diesel": 0}, {"region": "New South Wales", "period": "2026-11-02", "pumped_hydro": 20, "pumping": 0, "biomass": 6, "diesel": 0}])
+        self.assertEqual(self.out["partsByMonth"], [{"region": "New South Wales", "period": "2026-11", "pumped_hydro": 30, "pumping": 70, "biomass": 11, "diesel": 0}])
+        self.assertEqual((self.out["partsOfOne"]["rows"][0]["diesel"], self.out["partsOfOne"]["split"][-1]), (44, "diesel"), "one state's months have its diesel")
+        self.assertEqual(({x["region"] for x in self.out["partsOfAll"]["rows"]}, self.out["partsOfAll"]["split"]), ({"New South Wales"}, ["pumped_hydro", "pumping"]), "for several, only the states with pumps are read")
+        self.assertEqual(self.out["partsByFive"], {"region": "New South Wales", "date": "2026-11-20", "pumped_hydro": [288, 0, 100], "pumping": [288, 240, 240], "biomass": [288, 0, 0], "diesel": [288, 3, 3]})
+        with open(ROOT / "data" / "display" / "other-units.csv", encoding="utf-8") as f:
+            rows = [r for r in csv.DictReader(line for line in f if not line.startswith("#")) if r["group"] == "other"]
+        for part, words in (("biomass", "bioenergy"), ("diesel", "liquid fuel")):
+            self.assertEqual(sorted(k for k, v in self.out["partOf"].items() if v == part), sorted(r["duid"] for r in rows if r["detail"].startswith(words)), part)
+
+    def test_lines_and_bars_take_their_fuels_colours(self):
+        strokes = lambda name: re.findall(r'fill="none" stroke="([^"]+)" stroke-width="[\d.]+" stroke-linejoin="round" stroke-linecap="round"( stroke-dasharray="[^"]+")?', self.out[name]["svg"])
+        light = "#d3d9dd"
+        self.assertEqual([(c, bool(d)) for c, d in strokes("coalStations")], [(light, False), ("#8B4513", False), (light, False), ("#666666", False), (light, True), ("#666666", True), (light, True), ("#666666", True)], "stations of one fuel are told apart by dashes")
+        self.assertEqual(len({d for c, d in strokes("coalStations")}), 3)
+        self.assertTrue({"Loy Yang A (LYA1)", "Bayswater (BW01)"} <= set(self.texts("coalStations")), "the state isn't said beside a station")
+        four = [c for c, d in strokes("alike")]
+        self.assertEqual(len(set(four)), 4)
+        self.assertNotIn("#666666", four, "past three of a fuel, a colour each")
+        self.assertEqual([c for c, d in strokes("flows")], [light, "#600060", "#9f339f"])
+        self.assertTrue({"Basslink to Vic", "QNI to Qld"} <= set(self.texts("flows")))
+        self.assertIn("Below zero is the other way", " ".join(self.texts("flows")))
+        self.assertEqual([(c, bool(d)) for c, d in strokes("hours2")], [("#008000", False), ("#008000", True)])
+        fills = lambda name: re.findall(r'<rect x="[\d.]+" y="[\d.]+" width="[\d.]+" height="[\d.]+" fill="([^"]+)"', self.out[name]["svg"])
+        self.assertEqual(fills("eachFuel"), ["#666666", "#4682B4", "#008000", "#00FFFF"])
+        self.assertTrue({"Coal", "Hydro", "Wind", "Batteries"} <= set(self.texts("eachFuel")))
+        said = " ".join(self.texts("eachFuel"))
+        self.assertIn("Hydro includes pumped hydro's output. Coal is black and brown together", said)
+
+    def test_a_battery_or_pumped_hydro_is_another_colour_when_it_takes_power(self):
+        self.assertRegex(self.out["battery"]["svg"], r'<linearGradient id="z00FFFF009999y\d+"')
+        self.assertRegex(self.out["battery"]["svg"], r'stroke="url\(#z00FFFF009999y\d+\)"')
+        self.assertTrue({"Discharging", "Charging"} <= set(self.texts("battery")))
+        self.assertTrue({"Generating", "Pumping"} <= set(self.texts("pumped")))
+        self.assertEqual(re.findall(r'<rect x="[\d.]+" y="[\d.]+" width="[\d.]+" height="[\d.]+" fill="([^"]+)"', self.out["pumped"]["svg"])[:3], ["#473593", "#66C2C2", "#473593"])
+        self.assertEqual(re.findall(r'<g fill="([^"]+)" stroke', self.out["batteryDots"]["svg"]), ["#00FFFF", "#009999"])
+
+    def test_batteries_charging_is_apart_from_pumping(self):
+        rows = self.out["charged"]["answer"]["rows"]
+        self.assertEqual({(x["region"], x["measure"], x["average_mw"]) for x in rows}, {("New South Wales", "battery_charging", 210), ("New South Wales", "pumping", 90), ("Victoria", "battery_charging", 300)})
+        self.assertTrue({"New South Wales, Batteries charging", "New South Wales, Pumped hydro pumping", "Victoria, Batteries charging"} <= set(self.texts("charged")))
+
+    def test_a_stack_of_bids_is_by_price_and_fuel(self):
+        self.assertEqual(self.out["bidsAsked"], ["bid_stack", {"region": "qld", "date": "2026-12-24", "start": "17:25", "end": "17:30"}])
+        self.assertEqual(self.out["bidsUsual"], {"region": "qld", "start": "17:55", "end": "18:00"}, "the newest day with bids, at 6 pm")
+        a = self.out["bids"]["answer"]
+        self.assertEqual([x["total_mw"] for x in a["mw_available_by_price"]], [600, 90, 305, 0, 0, 0, 380], "what was available, not all that was offered")
+        self.assertEqual(a["mw_available_by_price"][2], {"price_step": "$50 to $100", "total_mw": 305, "hydro": 55, "pumped_hydro": 250, "pumping": 240})
+        self.assertEqual((a["mw_available_by_price"][1]["battery_charging"], a["mw_available_by_price"][4]["loads"], a["price"]), (150, 25, 76.2))
+        t = self.texts("bids")
+        for words in ("Below $0", "$0 to", "and over", "Black coal", "Diesel and kerosene", "Pumped hydro", "Pumped hydro pumping", "Batteries charging", "Other loads"):
+            self.assertIn(words, t)
+        self.assertNotIn("Batteries", t, "none of it was available")
+        self.assertIn("The price was $76/MWh", " ".join(t))
+        self.assertEqual(self.out["bidErrors"], ["A bid stack is one state's: name it.", "at is a time of day, HH:MM, such as 18:00.", "The final bids aren't all in yet."])
 
 
 if __name__ == "__main__":
