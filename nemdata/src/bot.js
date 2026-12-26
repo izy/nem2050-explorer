@@ -670,11 +670,19 @@ function onlyOnce(text, numbers) {
   return more && /\b(?:(?:a|one|the) single|only one|just one|the only) (?:(?:5|five)[- ]minute )?(?:interval|period|time|reading)|\blasted (?:only|just) (?:that |the )?(?:one|a single|5|five)/i.test(text) ? [`That price was reached in ${more.value} five-minute intervals, not one: leave that out, or say how many.`] : [];
 }
 
+// "904 MW, not 925 MW": figures that far apart come from when and how each was read, or how rooftop solar is estimated.
+const CLOSE = 0.03;
+function closeCalls(text, question) {
+  const asked = new Set([...question.matchAll(/\d[\d,]*(?:\.\d+)?/g)].map((m) => Number(m[0].replace(/,/g, ""))));
+  return [...text.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(MW|%)[^.;\d]{0,40}\bnot (?:the post's |about |around )?(\d[\d,]*(?:\.\d+)?)\s*(MW|%)?/g)].flatMap((m) => { const [ours, theirs] = [m[1], m[3]].map((x) => Number(x.replace(/,/g, ""))); return asked.has(theirs) && theirs >= 20 && ours !== theirs && Math.abs(ours - theirs) <= CLOSE * theirs ? [`${m[1]} ${m[2]} and the post's ${m[3]} are within 3% of each other: that's a match, not an error. Say it's about right, and give yours if there's room.`] : []; });
+}
 // Someone's figure for demand called wrong when it's demand with rooftop solar added, at a time the answers have both for: two usual ways to count
 // it, not an error. AEMO's demand leaves rooftop solar out; most published shares of demand have it in.
 const WRONG = /\b(?:errors?|wrong|incorrect|inaccurate|overstate[sd]?|understate[sd]?|mistaken)\b|\bnot (?:the post's|the figure|right|correct|accurate|\d)|\b(?:doesn|don|isn|wasn|aren|weren)['\u2019]?t (?:match|right|correct|accurate)|\bbut (?:scheduled |grid )?demand\b/i;
 function rightOtherWay(text, question, results) {
-  if (!/\bdemand\b/i.test(question) || !WRONG.test(text)) return [];
+  if (!/\bdemand\b/i.test(question)) return [];
+  const near = closeCalls(text, question);
+  if (near.length || !WRONG.test(text)) return near;
   const claimed = [...question.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(MW|GW)\b/gi)].map((m) => ({ said: m[0], mw: Number(m[1].replace(/,/g, "")) * (/gw/i.test(m[2]) ? 1000 : 1) })).filter((x) => x.mw >= 100), pairs = [];
   const add = (d, r) => { if (typeof d === "number" && typeof r === "number" && r > 0) pairs.push({ grid: d, all: d + r }); };
   const walk = (v) => {
@@ -686,7 +694,9 @@ function rightOtherWay(text, question, results) {
     Object.values(v).forEach(walk);
   };
   walk(results);
-  for (const c of claimed) { const fit = pairs.find((x) => Math.abs(x.all - c.mw) <= 0.03 * x.all && Math.abs(x.grid - c.mw) > 0.03 * x.grid); if (fit) return [`The post's ${c.said} of demand matches the data once rooftop solar is added (${Math.round(fit.all).toLocaleString("en-AU")} MW; ${Math.round(fit.grid).toLocaleString("en-AU")} MW is demand without it), so it isn't an error, and nor is a share worked out from it. Say its demand holds up, counting rooftop solar.`]; }
+  // A reply that has the figure with rooftop solar in it says which way fits, whatever else it finds wrong.
+  const given = [...text.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*MW\b/g)].map((m) => Number(m[1].replace(/,/g, "")));
+  for (const c of claimed) { const fit = pairs.find((x) => Math.abs(x.all - c.mw) <= 0.03 * x.all && Math.abs(x.grid - c.mw) > 0.03 * x.grid); if (fit && !(/rooftop/i.test(text) && given.some((g) => Math.abs(g - fit.all) <= 0.01 * fit.all))) return [`The post's ${c.said} of demand matches the data once rooftop solar is added (${Math.round(fit.all).toLocaleString("en-AU")} MW; ${Math.round(fit.grid).toLocaleString("en-AU")} MW is demand without it), so it isn't an error, and nor is a share worked out from it. Say its demand holds up, counting rooftop solar.`]; }
   return [];
 }
 
