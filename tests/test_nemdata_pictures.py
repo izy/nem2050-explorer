@@ -111,7 +111,8 @@ keep("today", await drawChart(nowOn, soFar(), noon)); keep("todayNone", await dr
 keep("todayNem", await drawChart({ ...nowOn, regions: ["nem"] }, soFar(), noon)); keep("todayNemLacks", await drawChart({ ...nowOn, regions: ["nem"] }, soFar(["Tasmania"]), noon));
 const traded = (net) => async (n, a) => { const r = await (n === "fuel_mix" ? grid(true) : soFar())(n, a), x = r.structuredContent.answer; if (n === "day_on_the_grid") x.intervals = x.intervals.map((y, i) => ({ ...y, net_imports: net[i % 2] })); else if (x.rows && n !== "fuel_parts") x.rows = x.rows.map((y, i) => ({ ...y, net_imports_mwh: 1000 * net[y.period === "2026-02" ? 1 : 0] })); return r; };
 keep("imports", await drawChart({ ...year, imports: true }, traded([500, -200]), now)); keep("importsDay", await drawChart({ ...nowOn, imports: true }, traded([500, -200]), noon)); keep("importsNem", await drawChart({ ...nowOn, regions: ["nem"], imports: true }, soFar(), noon));
-keep("marketDay", await drawChart({ ...nowOn, period: "trading_day" }, soFar(), noon)); keep("todayPrice", await drawChart({ what: "price_and_demand", regions: ["qld"], period: "today" }, soFar(), noon));
+keep("marketDay", await drawChart({ ...nowOn, period: "trading_day" }, soFar(), noon)); const between = async (n, a) => { const r = await soFar()(n, a), x = r.structuredContent.answer; if (x.intervals) x.intervals = x.intervals.filter((y) => y.interval_ending > a.start && y.interval_ending <= a.end); return r; };
+keep("marketDayPast", await drawChart({ ...nowOn, period: "trading_day", from: "2026-12-18" }, between, noon)); keep("todayPrice", await drawChart({ what: "price_and_demand", regions: ["qld"], period: "today" }, soFar(), noon));
 const early = async (name, a) => { const r = await grid(true)(name, a); if (r.structuredContent.answer.intervals) r.structuredContent.answer.intervals.length = 20; return r; };
 keep("earlyPrice", await drawChart({ what: "price", regions: ["qld"], period: "today" }, early, Date.parse("2026-12-19T15:42:00Z")));
 
@@ -389,6 +390,9 @@ class Pictures(unittest.TestCase):
 
     def test_a_day_so_far_ends_at_the_next_hour(self):
         self.assertEqual([x for x in self.texts("today") if re.fullmatch(r"\d+ [ap]m", x)], ["12 am", "2 am", "4 am", "6 am", "8 am", "10 am", "12 pm"])
+        past = self.out["marketDayPast"]["answer"]
+        self.assertEqual((past["from"], past["to"]), ("2026-12-18 04:00", "2026-12-19 04:00"), "an earlier one, by its date")
+        self.assertNotIn("so far", past["shows"])
         self.assertEqual([x for x in self.texts("marketDay") if re.fullmatch(r"\d+ [ap]m", x)], ["4 am", "6 am", "8 am", "10 am", "12 pm"])
         self.assertEqual([x for x in self.texts("todayPrice") if re.fullmatch(r"\d+ [ap]m", x)][-1], "12 pm")
         self.assertEqual([x for x in self.texts("earlyPrice") if re.fullmatch(r"\d+ [ap]m", x)], ["12 am", "1 am", "2 am", "3 am", "4 am", "5 am", "6 am"], "six hours at the least")
