@@ -42,6 +42,11 @@ out.waits = waits.length; out.usd = db.prepare("SELECT usd FROM bot_page WHERE i
 // Cells that are things, and a picture with a piece missing.
 const farms = await drawTable({ tool: "fleet_capacity_factor", inputs: {}, columns: ["fleet_capacity_factor_pct", "highest", "lowest"] }, async () => ({ answer: { fuel: "wind", region: "Victoria", from: "2026-01", to: "2026-03", periods: ["2026 Q1", "2026 Q2"].map((period) => ({ period, fleet_capacity_factor_pct: 21.4, highest: { station: "Dundonnell Wind Farm", unit: "DUNDWF1", capacity_factor_pct: 34.7 }, lowest: { station: "Bald Hills", unit: "BALDHWF1", capacity_factor_pct: 1.7 } })) } }));
 out.farms = farms.chart ? farms.chart.svg : farms.error; out.pieces = ["[object Object]", "undefined MW", "NaN"].map((x) => { try { T(0, 0, 20, x); return "drawn"; } catch (e) { return e.message; } });
+// Rows are named: a battery by its name, not only its state; and a top 3 has three, for a tool that has no limit of its own.
+const packs = { from: "2026-11-01", to: "2026-11-30", ranking: ["Alpha", "Bravo", "Charlie", "Delta"].map((battery, i) => ({ rank: i + 1, battery, region: "Queensland", sold_mwh: 900 - i, net_revenue: 5000 - i })) }, asks = [];
+const fleet = async (n, a) => { asks.push({ ...a }); return a.limit ? { error: "Unknown argument: limit. batteries takes: unit, station." } : { answer: packs }; };
+const words = (r) => (r.chart ? [...r.chart.svg.matchAll(/>([^<>]+)</g)].map((m) => m[1]) : [r.error]);
+out.named = words(await drawTable({ tool: "batteries", inputs: { from: "2026-11", limit: 3, sort_by: "sold" }, columns: ["region", "sold_mwh"] }, fleet)); out.three = words(await drawTable({ tool: "batteries", inputs: { from: "2026-11" }, rows: 2 }, fleet)); out.askedLimit = asks.map((a) => a.limit || 0);
 process.stdout.write(JSON.stringify(out));
 """
 
@@ -101,6 +106,15 @@ class TryPage(unittest.TestCase):
         self.assertIn(">34.7%, Dundonnell Wind Farm<", self.out["farms"])
         self.assertIn(">1.7%, Bald Hills<", self.out["farms"])
         self.assertEqual(self.out["pieces"], ["part of the picture had no figure"] * 3)
+
+    def test_rows_have_their_names_and_as_many_as_asked(self):
+        for name in ("Alpha", "Bravo", "Charlie"):
+            self.assertIn(name, self.out["named"])
+        self.assertNotIn("Delta", self.out["named"])
+        self.assertTrue(any("highest energy sold first" in x for x in self.out["named"]), self.out["named"][:4])
+        self.assertIn("Bravo", self.out["three"])
+        self.assertNotIn("Charlie", self.out["three"])
+        self.assertEqual(self.out["askedLimit"], [3, 0, 0])
 
 
 if __name__ == "__main__":
