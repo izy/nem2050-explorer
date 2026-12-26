@@ -25,6 +25,8 @@
   const MOST = { "nsw1-qld1": 1377, "n-q-mnsp1": 239, "vic1-nsw1": 1935, "v-sa": 719, "v-s-mnsp1": 270, "nsw1-sa1": 800, "t-v-mnsp1": 597 };
   const odd = (v) => v != null && MOST[link] != null && Math.abs(v) > 2 * MOST[link];
   const drawn = (a) => a.map((v) => (odd(v) ? null : v));
+  const P = window.Palette;
+  const BAND = "#232627";  // the band between the limits as it shows on the page's ground (style.css): what the flow is drawn on
   const $ = (id) => document.getElementById(id);
   const NS = "http://www.w3.org/2000/svg";
   let index = null, link = null, day = null, data = null, sel = 0, moveLine = () => {}, timer = null;
@@ -176,7 +178,7 @@
       band();
       for (const vals of [exp, imp]) el("path", { d: pathOf(vals, x, my), class: "limit" }, svg);
     }
-    el("path", { d: pathOf(d.flow, x, my), class: "flow" }, svg);
+    P.line(svg, link, pathOf(d.flow, x, my), { ground: BAND, class: "flow" });
     // A live day whose figures began after midnight says so in the empty part of the chart.
     const first = d.live ? firstKnown(d.flow) : 0;
     if (first >= 12) {
@@ -231,8 +233,8 @@
     }
     // "How to read this chart", its last step: the chosen interval in words.
     if (window.howto) {
-      const where = f == null ? `the white line has no point yet` : Math.abs(f) < 0.5 ? "the white line is at zero: no flow"
-        : `the white line is ${f > 0 ? "above" : "below"} zero, at ${num(Math.abs(f))} MW towards ${f > 0 ? to : from}`;
+      const where = f == null ? `the flow line has no point yet` : Math.abs(f) < 0.5 ? "the flow line is at zero: no flow"
+        : `the flow line is ${f > 0 ? "above" : "below"} zero, at ${num(Math.abs(f))} MW towards ${f > 0 ? to : from}`;
       const known = d.export_limit && (d.export_limit[i] != null || d.import_limit[i] != null);
       const edge = !known ? "" : odd(d.export_limit[i]) || odd(d.import_limit[i]) ? "; AEMO's records give a limit here that isn't believable, so the chart leaves it out" : lim ? `; it touches the band's edge, so the link was carrying all it could towards ${lim === "to" ? to : from}`
         : "; it's inside the band, so the link could have carried more";
@@ -297,6 +299,7 @@
     $("pick").value = d.date;
     $("prev").disabled = !stepDay(link, d.date, -1);
     $("next").disabled = !stepDay(link, d.date, 1);
+    P.paint($("legend-flow"), link, BAND);
     $("legend-from").textContent = `Price in ${from}`;
     $("legend-to").textContent = `Price in ${to}`;
   }

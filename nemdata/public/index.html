@@ -23,6 +23,7 @@
 <script src="/assets/nav.js" defer></script>
 <script src="/assets/chrome.js" defer></script>
 <script src="/assets/howto.js" defer></script>
+<script src="/assets/palette.js" defer></script>
 <script src="/assets/daychart.js" defer></script>
 <script src="/assets/now.js" defer></script>
 <script src="/assets/day.js" defer></script>
@@ -116,7 +117,7 @@
         <li>Read it left to right: midnight to midnight in 5-minute steps, NEM time (AEST, no daylight saving). The shaded part on the right is the rest of the day, still to come.</li>
         <li>The top panel is the wholesale price, in dollars per megawatt-hour ($/MWh). $100/MWh is 10 cents a kilowatt-hour. Below zero, generators pay to send power out for those 5 minutes.</li>
         <li>The coloured layers are the power each kind of station was sending out, in megawatts (MW), stacked on top of each other: a layer's thickness is that fuel's output, and the top of the stack is all of them together. The key under the chart names the layers, top first.</li>
-        <li>Below zero: batteries charging and pumped hydro pumping, taking power from the grid.</li>
+        <li>Below zero: batteries charging and pumped hydro pumping, taking power from the grid. Where a state has both, they are added up here as one figure, so the layer is striped in both colours.</li>
         <li>The two lines: demand, AEMO's scheduled demand for the region (what scheduled and semi-scheduled generators and imports supply; it leaves out what smaller non-scheduled generators and rooftop solar supply), and net imports, the power coming in from other regions (below zero, going out).</li>
         <li>Rooftop solar, in pale yellow on top, is AEMO's estimate for each half hour. It comes out about 35 minutes after the half hour ends, so the newest part of the chart is without it.</li>
         <li>Move the Time of day slider, or tap Peak demand or Now, to see one 5-minute interval's figures in the table.</li>
@@ -193,10 +194,10 @@
         <li>Read it left to right: midnight to midnight in 5-minute steps, NEM time (AEST, no daylight saving).</li>
         <li>The top panel is the wholesale price, in dollars per megawatt-hour ($/MWh). $100/MWh is 10 cents a kilowatt-hour. Below zero, generators pay to send power out for those 5 minutes.</li>
         <li>The coloured layers are the power each kind of station was sending out, in megawatts (MW), stacked on top of each other: a layer's thickness is that fuel's output, and the top of the stack is all of them together. The key under the chart names the layers, top first.</li>
-        <li>Below zero: batteries charging and pumped hydro pumping, taking power from the grid.</li>
+        <li>Below zero: batteries charging and pumped hydro pumping, taking power from the grid. Where a state has both, they are added up here as one figure, so the layer is striped in both colours.</li>
         <li>The two lines: demand, AEMO's scheduled demand for the region (what scheduled and semi-scheduled generators and imports supply; it leaves out what smaller non-scheduled generators and rooftop solar supply), and net imports, the power coming in from other regions (below zero, going out).</li>
         <li>Rooftop solar, as AEMO estimates it, sits on top of the stack in pale yellow, on days AEMO's estimate is on hand.</li>
-        <li>Where AEMO's records of who set the price are on hand, a thin strip under the price shows which fuel's offers set it in each 5 minutes.</li>
+        <li>Where AEMO's records of who set the price are on hand, a thin strip under the price shows which fuel's offers set it in each 5 minutes. Coal is striped grey and brown there, as black and brown coal are counted together in it; dark purple is the Basslink cable.</li>
         <li>Move the Time of day slider, or tap Peak demand or Latest, to see one 5-minute interval's figures in the table.</li>
         <li class="howto-step" hidden><strong>On the chart now:</strong> <span class="howto-now" id="day-howto-now"></span></li>
       </ol>

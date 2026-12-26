@@ -6,8 +6,19 @@
 (() => {
   const REGIONS = { all: "All regions", NSW1: "New South Wales", QLD1: "Queensland", SA1: "South Australia", TAS1: "Tasmania", VIC1: "Victoria" };
   const TABS = [["all", "All"], ["NSW1", "NSW"], ["QLD1", "QLD"], ["SA1", "SA"], ["TAS1", "TAS"], ["VIC1", "VIC"]];
-  const FUELS = [["coal", "Coal", "#a6561c"], ["gas", "Gas", "#6dd3bd"], ["hydro", "Hydro", "#178a4c"], ["other", "Other", "#8a8f93"],
-    ["battery", "Batteries", "#5a64c8"], ["wind", "Wind", "#7fa6e3"], ["solar", "Solar farms", "#eea23a"]];
+  const FUELS = [["coal", "Coal"], ["gas", "Gas"], ["hydro", "Hydro"], ["other", "Other"], ["battery", "Batteries"], ["wind", "Wind"], ["solar", "Solar farms"]];
+  // The chart's bars, by kind (palette.js has their colours): energy sent out, then energy taken from the grid.
+  const P = window.Palette;
+  const MADE = [["black_coal", "Black coal"], ["brown_coal", "Brown coal"], ["gas", "Gas"], ["hydro", "Hydro"], ["pumped_hydro", "Pumped hydro generating"], ["diesel", "Diesel and kerosene"],
+    ["biomass", "Bioenergy"], ["other", "Other"], ["battery", "Batteries generating"], ["wind", "Wind"], ["solar", "Solar farms"]];
+  const USED = [["battery_charging", "Batteries charging"], ["pumping", "Pumped hydro pumping"], ["load", "Other loads"]];
+  // The generating units of the stations with pumps of their own: Wivenhoe, Shoalhaven and Kidston. Tumut 3's units count with
+  // hydro: AEMO registers its pumps as a station apart, and its records don't say how much of its output was pumped water.
+  const PUMPED = new Set(["W/HOE#1", "W/HOE#2", "SHGEN", "KIDSPHG1", "KIDSPHG2"]);
+  const madeBy = (u) => (u.fuel === "coal" ? P.coalIn(u.region) : u.fuel === "hydro" ? (PUMPED.has(u.duid) ? "pumped_hydro" : "hydro")
+    : /^liquid fuel/.test(u.fuel_detail || "") ? "diesel" : /^bioenergy/.test(u.fuel_detail || "") ? "biomass" : u.fuel || "other");
+  // A load is a battery charging where its station has a battery: before two-way units, each battery's charging side was a load.
+  const usedBy = (u, batteries) => (u.type === "BIDIRECTIONAL" || u.fuel === "battery" || batteries.has(u.station) ? "battery_charging" : u.fuel === "hydro" ? "pumping" : "load");
   const FUEL = Object.fromEntries(FUELS.map(([k, l]) => [k, l]));
   // The file's seven price ranges, shown in three groups.
   const GROUPS = [["Below $0", [0]], ["$0 to $50", [1]], ["$50 to $300", [2, 3]], ["$300 and above", [4, 5, 6]]];
@@ -184,32 +195,40 @@
     return e;
   }
 
-  // Energy dispatched by fuel, with each fuel's average price received at the end of its bar.
+  // Energy added up over groups of units, with the average price; groups with none are left out.
+  const added = (units, groups, of, energy, price) => groups.map(([k, label]) => {
+    const us = units.filter((u) => of(u) === k), e = sum(us.map((u) => u[energy])), rev = sum(us.map((u) => (u[price] || 0) * (u[energy] || 0)));
+    return { k, label, e, price: e >= 1 ? rev / e : null };
+  }).filter((r) => r.e >= 1);
+
+  // Energy dispatched by kind, with each kind's average price received at the end of its bar; under it, the energy batteries
+  // took to charge and pumped hydro to pump, with the average price paid.
   function chart() {
     const svg = $("chart");
     svg.textContent = "";
     const units = data.units.filter((u) => region === "all" || u.region === region);
-    const rows = FUELS.map(([k, label, colour]) => {
-      const us = units.filter((u) => (u.fuel || "other") === k);
-      const e = sum(us.map((u) => u.energy_mwh)), rev = sum(us.map((u) => (u.avg_price_received || 0) * (u.energy_mwh || 0)));
-      return { k, label, colour, e, price: e >= 1 ? rev / e : null };
-    }).filter((r) => r.e >= 1);
+    const batteries = new Set(units.filter((u) => u.fuel === "battery" && u.type !== "LOAD").map((u) => u.station));
+    const made = added(units, MADE, madeBy, "energy_mwh", "avg_price_received"), used = added(units, USED, (u) => usedBy(u, batteries), "consumed_mwh", "avg_price_paid");
     const W = Math.max(300, Math.min(960, Math.round(svg.getBoundingClientRect().width) || 960));
-    const small = W < 600, row = 30, H = 20 + rows.length * row + 10, L = small ? 96 : 120, R = small ? 124 : 250;
+    const small = W < 600, row = small ? 36 : 30, gap = used.length ? 34 : 0, H = 20 + (made.length + used.length) * row + gap + 10, L = small ? 116 : 196, R = small ? 124 : 250;
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    const max = Math.max(1, ...rows.map((r) => r.e));
-    rows.forEach((r, i) => {
-      const y = 20 + i * row, w = ((W - L - R) * r.e) / max;
-      el("text", { x: L - 8, y: y + 15, class: "tick", "text-anchor": "end" }, svg).textContent = r.label;
-      el("rect", { x: L, y: y + 3, width: Math.max(1, w).toFixed(1), height: 18, fill: r.colour }, svg);
-      el("text", { x: L + w + 6, y: y + 16, class: "tick" }, svg).textContent = small
-        ? `${gwh(r.e)} · ${money(r.price, 0)}`
-        : `${gwh(r.e)} · ${money(r.price)} per MWh`;
-    });
-    const total = sum(rows.map((r) => r.e));
-    $("chart-summary").textContent = `${REGIONS[region]}, ${fmtMonth(month)}: ` + rows.map((r) => `${r.label.toLowerCase()} ${gwh(r.e)} at an average `
-      + `${money(r.price)} per MWh received`).join("; ") + `. Total ${gwh(total)}.`;
-    return { rows, total };
+    const max = Math.max(1, ...made.map((r) => r.e), ...used.map((r) => r.e));
+    const draw = (r, y, words) => {
+      const w = ((W - L - R) * r.e) / max, mid = r.label.length > 12 ? r.label.lastIndexOf(" ") : -1;
+      // On a phone a long name takes two lines.
+      for (const [text, dy] of small && mid > 0 ? [[r.label.slice(0, mid), 9], [r.label.slice(mid + 1), 25]] : [[r.label, 16]]) {
+        el("text", { x: L - 8, y: y + dy, class: "tick", "text-anchor": "end" }, svg).textContent = text;
+      }
+      P.bar(svg, r.k, { x: L, y: y + 3, width: Math.max(1, w), height: 18 });
+      el("text", { x: L + w + 6, y: y + 16, class: "tick" }, svg).textContent = small ? `${gwh(r.e)} · ${money(r.price, 0)}` : `${gwh(r.e)} · ${money(r.price)} per MWh${words}`;
+    };
+    made.forEach((r, i) => draw(r, 20 + i * row, ""));
+    if (used.length) el("text", { x: 0, y: 20 + made.length * row + 20, class: "axis" }, svg).textContent = "Taken from the grid, and the average price paid";
+    used.forEach((r, i) => draw(r, 20 + (made.length + i) * row + gap, " paid"));
+    const total = sum(made.map((r) => r.e)), list = (rows, word) => rows.map((r) => `${r.label.toLowerCase()} ${gwh(r.e)} at an average ${money(r.price)} per MWh ${word}`).join("; ");
+    $("chart-summary").textContent = `${REGIONS[region]}, ${fmtMonth(month)}: ${list(made, "received")}. Total ${gwh(total)}.`
+      + (used.length ? ` Taken from the grid: ${list(used, "paid")}.` : "");
+    return { rows: added(units, FUELS, (u) => u.fuel || "other", "energy_mwh", "avg_price_received"), total };
   }
 
   // The headline: the month's energy and the average price received across all units, by region; never a company.
