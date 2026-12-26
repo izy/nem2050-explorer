@@ -223,12 +223,17 @@ class Builder(Case):
 
 
 HARNESS = r"""
-const { runTool } = await import(process.argv[1]), { readFileSync } = await import("node:fs"), files = { "outages/planned.json": readFileSync(process.argv[2], "utf8") }, now = Date.parse("2026-12-25T22:00:00Z");
+const { runTool } = await import(process.argv[1]), { unitsKey } = await import(new URL("today.js", process.argv[1])), { forget } = await import(new URL("cache.js", process.argv[1])), { readFileSync } = await import("node:fs"), files = { "outages/planned.json": readFileSync(process.argv[2], "utf8") }, now = Date.parse("2026-12-25T22:00:00Z");
 const env = (f) => { const get = async (k) => (f[k] ? { text: async () => f[k], json: async () => JSON.parse(f[k]), size: 1 } : null); return { SITE: { get, head: get } }; };
 const ask = async (a, f = files, at = now) => { const r = await runTool(env(f), "planned_outages", a, at, null); return r.structuredContent || JSON.parse(r.content[0].text); };
 const asked = JSON.parse(process.argv[3]), out = {};
 for (const [k, a] of Object.entries(asked)) out[k] = await ask(a);
 out.none = await ask({}, {}); out.refused = await ask({}, { "outages/planned.json": '{"asked":"2026-12-26","refusals":[{}]}' }); out.old = await ask({}, files, Date.parse("2027-01-04T22:00:00Z"));
+// Yesterday's and today's readings, an hour a file: TAR1 off all along, STA1 off from 6 am, CAL3 running, BW01 with no readings yet today.
+const live = { "live/units.json": { units: { TAR1: ["qld", "coal", "G"], STA1: ["qld", "coal", "G"], CAL3: ["qld", "coal", "G"] } } };
+for (const [d, n] of [["2026-12-25", 24], ["2026-12-26", 8]]) for (let h = 0; h < n; h++) live[unitsKey(d, h)] = { updated_at: `${d}T00:00:00Z`, units: { TAR1: Array(12).fill(-1.2), CAL3: Array(12).fill(300), STA1: Array(12).fill(d === "2026-12-26" && h >= 6 ? 0 : 200) } };
+const withLive = { ...files, ...Object.fromEntries(Object.entries(live).map(([k, v]) => [k, JSON.stringify(v)])) };
+forget(); out.now = await ask({ region: "qld", from: "2026-12-26", to: "2026-12-26" }, withLive); out.later = await ask({ region: "qld", from: "2027-02" }, withLive);
 process.stdout.write(JSON.stringify(out));
 """
 ASKED = {"next": {"region": "qld", "fuel": "coal"}, "march": {"unit": "er03", "from": "2027-03"}, "february": {"station": "eraring", "from": "2027-02"}, "month": {"region": "nsw,qld", "fuel": "coal", "from": "2027-01", "totals": "month"},
@@ -295,11 +300,19 @@ class Tool(Case):
         one = self.out["one"]["answer"]
         self.assertEqual((len(one["already_out_or_reduced"]), len(one["coming"]), one["found"], one["mw_out"]["total"]), (1, 1, {"already": 2, "coming": 3}, a["mw_out"]["total"]), "the totals cover them all")
 
+    def test_coal_units_off_now(self):
+        n = self.out["now"]["answer"]["coal_units_now"]
+        self.assertEqual((n["as_of"], n["units_running"], n["running_mw"]), ("2026-12-26 08:00", 1, 300))
+        self.assertEqual([{k: v for k, v in x.items() if k in ("unit", "off_since", "off_since_before", "expected_back")} for x in n["units_off"]],
+                         [{"unit": "STA1", "off_since": "2026-12-26 06:05", "expected_back": None}, {"unit": "TAR1", "off_since_before": "2026-12-25 00:05", "expected_back": "2027-02-01"}])
+        self.assertNotIn("coal_units_now", self.out["later"]["answer"], "about the days ahead only")
+        self.assertNotIn("coal_units_now", self.out["next"]["answer"], "no readings on hand")
+
     def test_every_figure_is_defined(self):
         def keys(v):
             return {k for k, x in v.items() for k in {k} | keys(x)} if isinstance(v, dict) else {k for x in v for k in keys(x)} if isinstance(v, list) else set()
         plain = {"from", "to", "regions", "region", "fuel", "station", "unit", "coal", "gas", "month", "day", "by_day", "by_month", "first_day", "last_day", "already"}
-        for k in ASKED:
+        for k in [*ASKED, "now"]:
             if "answer" in self.out[k]:
                 self.assertEqual(keys(self.out[k]["answer"]) - plain - set(self.out[k]["definitions"]), set(), k)
 

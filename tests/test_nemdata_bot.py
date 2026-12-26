@@ -125,6 +125,7 @@ out.lackingRefused = await run([reply("I don't have prices.", [], "not_in_data")
   out.fleetBad = [await b.fleetCapacityFactor({ fuel: "nuclear", from: "2026-01" }, units, 0), await b.fleetCapacityFactor({ fuel: "wind", from: "2026" }, units, 0), await b.fleetCapacityFactor({ fuel: "wind", from: "2020-01", by: "month" }, units, at("2026-12-25T10:00:00Z"))];
   out.dayBad = [await b.tradingDay({ trading_day: "2027-01-01" }, call, at("2026-12-25T10:00:00Z")), await b.tradingDay({ region: "wa" }, call, at("2026-12-25T10:00:00Z"))];
 }
+{ const t = b.botTools(); out.unwrapped = [b.unwrapped({ inputs: { measure: "price", region: "sa", from: null }, kind: "lines" }, t.get("interval_stats")), b.unwrapped({ inputs: { a: 1 }, kind: "lines" }, t.get("chart_stats")), b.unwrapped({ region: "sa" }, t.get("prices"))]; }
 out.sums = { total: b.calculate({ what: "wind and gas", sum: "total", numbers: [7924411, 1728507] }, DATA), change: b.calculate({ what: "x", sum: "percent_change", numbers: [53.64, 70.6] }, DATA),
   share: b.calculate({ what: "x", sum: "share_percent", numbers: [1728507, 7924411] }, DATA), invented: b.calculate({ what: "x", sum: "total", numbers: [7924411, 12] }, DATA), three: b.calculate({ what: "x", sum: "difference", numbers: [53.64, 70.6, 77.93] }, DATA) };
 out.summed = await run([open, get, say("calculate", { what: "wind and gas", sum: "total", numbers: [7924411, 1728507] }), reply("Wind and gas made 9.7 million MWh.", [f("9.7 million MWh", 9652918, "result")])]);
@@ -436,6 +437,9 @@ class Bot(unittest.TestCase):
         late = self.out["afterMidnight"]["answer"]
         self.assertEqual([late["trading_day"], late["to"], late["regions"][0]["volume_weighted_price"], len(late["regions"])], ["2026-12-25", "2026-12-26T00:05", 47.5, 1], "at 2 am it's still the day before's")
         self.assertTrue(all("error" in x for x in self.out["dayBad"]))
+
+    def test_inputs_given_the_way_the_chart_tools_take_them(self):
+        self.assertEqual(self.out["unwrapped"], [{"measure": "price", "region": "sa"}, {"inputs": {"a": 1}, "kind": "lines"}, {"region": "sa"}])
 
     def test_sums_are_done_by_code_on_the_datas_own_numbers(self):
         s = self.out["sums"]

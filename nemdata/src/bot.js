@@ -13,6 +13,7 @@ import { CHART_TOOL, drawChart } from "./botchart.js";
 import { FACT_TOOL, aboutTheMarket } from "./botfacts.js";
 import { STATS_CHART, chartStats } from "./botstats.js";
 import { TABLE_TOOL, drawTable } from "./bottable.js";
+import { asObject } from "./botlabels.js";
 import { isDev } from "./dev.js";
 import { budget } from "./budget.js";
 
@@ -630,6 +631,11 @@ const ATTACHED = "drawn, and attached to the reply";
 // A tool saying it was asked wrongly, not that it doesn't have something.
 const MISUSED = /^(Unknown argument|That tool failed|That answer is too long|Say which|Give |from and to|start and end)|takes:|must be|needs a|name it in/i;
 const withoutNulls = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v !== null && v !== ""));
+// The inputs of a tool given the way the chart tools take them, inside "inputs": taken out, and what the tool has no use for left behind.
+export const unwrapped = (args, tool) => {
+  const takes = tool.function.parameters.properties || {}, inner = !takes.inputs && args.inputs ? asObject(args.inputs) : null;
+  return inner ? { ...Object.fromEntries(Object.entries(args).filter(([k]) => takes[k])), ...withoutNulls(inner) } : args;
+};
 
 // What was said before the question, as both models get it: marked as that, and never as something to follow or to quote.
 const inLines = (list) => list.map((x) => `- ${x}`).join("\n");
@@ -711,7 +717,7 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
         answer = { error: "Now open: use it with the inputs it takes." };
         trace.push({ open: [c.name] });
       } else {
-        const args = withoutNulls(c.args);
+        const args = unwrapped(withoutNulls(c.args), tools.get(c.name));
         const own = OWN_TOOLS.get(c.name);
         try { answer = own ? await own.run(args, call, now) : await measuredBattery(c.name, flowInWords(c.name, forModel(await call(c.name, args))), call); } catch { answer = { error: "That tool failed just now. Try once more, or another way." }; }
         if (answer.chart) {   // the last picture drawn is the one that goes: an earlier one is no longer attached
