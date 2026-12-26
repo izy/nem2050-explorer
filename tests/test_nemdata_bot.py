@@ -291,6 +291,9 @@ out.skipped.push(about("Coal was the largest source, then wind and rooftop solar
   const post = "check for errors: renewables reached 158.75% of state demand at 7:10am, with wind at 1,930 MW against demand of 1,503 MW", at710 = [{ answer: { region: "South Australia", intervals: [{ interval_ending: "07:10", demand: 1185.7, rooftop: 333.3, wind: 1930 }] } }], columns = [{ answer: { interval_columns: ["interval_ending", "demand", "rooftop"], intervals: [["07:10", 1185.7, 333.3]] } }];
   const judged = (text, data = at710, q = post) => b.checkReply({ kind: "answer", text, figures: [] }, data, q, at26).filter((x) => /once rooftop solar is added/.test(x)).length;
   out.otherWay = [judged("Several errors. Demand was 1,186 MW, not the post's figure."), judged("Several errors. Demand was 1,186 MW, not the post's figure.", columns), judged("The figures hold up: demand was about 1,519 MW with rooftop solar."), judged("That's wrong: demand was 1,186 MW.", at710, "was SA demand 2,400 MW at 7:10am?"), judged("Not right: wind was lower.", at710, "was wind 1,503 MW at 7:10?"), judged("Demand holds up at about 1,519 MW with rooftop solar, but wind was 1,930 MW, not 2,500 MW.")];
+  out.windNotDemand = judged("Wrong: demand was 1,021 MW.", [{ answer: { intervals: [{ demand: 1021, rooftop: 880 }] } }]);   // 1,901 MW is near the post's wind, not its demand
+  out.quoted = b.checkReply({ kind: "answer", text: "Demand of 1,503 MW holds up: 1,519 MW with rooftop solar counted.", figures: [{ shown: "1,503 MW", value: 1503, field: "claimed" }, { shown: "1,519 MW", value: 1519, field: "demand_and_rooftop" }] }, [{ answer: { intervals: [{ interval_ending: "07:10", demand_and_rooftop: 1519 }] } }], post, at26);
+  out.withRoof = (await b.serverTool("day_on_the_grid", { region: "sa", date: "2026-12-23" }, async () => ({ structuredContent: { answer: { region: "South Australia", intervals: [{ interval_ending: "07:10", demand: 1185.7, rooftop: 333.3, wind: 1930, solar: 191, hydro: 0 }, { interval_ending: "07:15", demand: 1184, rooftop: null, wind: 1, solar: 1, hydro: 0 }] } } }))).answer;
   const close = (text) => b.checkReply({ kind: "answer", text, figures: [] }, at710, `${post}. Exports 925 MW`, at26).filter((x) => /within 3%/.test(x)).length;
   out.close = [close("Net exports were 904 MW, not 925 MW, with demand of 1,519 MW counting rooftop solar."), close("Renewables were 162% of demand, not 158.75%, counting rooftop solar."), close("Net exports were 700 MW, not 925 MW, with demand of 1,519 MW counting rooftop solar."), close("Exports fit. Demand of 1,503 MW doesn't: it was 1,186 MW, or about 1,536 MW with rooftop solar added.")];
 }
@@ -474,6 +477,9 @@ class Bot(unittest.TestCase):
     def test_demand_counted_the_other_way(self):
         self.assertEqual(self.out["otherWay"], [1, 1, 0, 0, 0, 0], "an error only if neither way of counting demand fits")
         self.assertEqual(self.out["close"], [1, 1, 0, 1])
+        self.assertEqual((self.out["windNotDemand"], self.out["quoted"]), (0, []))
+        self.assertIn("demand_and_rooftop", json.dumps(self.out["withRoof"]))
+        self.assertIn("1519", json.dumps(self.out["withRoof"]))
 
     def test_stops_are_not_units(self):
         wrong, right, units = self.out["stops"]
