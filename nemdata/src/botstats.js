@@ -2,7 +2,7 @@
 // row, or a scatter of one measure against another. As in botchart.js, the model says what to draw and never gives a number.
 import { BACK, LOAD, edgeOf, hasPumps, linkColour, measureColour, plainFor, textured, unitColour } from "./botcolours.js";
 import { BLUE, BOX, FAR, GREY, H, LINES, REGIONS, T, W, along, f1, frame, lineOf, pair, room, rules, sheet, ticks, twoScales, twoSided } from "./botchart.js";
-import { offered, splitOffers } from "./botoffers.js";
+import { splitOffers, withOffers } from "./botoffers.js";
 import { MONTHS, STATES, asObject, capital, clock, figure, headOf, hoursSaid, placesFor, plant, spanSaid, titleOf, unitOf, widthOf, words, wrap } from "./botlabels.js";
 
 export const STATS_CHART = { type: "function", function: { name: "chart_stats",
@@ -140,15 +140,7 @@ export async function chartStats(args, call, now = 0) {
   if (!inputs || !["bars", "lines", "scatter", "duration"].includes(args.kind)) return { error: "Give inputs (an object with interval_stats' inputs) and kind (bars, lines, scatter or duration)." };
   if (args.kind === "duration") return duration(args, inputs, call, now);
   if (args.kind === "scatter") return scatter(args, inputs, call, now);
-  const byMonth = new Map(), { offers, rest, first } = splitOffers(inputs.measure), stats = async (a) => { const r = await call("interval_stats", a); return (r && r.structuredContent) || JSON.parse(r.content[0].text); };
-  // Capacity on offer comes from the units' bids, and the rest from interval_stats: the first asked for stays first.
-  const get = async (a) => {
-    if (!offers.length) return stats(a);
-    const x = await offered(offers, a, call, now, byMonth);
-    if (x.error || !rest.length) return x;
-    const y = await stats({ ...a, measure: rest.join(", ") });
-    return y.error || !y.answer ? y : { ...y, answer: { ...x.answer, ...y.answer, rows: first ? [...x.answer.rows, ...y.answer.rows] : [...y.answer.rows, ...x.answer.rows] } };
-  };
+  const byMonth = new Map(), get = (a) => withOffers(a, call, now, byMonth);
   let b;
   // More hours, days or weeks than one answer holds are asked for a piece at a time.
   const isDate = /^\d{4}-\d{2}-\d{2}$/, ends = [wholeDate(inputs.from), wholeDate(inputs.to || inputs.from, true)], per = { each_hour: 1 / 24, day: 1, week: 7 }[inputs.group_by];
@@ -167,6 +159,7 @@ export async function chartStats(args, call, now = 0) {
   b = { ...b, answer: await apartCharging(b.answer, inputs, get) };
   let spans = null;
   if (args.against && args.against.from) { const two = await beside(b.answer, args.against, inputs, get); if (two.error) return two; b = { ...b, answer: two.answer }; spans = two.spans; }
+  if (b.answer.rows.length === 1 && splitOffers(inputs.measure).offers.length) return { answer: { chart: "none drawn: it is a single figure", ...b.answer } };
   const rows = b.answer.rows, measures = [...new Set(rows.map((x) => x.measure))], has = (m, f) => rows.some((x) => x.measure === m && typeof x[f] === "number");
   // Each measure's own figure: the one asked for if it has it, or its average or share.
   const fieldOf = new Map(measures.map((m) => [m, args.plot && has(m, args.plot) ? args.plot : MAIN.find((f) => has(m, f))]).filter(([, f]) => f)), fields = [...new Set(fieldOf.values())];

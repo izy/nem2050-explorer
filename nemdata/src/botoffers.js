@@ -53,3 +53,14 @@ export async function offered(fuels, inputs, call, now, held = new Map()) {
   const last = new Date(Date.parse(`${newest}:00Z`) - 1).toISOString().slice(0, 10);
   return { answer: { from: `${start}-01`, to: last, group_by: by, rows, about_available: `The average, over every 5 minutes, of the maximum availability (MAXAVAIL) in the units' final bids, added up: what they told the market they could run at. A unit that offered nothing counts as zero.${fuels.some((f) => /wind|solar/.test(f)) ? " Wind and solar farms mostly bid their full size whatever the weather, so theirs says little about what they could make." : ""}${months.some((m) => m >= "2021-03" && m <= "2024-07") ? " March 2021 to July 2024 is rebuilt from AEMO's record of every bid and rebid." : ""}` } };
 }
+
+// What interval_stats' inputs ask for, with capacity on offer among the measures: that from the units' bids and the rest from
+// interval_stats, whichever was named first staying first.
+export async function withOffers(inputs, call, now, held) {
+  const { offers, rest, first } = splitOffers(inputs.measure), stats = async (a) => { const r = await call("interval_stats", a); return (r && r.structuredContent) || JSON.parse(r.content[0].text); };
+  if (!offers.length) return stats(inputs);
+  const x = await offered(offers, inputs, call, now, held);
+  if (x.error || !rest.length) return x;
+  const y = await stats({ ...inputs, measure: rest.join(", ") });
+  return y.error || !y.answer ? y : { ...y, answer: { ...x.answer, ...y.answer, rows: first ? [...x.answer.rows, ...y.answer.rows] : [...y.answer.rows, ...x.answer.rows] } };
+}
