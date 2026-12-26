@@ -12,6 +12,7 @@ import { LINK_LABELS, toolList, runTool } from "./mcp.js";
 import { CHART_TOOL, drawChart } from "./botchart.js";
 import { FACT_TOOL, aboutTheMarket, knownFor } from "./botfacts.js";
 import { STATS_CHART, chartStats } from "./botstats.js";
+import { splitOffers, withOffers } from "./botoffers.js";
 import { TABLE_TOOL, drawTable } from "./bottable.js";
 import { asObject, capital } from "./botlabels.js";
 import { hasPumps } from "./botcolours.js";
@@ -229,6 +230,8 @@ export function flowInWords(name, out, newest = null) {
 // that set it most often are listed instead, named, with their share.
 const MOST_OFTEN = 10;
 async function adapted(name, args, call) {
+  // Capacity on offer isn't interval_stats' own, but is asked for as if it were.
+  if (name === "interval_stats" && splitOffers(args.measure).offers.length) return { structuredContent: await withOffers(args, call) };
   const r = await call(name, args), body = (r && r.structuredContent) || JSON.parse(r.content[0].text), a = body.answer;
   // What's been built, by year and by state as well, so that either can be drawn: added up here, since a model can't.
   if (name === "whats_been_built" && a && a.mw_added_by_year) {

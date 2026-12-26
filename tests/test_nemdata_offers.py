@@ -29,6 +29,9 @@ const draw = (measure) => chartStats({ kind: "lines", inputs: { measure, region:
 const one = await draw("coal_available"); out.ranks = asked.filter(([n]) => n === "rank_units").length;
 const price = await draw("coal_available, price"), both = await draw("coal_available, coal");
 out.charts = [one, price, both].map((x) => ({ error: x.error || null, shows: x.answer && x.answer.shows, svg: x.chart && x.chart.svg }));
+// A single figure is given without a picture, and in words by the bot's interval_stats.
+const single = await chartStats({ kind: "bars", inputs: { measure: "coal_available", region: "vic", from: "2026-01", to: "2026-01", group_by: "month" } }, call, now); out.single = [!!single.chart, single.answer.chart, single.answer.rows[0].average_mw];
+const { serverTool } = await import(process.argv[1].replace("botoffers", "bot")), said = await serverTool("interval_stats", { measure: "coal_available", region: "vic", from: "2026-01", to: "2026-01" }, call); out.said = said.answer.rows;
 console.log(JSON.stringify(out));
 """
 
@@ -68,6 +71,10 @@ class Offers(unittest.TestCase):
         self.assertIn("Coal available (MAXAVAIL)", one["svg"])
         self.assertIn("Left: Coal available (MAXAVAIL). Right: Price", price["shows"])
         self.assertNotIn("stroke-dasharray", both["svg"], "a colour each, beside output")
+
+    def test_one_figure(self):
+        self.assertEqual(self.out["single"], [False, "none drawn: it is a single figure", 450])
+        self.assertEqual([(r["measure"], r["average_mw"]) for r in self.out["said"]], [("coal_available", 450)])
 
 
 if __name__ == "__main__":
