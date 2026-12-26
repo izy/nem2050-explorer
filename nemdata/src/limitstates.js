@@ -18,7 +18,20 @@ const linksIn = (words) => LINKS.flatMap(([re, two]) => (re.test(words) ? two : 
 const statesIn = (words) => [...String(words).matchAll(/\b(NSW|QLD|SA|TAS|VIC)1?\b/gi)].map((m) => NAMED[m[1].toUpperCase()]);
 
 // unitRegion(text): the state of the unit whose code the text starts with, or null.
+// A code that names one state can still be for the flow to the next one, where AEMO's words say so: "Qld to NSW limit", "limit
+// Murraylink (SA to Vic)". Words that only mention a flow ("if Heywood flow is above 400 MW") don't count.
+const ST = "(NSW|QLD|SA|VIC|TAS)\\w*", FLOWS = [new RegExp(`\\blimit (?:the )?(?:flow (?:from )?)?${ST} to ${ST}\\b`, "i"), new RegExp(`\\b${ST} to ${ST}(?: flow)?(?: overall| upper| lower)? limits?\\b`, "i"), new RegExp(`^(?:Out ?= ?[^,]*, ?)?${ST} to ${ST} on\\b`, "i")];
+const LIMITED = /\blimit (?:flow on |the )?(Murraylink|Basslink|Heywood|Terranora|QNI|VNI)\b/i;
+function flowIn(words) {
+  for (const re of FLOWS) { const m = re.exec(words); if (m) return [NAMED[m[1].toUpperCase()], NAMED[m[2].toUpperCase()]]; }
+  const m = LIMITED.exec(words) || /\b(Terranora) Interconnector\b/i.exec(words);
+  return m ? linksIn(m[1]) : [];
+}
 export function statesOf(code, words, unitRegion = () => null) {
+  const by = byCode(code, words, unitRegion), two = by.length === 1 && !/^[#$@~]/.test(code) ? flowIn(String(words || "")) : [];
+  return two.includes(by[0]) ? sorted(two) : by;
+}
+function byCode(code, words, unitRegion = () => null) {
   const c = String(code), w = String(words || "");
   if (/^[#$@~]/.test(c)) {
     const of = /\bfor constraint ([^\s,]+)/.exec(w);

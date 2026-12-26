@@ -18,7 +18,8 @@ NOW = datetime(2026, 1, 3, 22, tzinfo=timezone.utc)   # 8 am on 4 January 2026, 
 class Stops(unittest.TestCase):
     def test_finding(self):
         up, off = [600] * 10, [0] * 12
-        self.assertEqual(stops.find(up + off + [5] + up, 600), [(9, 1, 22)])
+        self.assertEqual(stops.find(up + off + [5] + [1.1, 7] * 4 + [30] + up, 600), [(9, 1, 31)], "a few MW isn't running")
+        self.assertEqual(stops.find(up + [1.1] * 12, 600), [(9, 1, None)], "nor is it still going")
         self.assertEqual(stops.find(up + [250] + off + up, 600), [(9, 2, 23)], "through one reading on the way down")
         self.assertEqual(stops.find(up + [500, 400, 300, 200, 100] + off, 600), [], "a stop that ran down first")
         self.assertEqual(stops.find([350] * 10 + off, 600), [], "at under 60% of its highest")
