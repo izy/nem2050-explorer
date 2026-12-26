@@ -14,6 +14,7 @@ export default function add(kit) {
     const one = (v, end) => { const x = String(v).trim(), d = /^\d{4}$/.test(x) ? `${x}-${end ? "12-31" : "01-01"}` : isMonth(x) ? (end ? lastOfMonth(x) : `${x}-01`) : x; if (!isDay(d)) throw new AskError("Give from and to as YYYY, YYYY-MM or YYYY-MM-DD."); return d; };
     const today = nemToday(now), from = a.from == null ? `${today.slice(0, 4)}-01-01` : one(a.from, false), to = a.to == null ? (a.from == null ? today : one(a.from, true)) : one(a.to, true);
     if (from > to) throw new AskError("from can't be later than to.");
+    if (to < FIRST) throw new AskError("Readings of each unit begin on 1 November 2010.");
     return { from: from < FIRST ? FIRST : from, to: to > today ? today : to };
   };
   CHECK.sudden_stops = (a) => { places(a.region); span(a, Date.now()); if (a.limit != null && (a.limit < 1 || a.limit > MOST)) throw new AskError(`limit is 1 to ${MOST}.`); };

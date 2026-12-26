@@ -127,8 +127,8 @@ class GapTools(unittest.TestCase):
         self.assertEqual((nsw["in_no_state"], [x["constraint"] for x in self.out["sa"]["constraints"]]), (1, ["NC_S_BAT1", "NRM_SA1_NSW1"]))
         self.assertEqual({k: nsw["constraints"][0][k] for k in ("hours_binding", "share_of_time_pct", "days", "average_marginal_value", "largest_marginal_value")},
                          {"hours_binding": 133.3, "share_of_time_pct": 10, "days": 10, "average_marginal_value": 2, "largest_marginal_value": -50})
-        self.assertEqual((all_["constraints"][0]["constraint"], all_["constraints"][0]["limit_type"], all_["found"]), ("F_I+R6", "frequency service", 7))
-        self.assertEqual((self.out["nem"][0]["found"], "Unknown region" in self.out["nem"][1]["error"]), (7, True))
+        self.assertEqual((all_["constraints"][0]["constraint"], all_["found"], all_["frequency_service_limits"]["found"], all_["frequency_service_limits"]["most_often_binding"][0]["constraint"]), ("V^B", 6, 1, "F_I+R6"), "frequency services apart")
+        self.assertEqual((self.out["nem"][0]["found"], "Unknown region" in self.out["nem"][1]["error"]), (6, True))
         self.assertIn("penalty", self.out["words"]["average_marginal_value"])
         self.assertTrue(both["error"] and day["error"] and "nothing" in none["error"])
 
