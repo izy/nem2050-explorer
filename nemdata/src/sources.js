@@ -14,7 +14,7 @@
 //
 // The raw fields (address, network, user agent, city) stay in the log and on the page underneath.
 
-import { UNSURE } from "./bot.js";
+import { UNSURE, UNSURE_HELD } from "./bot.js";
 import { capUsd } from "./budget.js";
 
 const quote = (s) => `'${String(s).replace(/'/g, "''")}'`;
@@ -174,8 +174,8 @@ export async function alerts(env, now = Date.now(), L = ALERT_LIMITS) {
     const seen = Math.max(rows.read || 0, rows.misses || 0, rows.tokens || 0);
     if (rows.tokens && !rows.paused && seen && now - seen > L.xbotMinutes * 60e3) out.push({ kind: "x_bot", text: `The X bot hasn't looked for questions for ${Math.round((now - seen) / 60e3)} minutes. It should every two minutes, so its timer has stopped.`, page: X_PAGE });
     else if (rows.tokens && !rows.paused) {
-      const [b] = await all(env, `SELECT COUNT(*) AS n, coalesce(SUM(none), 0) AS none FROM (SELECT reply IS NULL OR reply = ?2 AS none FROM xbot_posts
-        WHERE posted >= ?1 AND status IN ('draft', 'failed', 'queued', 'sending', 'sent', 'unsure', 'skipped') ORDER BY length(id) DESC, id DESC LIMIT ?3)`, iso(now - L.xbotDays * 864e5), UNSURE, L.xbotLast);
+      const [b] = await all(env, `SELECT COUNT(*) AS n, coalesce(SUM(none), 0) AS none FROM (SELECT reply IS NULL OR reply IN (?2, ?4) AS none FROM xbot_posts
+        WHERE posted >= ?1 AND status IN ('draft', 'failed', 'queued', 'sending', 'sent', 'unsure', 'skipped') ORDER BY length(id) DESC, id DESC LIMIT ?3)`, iso(now - L.xbotDays * 864e5), UNSURE, L.xbotLast, UNSURE_HELD);
       if (b.none >= L.xbotNone) out.push({ kind: "x_bot", text: `The X bot couldn't write a reply it trusts to ${b.none} of the last ${b.n} questions. Its page has the ones waiting.`, page: X_PAGE });
     }
   } catch { /* the account was never connected: no table yet */ }

@@ -191,6 +191,16 @@ out.flow = b.flowInWords("power_flows", { answer: { from: "Tasmania", to: "Victo
 // An objection from the second reading counts only if it quotes the reply and would change it.
 const rep = "Basslink is flowing from Victoria to Tasmania right now, at 443 MW as of 02:45.";
 out.objections = [{ wrong_words: "at 443 MW", should_be: "at 343 MW" }, { wrong_words: "from Tasmania to Victoria", should_be: "from Victoria to Tasmania" }, { wrong_words: "from Victoria to Tasmania", should_be: "from Victoria to Tasmania" }, { wrong_words: "", should_be: "something" }, { problem: "older kind" }].map((v) => b.objection(v, rep));
+const lots = "No forecast reaches that far. The 6pm price averaged $128/MWh, and rose from $90 in October.";
+out.stands = [{ wrong_words: "rose from $90", should_be: "2026-10: 140", about: "direction or order" }, { wrong_words: "rose from $90", should_be: "2026-10: 140", about: "something left out" }, { wrong_words: "No forecast reaches that far", should_be: "not in the data", about: "other fact" },
+  { wrong_words: "averaged $128/MWh", should_be: "not in the data", about: "figure" }, { wrong_words: "The 6pm price ... in October", should_be: "September", about: "date or time" }, { wrong_words: "averaged $130/MWh", should_be: "128", about: "figure" }, { wrong_words: "$128/MWh", should_be: "", about: "figure" }].map((v) => b.objection(v, lots));
+const asksFor = [{ reply: "Batteries sold 1,300 MW from 9 to 10 pm. Gas made 117 MW.", words: "1,300 MW", right: "hour_ending 22:00: 1200.4" }];
+out.goesBack = [{ wrong_words: "1,200 MW", should_be: "1300.7" }, { wrong_words: "Batteries", should_be: "it was 1,300 MW" }, { wrong_words: "Gas made 117 MW", should_be: "not in the data" }, { wrong_words: "Gas made 117 MW", should_be: "171" }, { wrong_words: "1,300 MW", should_be: "1200.4" }].map((v) => b.goesBack(v, asksFor));
+{ // An objection has to come up twice, and one that turns round doesn't count.
+  const v = (args) => say("verdict", { checks: [], answers: "yes", wrong_words: "", should_be: "", about: "nothing", correct: true, problem: "", ...args }), fine = v({}), low = v({ correct: false, wrong_words: "on 24 December", should_be: "23 December", about: "date or time", problem: "It's 23 December's." }), figure = v({ correct: false, wrong_words: "$108/MWh", should_be: "average_price: 97.4", about: "figure", problem: "It's $97.40." });
+  const go = async (steps, verdicts) => { const r = await run(steps, verdicts); return [r.ok, r.read.length, r.text]; };
+  out.twice = [await go([open, get, right], [low, fine]), (await go([open, get, right], [low]))[0], await go([open, get, right, right], [low, low, fine]), await go([open, get, right, right], [figure, fine])];
+}
 out.unrounded = b.checkReply({ text: "The share was 42.763112% in 2025.", figures: [{ shown: "42.763112%", value: 42.763112, field: "result" }] }, [{ calculated: { what: "share, 2025", result: 42.763112 } }], "share?", at26);
 out.anyName = b.checkReply({ text: "The share was 42.8% in 2025.", figures: [{ shown: "42.8%", value: 42.76, field: "share_percent" }] }, [{ calculated: { what: "share, 2025", result: 42.763112 } }], "share?", at26);
 // What a figure covers has to be said with it.
@@ -283,6 +293,8 @@ let asks = 0; const said = [];
 const marker = { async run(m, input) { said.push(input.messages[0].content.slice(0, 40)); return asks++ ? { tool_calls: [{ name: "mark", arguments: { mark: "right", reason: "it is", gap: "none", missing: "" } }], usage: { prompt_tokens: 1000, completion_tokens: 20 } } : { response: "hm", usage: { prompt_tokens: 1000, completion_tokens: 20 } }; } };
 const m1 = await b.serveBotTry(req({ mark: put, model: deep }), { SITE_ENV: "dev", AI: marker, LOG }, null, now);
 out.mark = { status: m1.status, body: await m1.json(), said, writer: (await b.serveBotTry(req({ mark: put }), { SITE_ENV: "dev", AI: marker, LOG }, null, now)).status, live: (await b.serveBotTry(req({ mark: put, model: deep }), { AI: marker, LOG }, null, now)).status,
+  read: await (async () => { const seen = [], AI = { async run(m, input) { seen.push(m, input.messages.length, input.messages[1].content.slice(0, 22)); return say("verdict", { correct: true }); } }, put = { question: "Qld price?", reply: "$75/MWh", results: [] };
+    const r = await b.serveBotTry(req({ read: put }), { SITE_ENV: "dev", AI, LOG }, null, now); return [r.status, (await r.json()).verdict, seen, (await b.serveBotTry(req({ read: put }), { AI, LOG }, null, now)).status, (await b.serveBotTry(req({ read: { question: "q" } }), { SITE_ENV: "dev", AI, LOG }, null, now)).status]; })(),
   longQuestion: (await b.serveBotTry(req({ question: "a".repeat(5000) }), { SITE_ENV: "dev", AI: marker, LOG }, null, now)).status, listed: mk.MARKERS.every((x) => b.BOT_MODELS[x]) };
 // A question that follows on from others.
 { const talk = async (steps, before, post) => { let n = 0; const user = [], read = []; const r = await b.answerQuestion(post, { now, tools, model: "@cf/zai-org/glm-4.7-flash", before,
@@ -416,6 +428,13 @@ class Bot(unittest.TestCase):
 
     def test_objections_that_hold_together(self):
         self.assertEqual(self.out["objections"], [True, False, False, False, True])
+        self.assertEqual(self.out["stands"], [True, False, False, True, True, False, False], "about something that matters, in the reply's own words, with what the data has instead")
+        self.assertEqual(self.out["goesBack"], [True, True, True, False, False], "not the reverse of the last one, nor words it had let stand")
+        once, always, again, figure = self.out["twice"]
+        self.assertEqual((once[0], once[1]), (True, 2), "an objection that doesn't come up again lets the reply go")
+        self.assertFalse(always)
+        self.assertEqual((again[0], again[1]), (True, 3))
+        self.assertEqual((figure[0], figure[1]), (True, 2), "the data's own figure against the reply's is enough once: the second reading here is the next draft's")
         self.assertIn("Round the figures", self.out["unrounded"][0])
         self.assertEqual(self.out["anyName"], [])
 
@@ -426,6 +445,7 @@ class Bot(unittest.TestCase):
 
     def test_marks_are_given_on_the_development_site_only(self):
         m = self.out["mark"]
+        self.assertEqual(m["read"], [200, {"correct": True}, ["openai/gpt-6-luna", 2, "Question: Qld price?\n\n"], 404, 400], "only the second reading, and only on the development site")
         self.assertEqual((m["status"], m["body"]["mark"], len(m["said"]), m["writer"], m["live"], m["longQuestion"], m["listed"]), (200, "right", 2, 400, 404, 413, True))
         self.assertGreater(m["body"]["usd"], 0)
 
