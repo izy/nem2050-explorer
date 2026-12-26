@@ -13,6 +13,7 @@ export const STATS_CHART = { type: "function", function: { name: "chart_stats",
     against: { type: "object", description: "Optional: a second time to set beside the first, such as last December beside this one: {\"from\": \"2025-12\", \"to\": \"2025-12\"}. Goes with group_by hour, day_of_week, weekday_or_weekend, month, quarter or none, each time within one year.", properties: { from: { type: "string" }, to: { type: "string" } } },
     plot: { type: "string", description: "Optional: the figure to plot, as the rows name it, such as average_price, hours, share_of_time_pct, energy_mwh, average_daily_gap. Defaults to the average, or the share." },
     separate: { type: "boolean", description: "true only when the post asks for two measures on two charts, one above the other." },
+    years_apart: { type: "boolean", description: "true for each year as a line of its own, January to December along the bottom, to compare years: up to 20 of them, with group_by month, one measure and one state (or the NEM)." },
     title: { type: "string", description: "A plain title of up to 60 characters, without figures, such as: South Australia: hours below zero, by month." } } } } };
 
 export const MAIN = ["average_price", "share_pct", "average_gap", "tonnes_per_mwh", "hours_at_limit", "average_mw", "average_change_mw", "average_price_change", "average_gap_change", "average_change_pct_points", "average_change_tonnes_per_mwh", "average_temperature_change", "cap_payout_average", "average_temperature", "hours"];
@@ -132,6 +133,27 @@ async function duration(args, inputs, call, now) {
 export const dataOf = (a) => (a.weather_credit ? "AEMO, Open-Meteo.com" : undefined);
 // A year or month as its first or last day; a date as it is.
 const wholeDate = (d, last) => { const m = /^(\d{4})(?:-(\d{2}))?$/.exec(d || ""); return !m ? d : !last ? `${m[1]}-${m[2] || "01"}-01` : m[2] ? new Date(Date.UTC(m[1], +m[2], 0)).toISOString().slice(0, 10) : `${m[1]}-12-31`; };
+// ---- A line for each year, with the months along the bottom ----
+// Up to five years have a colour each. More run from dim to bright, oldest to newest, with the newest in a colour of its own.
+const NEWEST = "#f5b841", mixed = (t) => `#${[[58, 74, 94], [170, 205, 255]].reduce((a, b) => a.map((v, i) => Math.round(v + (b[i] - v) * t))).map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+function yearsApart(args, a, fieldOf, now) {
+  const rows = a.rows.filter((x) => fieldOf.has(x.measure) && /^\d{4}-\d{2}$/.test(x.period || "")), who = new Set(rows.map((x) => [x.region, x.measure, x.station, x.interconnector, x.hours_of_day].join("|")));
+  if (a.group_by !== "month" || who.size !== 1) return { error: "A line for each year goes with group_by month, one measure and one state (or the NEM)." };
+  const field = fieldOf.get(rows[0].measure), years = [...new Set(rows.map((x) => x.period.slice(0, 4)))], at = new Map(rows.map((x) => [x.period, typeof x[field] === "number" ? x[field] : null])), all = [...at.values()].filter((v) => v !== null);
+  if (years.length > 20) return { error: `That is ${years.length} years; a chart holds 20.` };
+  if (years.length < 2) return { error: "That is one year: give from and to some years apart." };
+  const [unit, dollars] = axisUnit(field, rows[0].measure), scale = (unit === "MWh" || unit === "MW") && Math.max(...all.map(Math.abs)) >= 20000 ? 1000 : 1, ys = ticks(Math.min(0, ...all) / scale, Math.max(...all, 0) / scale || 1), y = (v) => H - BOX.b - ((v - ys[0]) / (ys[ys.length - 1] - ys[0])) * (H - BOX.t - BOX.b);
+  const wide = (W - BOX.l - BOX.r) / 12, mid = (i) => BOX.l + (i + 0.5) * wide, few = plainFor([NEWEST]).slice(0, 4), colours = years.map((n, i) => (i === years.length - 1 ? NEWEST : years.length <= few.length + 1 ? few[i] : mixed(i / Math.max(1, years.length - 2))));
+  const key = (n, m) => `${n}-${String(m + 1).padStart(2, "0")}`, lines = years.map((n, i) => lineOf(MONTHS.map((_, m) => ({ at: m, v: at.get(key(n, m)) == null ? null : at.get(key(n, m)) / scale })), mid, y, colours[i])).join("");
+  const place = placeOf(rows[0]), title = titleOf(args.title, [asObject(args.inputs), years.length, ...years.map(Number)], `${place}: ${measureSaid(rows[0]).toLowerCase()}, year by year`), said = field.replace(/_/g, " ").replace(/ mwh$| mw$| pct$/, ""), sub = [...covers(a, rows[0].hours_of_day || "", now), `${capital(/^average_/.test(field) ? "monthly averages" : `${said}, by month`)}, a line for each year`, ...holds(rows)].join(". ");
+  const svg = frame({ title, sub: `${sub}. NEM time`, unit: scale > 1 ? (unit === "MWh" ? "GWh" : "GW") : unit, ys, y, dollars, xs: MONTHS.map((m, i) => [mid(i), m.slice(0, 3), "middle"]), key: years.map((n, i) => [colours[i], n]), marks: { over: lines }, data: dataOf(a) });
+  // Each year's own figures: its months' average (each by its days), and its highest and lowest month.
+  const by = years.map((n) => { const mine = rows.filter((x) => x.period.startsWith(n) && typeof x[field] === "number"), days = mine.reduce((s, x) => s + (x.days || 0), 0), top = mine.reduce((m, x) => (x[field] > m[field] ? x : m)), low = mine.reduce((m, x) => (x[field] < m[field] ? x : m));
+    return { year: n, ...(mine.length < 12 ? { months: mine.length } : {}), ...(/^average_(mw|price)$/.test(field) && days ? { [field]: Math.round((10 * mine.reduce((s, x) => s + x[field] * x.days, 0)) / days) / 10 } : {}), highest_month: top.period, highest: top[field], lowest_month: low.period, lowest: low[field] }; });
+  const { rows: gone, ...rest } = a;
+  return { chart: { svg, alt: `${title}. ${sub}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}. ${sub}`, plotted: field, region: rows[0].region, measure: rows[0].measure, ...rest, years: by } };
+}
+const placeOf = (x) => (x.station || x.units ? plant(x.station || x.units[0]) : x.interconnector || (x.region || "").replace("the NEM", "The NEM"));
 // Too dark a colour for figures on the picture's background.
 const dim = (c) => { const [r, g, b] = [1, 3, 5].map((i) => (parseInt(c.slice(i, i + 2), 16) / 255) ** 2.2); return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.2; };
 const monthsOf = ([a, b]) => (b.slice(0, 4) - a.slice(0, 4)) * 12 + Number(b.slice(5, 7)) - a.slice(5, 7) + 1;
@@ -163,7 +185,8 @@ export async function chartStats(args, call, now = 0) {
   const rows = b.answer.rows, measures = [...new Set(rows.map((x) => x.measure))], has = (m, f) => rows.some((x) => x.measure === m && typeof x[f] === "number");
   // Each measure's own figure: the one asked for if it has it, or its average or share.
   const fieldOf = new Map(measures.map((m) => [m, args.plot && has(m, args.plot) ? args.plot : MAIN.find((f) => has(m, f))]).filter(([, f]) => f)), fields = [...new Set(fieldOf.values())];
-  if (!fields.length || (args.plot && !fields.includes(args.plot))) return { error: `The rows have no ${args.plot || "figures"}. They have: ${Object.keys(rows[0]).filter((k) => typeof rows[0][k] === "number").join(", ")}.` };
+  if (!fields.length || (args.plot && !fields.includes(args.plot))) return { error: `The rows have no ${args.plot || "figures"}. They have: ${Object.keys(rows[0] || {}).filter((k) => typeof rows[0][k] === "number").join(", ")}.` };
+  if (args.years_apart) return yearsApart(args, b.answer, fieldOf, now);
   const kinds = [...new Set([...fieldOf].map(([m, f]) => axisUnit(f, m)[0]))];
   if (kinds.length > 2) return { error: `Those are ${kinds.length} different units (${kinds.join(", ")}); a picture holds two charts. Ask for fewer measures.` };
   // What tells the lines apart: whichever of these differ.

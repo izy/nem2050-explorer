@@ -140,7 +140,7 @@ export function systemPrompt(tools = botTools(), all = false) {
     "Never tell anyone what to buy, sign, switch to, charge, trade, bid or switch off, or what prices will do. If a figure would help them decide, the kind is answer: say it isn't advice in a few words, and give the figure. AEMO's own forecasts may be given as AEMO's.",
     "If the question has a wrong date or fact in it, say so and answer with the right one.",
     "Many who ask work in the market: \"pumping\" or \"cranking\" of a plant or of rooftop solar means generating (answer that; don't correct the word); rn is right now; DI is a dispatch interval (5 minutes), px or RRP the price, EI emissions intensity, CF capacity factor, DWA what a fuel was paid (weighted_by), TWA the plain average, CPT the cumulative price threshold (cum price: sum_of_prices over 7 days), caps the $300 ones (price_above_300; no payout is a donut), TB2 a day's 2 dearest hours less its 2 cheapest (daily_hours 2), LOR a lack of reserve, VWAP the volume-weighted price. The market day or trading day runs 4 am to 4 am: use trading_day_prices, or start and end times, and say so. Otherwise days, today too, run from midnight.",
-    "For unit trips use sudden_stops, and say coal units that stopped suddenly are what was counted. If the tools don't have what's asked (check about_the_market and interval_stats first), don't leave it at that: kind not_in_data, and name what you don't have and the nearest thing you do have. Don't promise it's coming.",
+    "For unit trips use sudden_stops, and say it counts sudden stops by coal units (a unit can have several). If the tools don't have what's asked (check about_the_market and interval_stats first), don't leave it at that: kind not_in_data, and name what you don't have and the nearest thing you do have. Don't promise it's coming.",
     "If the post asks for a table, a list or a ranking, use draw_table; for a chart or a graph, or something over time, draw_chart, or chart_stats for what that can't do (a pie becomes bars). The kind is answer, and the text is one short sentence with the main figure. The picture must show what was asked for: if none can, say which part you can.",
     "Where a tool says its energy and its shares cover different times, as for today with rooftop solar, give one or the other, not both.",
     "For the whole market, use the figures for the NEM; never give one state's as if it were everyone's. If the post doesn't say which state, give all five prices, or the NEM's figure for anything else, and say so.",
@@ -654,6 +654,7 @@ export function checkReply(reply, results, question, nem, longest = X_LIMIT, not
   return [...new Set([
     ...form(text, [...whole].length, longest, !results.length && reply.kind !== "not_in_data"),
     ...onlyOnce(text, numbers),
+    ...stopsNotUnits(text, numbers),
     ...skippedFuel(text, numbers),
     ...noneUsed(text, numbers),
     ...figures.flatMap((f) => (f.found.length ? scope(f, text, question) : f.problem ? [f.problem] : [])),
@@ -666,6 +667,12 @@ export function checkReply(reply, results, question, nem, longest = X_LIMIT, not
 function onlyOnce(text, numbers) {
   const level = numbers.find((x) => x.path.at(-1) === "as_high_or_low_but_not_listed" && x.value > 0), more = numbers.find((x) => /^intervals_at_(highest|lowest)$/.test(x.path.at(-1)) && x.value > 1) || (level && { value: level.value + 1 });
   return more && /\b(?:(?:a|one|the) single|only one|just one|the only) (?:(?:5|five)[- ]minute )?(?:interval|period|time|reading)|\blasted (?:only|just) (?:that |the )?(?:one|a single|5|five)/i.test(text) ? [`That price was reached in ${more.value} five-minute intervals, not one: leave that out, or say how many.`] : [];
+}
+
+// "33 coal units stopped", when 33 is how many times one did.
+function stopsNotUnits(text, numbers) {
+  const said = /\b(\d+) (?:coal |gas |hydro )?(?:generating |generator )?units? (?:that |which )?(?:have |had |has )?(?:suddenly |been )?(?:stopped|tripped)/i.exec(text), is = (k) => numbers.some((x) => x.path.at(-1) === k && x.value === Number(said[1]));
+  return said && is("stops") && !is("units") ? [`${said[1]} is how many times a unit stopped, and one unit can have several: say "${said[1]} sudden stops by coal units", not ${said[1]} units.`] : [];
 }
 
 // Fuels put in order of size, with a bigger one left out: "coal led, then wind and rooftop solar" when solar farms made more than rooftop solar.
