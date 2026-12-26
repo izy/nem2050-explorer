@@ -8,7 +8,8 @@ export const STATS_CHART = { type: "function", function: { name: "chart_stats",
   description: "Draw a chart of what interval_stats works out, attached to your reply as a picture: for any measure, share, power station, condition or hours of the day; or a scatter of one measure against another. Give the inputs you'd give interval_stats (use group_by for what goes along the bottom: hour for an average day, each_hour for hours one after another, day, week, month, quarter, year), and which figure to plot. A line or colour for each region, measure or span of hours, six at most; two measures with different units (price and demand, or a battery's output and the price) become two charts, one above the other. Its answer has the figures too, so you needn't call interval_stats as well. Then call send_reply with one short sentence that gives the main figure.",
   parameters: { type: "object", required: ["inputs", "kind"], properties: {
     inputs: { type: "object", description: "interval_stats inputs, such as {\"measure\": \"coal share\", \"region\": \"nem\", \"from\": \"2015\", \"to\": \"2026\", \"group_by\": \"year\"}. For a scatter: two measures and one state, such as {\"measure\": \"residual_demand, price\", \"region\": \"nsw\", \"from\": \"2026-07\", \"to\": \"2026-09\", \"days\": \"weekdays\", \"group_by\": \"each_hour\"}: the first goes along the bottom, with a dot for each hour, each day (group_by day) or each 5 minutes (no group_by)." },
-    kind: { type: "string", enum: ["bars", "lines", "scatter"], description: "bars for up to about 40 things to compare; lines for something over time or through the day; scatter for one measure against another." },
+    kind: { type: "string", enum: ["bars", "lines", "scatter", "duration"], description: "bars for up to about 40 things to compare; lines for something over time or through the day; scatter for one measure against another; duration for a duration curve (one measure, such as price or demand, highest to lowest, against the share of the time), a line for each state." },
+    against: { type: "object", description: "Optional: a second time to set beside the first, such as last December beside this one: {\"from\": \"2025-12\", \"to\": \"2025-12\"}. Goes with group_by hour, day_of_week, weekday_or_weekend, month, quarter or none, each time within one year.", properties: { from: { type: "string" }, to: { type: "string" } } },
     plot: { type: "string", description: "Optional: the figure to plot, as the rows name it, such as average_price, hours, share_of_time_pct, energy_mwh, average_daily_gap. Defaults to the average, or the share." },
     title: { type: "string", description: "A plain title of up to 60 characters, without figures, such as: South Australia: hours below zero, by month." } } } } };
 
@@ -83,13 +84,56 @@ const brief = (rows, field, whole) => {
   });
 };
 
+// A second span of time beside the first: its rows as well, each marked with whose time it is, and months and quarters by their names alone, so
+// that they lie over each other.
+const SAME = { hour: (p) => p, day_of_week: (p) => p, weekday_or_weekend: (p) => p, none: (p) => p, month: (p) => MONTHS[p.slice(5, 7) - 1].slice(0, 3), quarter: (p) => p.slice(5) };
+async function beside(first, against, inputs, get) {
+  const by = first.group_by, name = SAME[by];
+  if (!name) return { error: `against goes with group_by hour, day_of_week, weekday_or_weekend, month, quarter or none, not ${by}: for ${by}, ask for the whole time in one.` };
+  const r = await get({ ...inputs, from: against.from, to: against.to || against.from });
+  if (r.error || !r.answer) return { error: `For against: ${String(r.error || "no figures").slice(0, 400)}` };
+  const second = await apartCharging(r.answer, inputs, get), list = [first, second].sort((p, q) => (String(p.from) < String(q.from) ? -1 : 1)), said = list.map((a) => spanSaid(a.from, a.to, true));
+  if (["month", "quarter"].includes(by) && list.some((a) => String(a.from).slice(0, 4) !== String(a.to).slice(0, 4))) return { error: "By month or quarter, each of the two times has to be within one year." };
+  const { whole_period: gone, ...rest } = list[1];
+  return { spans: said, answer: { ...rest, times: list.map((a) => ({ from: a.from, to: a.to })), rows: list.flatMap((a, i) => a.rows.map((x) => ({ ...x, period: name(x.period), time: said[i] }))), ...(by === "none" ? {} : { whole_period: list.flatMap((a, i) => (a.whole_period || []).map((x) => ({ ...x, time: said[i] }))) }) } };
+}
+
+// ---- A duration curve: every 5 minutes of the time, from the highest figure to the lowest ----
+const MARKS = [1, 5, 10, 25, 50, 75, 90, 95, 99];
+async function duration(args, inputs, call, now) {
+  const measure = String(inputs.measure || "price").split(",")[0].trim(), names = Object.keys(REGIONS).filter((k) => k !== "nem"), asked = String(inputs.region || (measure === "price" ? "all" : "nem")).toLowerCase(), regions = /^(all|each|every)/.test(asked) ? names : asked.split(",").map((x) => x.trim()).filter(Boolean);
+  if (regions.length > 5) return { error: "Up to five states in one picture." };
+  const { group_by: gone, sort: gone2, limit: gone3, ...rest } = inputs, got = [];
+  for (const region of regions) {
+    const r = await call("interval_pairs", { ...rest, measure: `${measure}, ${measure !== "demand" ? "demand" : region === "nem" ? "wind" : "price"}`, region }), b = (r && r.structuredContent) || JSON.parse(r.content[0].text);
+    if (b.error || !b.answer) return { error: String(b.error || "no figures").slice(0, 400) };
+    if (b.answer.xs.length < 100) return { error: `Only ${b.answer.xs.length} five-minute figures in that time: too few for a duration curve.` };
+    got.push({ a: b.answer, v: Float64Array.from(b.answer.xs).sort().reverse() });
+  }
+  const of = got[0].a.of[0], [unit, dollars = false] = KIND[of.kind] || ["MW"], at = (v, pct) => v[Math.min(v.length - 1, Math.round((pct / 100) * (v.length - 1)))];
+  // The axis stops short of a few figures far from the rest, as a scatter's does, and the picture says so.
+  const all = Float64Array.from(got.flatMap((g) => Array.from({ length: 1001 }, (_, i) => at(g.v, i / 10)))).sort(), [lo0, hi0] = reach(all), scale = unit === "MW" && Math.max(Math.abs(lo0), Math.abs(hi0)) >= 20000 ? 1000 : 1, ys = ticks(Math.min(0, lo0) / scale, hi0 / scale), top = ys[ys.length - 1] * scale, low = ys[0] * scale;
+  const y = (v) => H - BOX.b - ((v - ys[0]) / (ys[ys.length - 1] - ys[0])) * (H - BOX.t - BOX.b), x = (pct) => BOX.l + (pct / 100) * (W - BOX.l - BOX.r), into = (v) => Math.min(top, Math.max(low, v)) / scale;
+  const own = regions.length === 1 ? measureColour(measure, regions[0]) || LINES[regions[0]] || BLUE : null, colours = regions.map((r) => own || LINES[r] || BLUE);
+  const marks = got.map((g, k) => lineOf(Array.from({ length: 1001 }, (_, i) => ({ at: i / 10, v: into(at(g.v, i / 10)) })), x, y, colours[k])).join("");
+  const highest = Math.max(...got.map((g) => g.v[0])), lowest = Math.min(...got.map((g) => g.v[g.v.length - 1])), said = (v) => `${v < 0 ? "\u2212" : ""}${dollars ? "$" : ""}${Math.abs(Math.round(v * 100) / 100).toLocaleString("en-AU")}`;
+  const beyond = [highest > top ? `the highest, ${said(highest)}` : "", lowest < low ? `the lowest, ${said(lowest)}` : ""].filter(Boolean).join(", and "), places = regions.map((r) => REGIONS[r] || r);
+  const title = titleOf(args.title, [inputs], `${regions.length === 1 ? `${places[0].replace("the NEM", "The NEM")}: ` : ""}${regions.length === 1 ? words(measure).toLowerCase() : words(measure)} duration curve`);
+  const sub = [...covers({ ...got[0].a, rows: [] }, "", now), "Every 5 minutes, from the highest to the lowest", beyond ? `Off the picture: ${beyond}` : ""].filter(Boolean).join(". ");
+  const svg = frame({ title, sub: `${sub}. NEM time`, unit: scale > 1 ? "GW" : unit, ys, y, dollars, xs: [0, 25, 50, 75, 100].map((p) => [x(p), p === 100 ? "100% of the time" : `${p}%`, p === 100 ? "end" : "middle"]), key: regions.length > 1 ? places.map((n, k) => [colours[k], n]) : [], marks: { over: marks } });
+  const r2 = (v) => Math.round(v * 100) / 100;
+  return { chart: { svg, alt: `${title}. ${sub}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}. ${sub}`, from: got[0].a.from, to: got[0].a.to, measure, unit,
+    regions: got.map((g, k) => ({ region: places[k], highest: r2(g.v[0]), lowest: r2(g.v[g.v.length - 1]), above_this_for_that_share_of_the_time: Object.fromEntries(MARKS.map((p) => [`${p}%`, r2(at(g.v, p))])), below_zero_share_of_time_pct: Math.round((1000 * g.v.filter((v) => v < 0).length) / g.v.length) / 10, intervals: g.v.length })) } };
+}
+
 // Whose figures a picture has: temperatures are Open-Meteo's to be credited.
 export const dataOf = (a) => (a.weather_credit ? "AEMO, Open-Meteo.com" : undefined);
 // A year or month as its first or last day; a date as it is.
 const wholeDate = (d, last) => { const m = /^(\d{4})(?:-(\d{2}))?$/.exec(d || ""); return !m ? d : !last ? `${m[1]}-${m[2] || "01"}-01` : m[2] ? new Date(Date.UTC(m[1], +m[2], 0)).toISOString().slice(0, 10) : `${m[1]}-12-31`; };
 export async function chartStats(args, call, now = 0) {
   const inputs = asObject(args.inputs);
-  if (!inputs || !["bars", "lines", "scatter"].includes(args.kind)) return { error: "Give inputs (an object with interval_stats' inputs) and kind (bars, lines or scatter)." };
+  if (!inputs || !["bars", "lines", "scatter", "duration"].includes(args.kind)) return { error: "Give inputs (an object with interval_stats' inputs) and kind (bars, lines, scatter or duration)." };
+  if (args.kind === "duration") return duration(args, inputs, call, now);
   if (args.kind === "scatter") return scatter(args, inputs, call, now);
   const get = async (a) => { const r = await call("interval_stats", a); return (r && r.structuredContent) || JSON.parse(r.content[0].text); };
   let b;
@@ -105,6 +149,8 @@ export async function chartStats(args, call, now = 0) {
   } else b = await get(inputs);
   if (b.error || !b.answer) return { error: String(b.error || "no figures").slice(0, 400) };
   b = { ...b, answer: await apartCharging(b.answer, inputs, get) };
+  let spans = null;
+  if (args.against && args.against.from) { const two = await beside(b.answer, args.against, inputs, get); if (two.error) return two; b = { ...b, answer: two.answer }; spans = two.spans; }
   const rows = b.answer.rows, measures = [...new Set(rows.map((x) => x.measure))], has = (m, f) => rows.some((x) => x.measure === m && typeof x[f] === "number");
   // Each measure's own figure: the one asked for if it has it, or its average or share.
   const fieldOf = new Map(measures.map((m) => [m, args.plot && has(m, args.plot) ? args.plot : MAIN.find((f) => has(m, f))]).filter(([, f]) => f)), fields = [...new Set(fieldOf.values())];
@@ -112,10 +158,10 @@ export async function chartStats(args, call, now = 0) {
   const kinds = [...new Set([...fieldOf].map(([m, f]) => axisUnit(f, m)[0]))];
   if (kinds.length > 2) return { error: `Those are ${kinds.length} different units (${kinds.join(", ")}); a picture holds two charts. Ask for fewer measures.` };
   // What tells the lines apart: whichever of these differ.
-  const parts = { region: (x) => (x.region || "").replace("the NEM", "The NEM"), station: unitsSaid, interconnector: (x) => x.interconnector || "", measure: measureSaid, hours_of_day: (x) => (x.hours_of_day ? hoursSaid(x.hours_of_day) : "") };
+  const parts = { region: (x) => (x.region || "").replace("the NEM", "The NEM"), station: unitsSaid, interconnector: (x) => x.interconnector || "", measure: measureSaid, hours_of_day: (x) => (x.hours_of_day ? hoursSaid(x.hours_of_day) : ""), time: (x) => x.time || "" };
   const differIn = (list) => Object.keys(parts).filter((k) => new Set(list.map(parts[k])).size > 1), flat = b.answer.group_by === "none", along1 = !flat ? null : rows.every((x) => x.units) && differIn(rows).includes("station") ? "station" : differIn(rows)[0] || "region";
   let xs = [...new Set(rows.map((x) => (flat ? parts[along1](x) : x.period)))];
-  if (!flat && !inputs.sort) xs = inOrder(xs);
+  if (!flat && !inputs.sort) xs = spans && b.answer.group_by === "month" ? MONTHS.map((m) => m.slice(0, 3)).filter((m) => xs.includes(m)) : inOrder(xs);
   const wide = (W - BOX.l - BOX.r) / xs.length, mid = (i) => BOX.l + (i + 0.5) * wide;
   // Colours: a fuel's, a station's by its fuel, an interconnector's; a state's, where only the state differs; and for the rest, others that
   // can't be taken for those. The same name has the same one in both charts.
@@ -152,7 +198,7 @@ export async function chartStats(args, call, now = 0) {
   const plants = [...new Set(rows.map((x) => (x.station || x.units ? plant(x.station || x.units[0]) : "")))], place = only("station") || (plants.length === 1 && plants[0]) || only("interconnector") || only("region"), what = [...new Set(rows.map((x) => words(x.measure)))].slice(0, 2).join(" and ").toLowerCase();
   const title = titleOf(args.title, [inputs, xs.length], place ? `${place}: ${what}` : `${capital(what)}${new Set(rows.map(parts.region)).size > 1 ? " by state" : ""}`);
   const figureSaid = fields.length > 1 ? "" : fields[0] === "share_pct" ? shareSaid(rows[0]) : fields[0] === "tonnes_per_mwh" ? "emissions intensity" : fields[0].replace(/_/g, " ").replace(/ mwh$| mw$| pct$/, "");
-  const sub = [...covers(b.answer, only("hours_of_day") ? rows[0].hours_of_day : "", now), capital(figureSaid), ...(b.answer.group_by === "week" ? ["Weeks are Monday to Sunday"] : []), ...holds(rows), ...(charts.length === 1 && charts[0].below && (charts[0].names.length > 1 || charts[0].each.size > 1) ? [`Below zero is ${charts[0].below}`] : []), ...(charts.some((c) => c.back) ? ["Below zero is the other way"] : [])].filter(Boolean).join(". "), info = { title, sub: `${sub}. NEM time`, xs: under, data: dataOf(b.answer) };
+  const sub = [...(spans ? [capital(spans.join(" and "))] : []), ...covers(b.answer, only("hours_of_day") ? rows[0].hours_of_day : "", now).slice(spans ? 1 : 0), capital(figureSaid), ...(b.answer.group_by === "week" ? ["Weeks are Monday to Sunday"] : []), ...holds(rows), ...(charts.length === 1 && charts[0].below && (charts[0].names.length > 1 || charts[0].each.size > 1) ? [`Below zero is ${charts[0].below}`] : []), ...(charts.some((c) => c.back) ? ["Below zero is the other way"] : [])].filter(Boolean).join(". "), info = { title, sub: `${sub}. NEM time`, xs: under, data: dataOf(b.answer) };
   let svg;
   if (charts.length === 1) {
     const [c] = charts, ys = ticks(c.lo, c.hi), y = (v) => H - BOX.b - ((v - ys[0]) / (ys[ys.length - 1] - ys[0])) * (H - BOX.t - BOX.b);
