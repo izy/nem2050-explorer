@@ -3171,7 +3171,7 @@ const INSTRUCTIONS = "Figures for Australia's National Electricity Market (NSW, 
   + "you pass it on. When you pass figures on, give the credit line.";
 
 // One JSON-RPC message. Returns [HTTP status, the reply] (null for a notification).
-async function handle(env, msg, now, note, ctx, modern) {
+async function handle(env, msg, now, note, ctx, modern, extra = null) {
   const id = msg && Object.prototype.hasOwnProperty.call(msg, "id") ? msg.id : undefined;
   // resultType is part of the 2026-07-28 protocol; earlier clients get the results they expect (ping's is {}).
   const reply = (result) => [200, { jsonrpc: "2.0", id, result: modern ? { resultType: "complete", ...result } : result }];
@@ -3194,9 +3194,10 @@ async function handle(env, msg, now, note, ctx, modern) {
       return reply({ supportedVersions: PROTOCOLS, capabilities: { tools: { listChanged: false } }, serverInfo: SERVER,
         _meta: { "io.modelcontextprotocol/serverInfo": SERVER }, instructions: INSTRUCTIONS, ttlMs: 3600000, cacheScope: "public" });
     case "ping": return reply({});
-    case "tools/list": return reply(modern ? { tools: toolList(), ttlMs: 3600000, cacheScope: "public" } : { tools: toolList() });
+    case "tools/list": { const tools = [...toolList(), ...(extra ? extra.list() : [])]; return reply(modern ? { tools, ttlMs: 3600000, cacheScope: "public" } : { tools }); }
     case "tools/call": {
       const p = msg.params || {};
+      if (extra && extra.has(p.name) && (p.arguments == null || (typeof p.arguments === "object" && !Array.isArray(p.arguments)))) return reply(await extra.run(env, p.name, p.arguments || {}, now, ctx));
       if (!TOOL_BY_NAME[p.name]) return fail(-32602, `Unknown tool: ${p.name}. Tools: ${TOOLS.map((t) => t.name).join(", ")}.`);
       if (p.arguments != null && (typeof p.arguments !== "object" || Array.isArray(p.arguments))) return fail(-32602, "arguments must be an object");
       const result = await callTool(env, p.name, p.arguments, now, ctx, note || {});
@@ -3232,7 +3233,8 @@ function headerValue(v) {
   try { return new TextDecoder().decode(Uint8Array.from(atob(m[1]), (c) => c.charCodeAt(0))); } catch { return null; }
 }
 
-export async function serveMcp(request, env, now = Date.now(), note = {}, ctx = null) {
+// extra: tools beside the server's own, { list(), has(name), run(env, name, args, now, ctx) }: on the development site, the bot's (botextra.js).
+export async function serveMcp(request, env, now = Date.now(), note = {}, ctx = null, extra = null) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...COMMON, Allow: "POST, OPTIONS" } });
   // Someone who opens the address in a browser wants to know what to do with it, so they get the page that says.
   const accept = request.headers.get("Accept") || "";
@@ -3286,7 +3288,7 @@ export async function serveMcp(request, env, now = Date.now(), note = {}, ctx = 
   }
   if (!env.SITE) return rpcError(503, id, -32000, "The data isn't reachable right now.");
 
-  const [status, out] = await handle(env, msg, now, note, ctx, modern);
+  const [status, out] = await handle(env, msg, now, note, ctx, modern, extra);
   const tm = note.timing;
   const timingHeader = tm ? { "Server-Timing": [`cache;desc="${tm.cache}"`, `metadata;dur=${tm.metadata}`, `storage;dur=${tm.storage}`,
     `compute;dur=${Math.max(0, (tm.total || 0) - tm.metadata - tm.storage)}`, `total;dur=${tm.total || 0}`].join(", ") } : {};

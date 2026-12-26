@@ -40,6 +40,8 @@
 import { isDev, devRobots, markDev, devBucket } from "./dev.js";
 import { BOT_TRY_PATH, serveBotTry } from "./bot.js";
 import { TRY_PATH, serveTryPage } from "./trypage.js";
+import { ANSWER_PATH, serveAnswer } from "./answer.js";
+import { EXTRA } from "./botextra.js";
 import { serveX, X_CRON, X_PATH, xbot } from "./xbot.js";
 import { CREDIT, SOURCE_NOTE, tick, serveNow } from "./live.js";
 import { COLLECT_CRON, collect, collectAlerts, collectHealth } from "./collect.js";
@@ -352,6 +354,7 @@ async function handle(request, env, ctx, started) {
     if (route === "admin") return markDev(new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } }));
     env = { ...env, SITE: devBucket(env.SITE, env.SITE_DEV) };
     if (pathname.startsWith(TRY_PATH)) return markDev(await serveTryPage(request, env, ctx, started));   // a private page to try the bot on: neither counted nor logged
+    if (pathname === ANSWER_PATH || pathname.startsWith(`${ANSWER_PATH}/`)) return markDev(await serveAnswer(request, env, ctx, started));   // our own programs' questions, by key
     if (pathname === BOT_TRY_PATH) return markDev(await serveBotTry(request, env, ctx, started));   // a trial; production has no such address
   }
   let res;
@@ -359,7 +362,7 @@ async function handle(request, env, ctx, started) {
   else if (route === "alerts") res = await serveAlerts(request, env);
   else if (route === "alertmail") res = await serveAlertEmail(request, env, { dev, dailyUsage });
   else if (route === "data") res = await serveData(request, env, pathname, ctx, started, note);
-  else if (route === "mcp") res = await serveMcp(request, env, started, note, ctx);
+  else if (route === "mcp") res = await serveMcp(request, env, started, note, ctx, dev ? EXTRA : null);
   else if (route === "chart") res = await chartRecord(request, env, note);
   else if (route === "read") res = await serveRead(request, env, started, note,
     { model: READ_MODEL, budgetFor: (model) => budget(request.headers.get("CF-Connecting-IP"), { model }) });
