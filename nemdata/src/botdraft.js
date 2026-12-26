@@ -2,8 +2,8 @@
 // the reply, and sends back the draft with every tool call it made. Nothing in it is taken on trust: each call is run again here, and the
 // draft has to pass the same checks and second reading as a reply written here (workOn in bot.js), against this server's own answers.
 //
-// settings, key draft_service: { url, wait (seconds), a_day (questions), mcp }. Secrets, on the Worker: GROK_DRAFT_CLIENT_ID and
-// GROK_DRAFT_CLIENT_SECRET (its Cloudflare Access service token) and GROK_DRAFT_HMAC (each request is signed with it).
+// settings, key draft_service: { url, wait (seconds), a_day (questions), mcp, secrets }. secrets is what the names of its three secrets on the
+// Worker begin with: ..._CLIENT_ID and ..._CLIENT_SECRET (a Cloudflare Access service token) and ..._HMAC_SECRET (each request is signed with it).
 import { OWN_TOOLS, READER_DATA, botTools, draftPrompt, workOn } from "./bot.js";
 
 export const DRAFT = { wait: 120, a_day: 100, more: 1.5, mcp: "https://nemdata-dev.gencost2050.au/mcp" };   // more: how far past the wait the fix may take the two together
@@ -12,7 +12,8 @@ export async function signed(secret, stamp, body) {
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return hex(await crypto.subtle.sign("HMAC", key, enc.encode(`${stamp}${body}`)));
 }
-export const ready = (env, cfg) => !!(cfg && cfg.url && env.GROK_DRAFT_CLIENT_ID && env.GROK_DRAFT_CLIENT_SECRET && env.GROK_DRAFT_HMAC);
+const keysOf = (env, cfg) => ({ id: env[`${cfg.secrets}_CLIENT_ID`], secret: env[`${cfg.secrets}_CLIENT_SECRET`], hmac: env[`${cfg.secrets}_HMAC_SECRET`] });
+export const ready = (env, cfg) => !!(cfg && cfg.url && cfg.secrets && Object.values(keysOf(env, cfg)).every(Boolean));
 
 // The lines of an NDJSON answer as they come. Spaces between them only keep the connection open.
 async function* linesOf(body) {
@@ -31,13 +32,13 @@ async function* linesOf(body) {
 // Sends one request and follows it to its end line: { ok: true, ... } or { ok: false, error: { code, message } }. The connection is closed,
 // which cancels the job there, when the time is up, when the place in the queue would take it past that, or when the caller gives up.
 export async function follow(env, cfg, path, payload, { seconds, onLine = () => {}, signal = null, fetcher = fetch, now = () => Date.now() }) {
-  const body = JSON.stringify(payload), stamp = String(Math.floor(now() / 1000)), stop = new AbortController();
+  const body = JSON.stringify(payload), stamp = String(Math.floor(now() / 1000)), stop = new AbortController(), keys = keysOf(env, cfg);
   let why = null;
   const quit = (code, message) => { if (!why) { why = { ok: false, error: { code, message } }; stop.abort(); } return why; };
   const timer = setTimeout(() => quit("slow", `No draft in ${Math.round(seconds)} seconds`), seconds * 1000), left = () => quit("left", "The caller went away");
   if (signal) { if (signal.aborted) left(); else signal.addEventListener("abort", left, { once: true }); }
   try {
-    const res = await fetcher(`${cfg.url}${path}`, { method: "POST", signal: stop.signal, redirect: "manual", body, headers: { "Content-Type": "application/json", "CF-Access-Client-Id": env.GROK_DRAFT_CLIENT_ID, "CF-Access-Client-Secret": env.GROK_DRAFT_CLIENT_SECRET, "X-Timestamp": stamp, "X-Signature": await signed(env.GROK_DRAFT_HMAC, stamp, body) } });
+    const res = await fetcher(`${cfg.url}${path}`, { method: "POST", signal: stop.signal, redirect: "manual", body, headers: { "Content-Type": "application/json", "CF-Access-Client-Id": keys.id, "CF-Access-Client-Secret": keys.secret, "X-Timestamp": stamp, "X-Signature": await signed(keys.hmac, stamp, body) } });
     if (!res.ok || !res.body) return why || { ok: false, error: { code: `http ${res.status}`, message: (await res.text().catch(() => "")).slice(0, 200) } };
     for await (const line of linesOf(res.body)) {
       if (line.type === "end") return line;
@@ -49,6 +50,15 @@ export async function follow(env, cfg, path, payload, { seconds, onLine = () => 
   } catch (e) {
     return why || { ok: false, error: { code: "unreachable", message: String((e && e.message) || e).slice(0, 200) } };
   } finally { clearTimeout(timer); if (signal) signal.removeEventListener("abort", left); }
+}
+
+// How the service is: what it's doing and what its last job came to.
+export async function health(env, cfg, fetcher = fetch) {
+  const keys = keysOf(env, cfg);
+  try {
+    const res = await fetcher(`${cfg.url}/health`, { redirect: "manual", signal: AbortSignal.timeout(10e3), headers: { "CF-Access-Client-Id": keys.id, "CF-Access-Client-Secret": keys.secret } });
+    return res.ok ? await res.json() : { ok: false, error: `http ${res.status}` };
+  } catch (e) { return { ok: false, error: String((e && e.message) || e).slice(0, 200) }; }
 }
 
 // ---- Whether a call run again here gives what the service was given ----

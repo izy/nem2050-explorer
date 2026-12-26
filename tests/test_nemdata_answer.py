@@ -23,7 +23,7 @@ const asked = [];   // which model, each time
 // The second reader is happy; the model here looks the price up, then replies.
 let round = 0;
 const ai = async (model) => { asked.push(model); if (/luna/.test(model)) return say("verdict", { answers: "yes", correct: true }); return round++ % 2 ? say("send_reply", { kind: "answer", text: "Queensland's average price on 25 December 2026 was $33.49/MWh.", figures: [{ shown: "$33.49/MWh", value: 33.49, field: "average_price" }] }) : say("prices", { region: "qld", from: "2026-12-25" }); };
-const env = { LOG, SITE_ENV: "dev", SITE: { get: async () => null, head: async () => null }, toPng: async (svg) => new TextEncoder().encode("PNG" + svg.length), AI: { run: ai }, GROK_DRAFT_CLIENT_ID: "id", GROK_DRAFT_CLIENT_SECRET: "secret", GROK_DRAFT_HMAC: HMAC };
+const env = { LOG, SITE_ENV: "dev", SITE: { get: async () => null, head: async () => null }, toPng: async (svg) => new TextEncoder().encode("PNG" + svg.length), AI: { run: ai }, DRAFTS_CLIENT_ID: "id", DRAFTS_CLIENT_SECRET: "secret", DRAFTS_HMAC_SECRET: HMAC };
 const now = Date.parse("2026-12-26T03:00:00Z"), body = (price) => ({ tool: "prices", answer: { region: "Queensland", from: "2026-12-25", to: "2026-12-25", average_price: price }, data_version: { version: "1.23.0", generation: "9" }, data_files_version: "1.23.0", credit: "AEMO" });
 const call = async (n) => (n === "prices" ? { content: [], structuredContent: body(33.49) } : { structuredContent: { error: "none" } });
 const text = (o) => ({ content: [{ type: "text", text: JSON.stringify(o) }] });
@@ -43,7 +43,7 @@ const service = (...scripts) => async (url, init) => {
   } }));
 };
 const out = {}, Q = { question: "What was Queensland's average price on 25 December 2026?" };
-const run = async (fetcher, { q = Q, writers = ["draft", "anthropic/claude-haiku-5.5"], cfg = {}, ...more } = {}) => { set("answer_writers", writers); set("draft_service", { url: "https://drafts.example", ...cfg }); round = 0; asked.length = 0; const lines = []; const r = await A.answer(env, { said: [], theirs: "", ...q }, { now, call, fetcher, progress: (l) => lines.push(l.type + (l.why ? `: ${l.why}` : "")), ...more }); delete r.trace; return { ...r, lines, models: [...asked] }; };
+const run = async (fetcher, { q = Q, writers = ["draft", "anthropic/claude-haiku-5.5"], cfg = {}, ...more } = {}) => { set("answer_writers", writers); set("draft_service", { url: "https://drafts.example", secrets: "DRAFTS", ...cfg }); round = 0; asked.length = 0; const lines = []; const r = await A.answer(env, { said: [], theirs: "", ...q }, { now, call, fetcher, progress: (l) => lines.push(l.type + (l.why ? `: ${l.why}` : "")), ...more }); delete r.trace; return { ...r, lines, models: [...asked] }; };
 await A.serveAnswer(new Request("https://dev.example/v1/answer/x"), env, null, now);   // makes the tables
 out.good = await run(service([{ type: "queued", position: 0, median_seconds: 18 }, " ", { type: "started" }, { type: "tool", name: "prices" }, " ", good()]));
 out.request = (({ url, headers, body: b, signed }) => ({ url, signed, id: headers["CF-Access-Client-Id"], keys: Object.keys(b).sort(), question: b.question, now: b.now, mcp: b.mcp_url, prompt: b.prompt }))(sent[0]);
@@ -68,7 +68,7 @@ out.readers = [A.readerFor("draft"), A.readerFor("anthropic/claude-haiku-5.5"), 
 out.same = [D.sameAnswer(body(1), text(body(1))), D.sameAnswer(body(1), JSON.stringify(body(2))), D.sameAnswer({ structuredContent: body(1) }, { output: [{ text: JSON.stringify(body(1)) }] }), D.sameAnswer(body(1), "a picture"), D.sameAnswer({ error: "a" }, text({ error: "b" }))];
 // The address.
 set("answer_writers", ["anthropic/claude-haiku-5.5"]);
-const go = async (path, { method = "GET", key = KEY, body: b, when = now } = {}) => { const r = await A.serveAnswer(new Request("https://dev.example/v1/answer" + path, { method, headers: { ...(key ? { Authorization: `Bearer ${key}` } : {}) }, ...(b !== undefined ? { body: typeof b === "string" ? b : JSON.stringify(b) } : {}) }), env, null, when, { call }); const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch {} return { status: r.status, type: r.headers.get("content-type"), robots: r.headers.get("x-robots-tag"), j, t }; };
+const go = async (path, { method = "GET", key = KEY, body: b, when = now } = {}) => { const r = await A.serveAnswer(new Request("https://dev.example/v1/answer" + path, { method, headers: { ...(key ? { Authorization: `Bearer ${key}` } : {}) }, ...(b !== undefined ? { body: typeof b === "string" ? b : JSON.stringify(b) } : {}) }), env, null, when, { call, fetcher: async (u, i) => (u.endsWith("/health") && i.headers["CF-Access-Client-Id"] === "id" ? Response.json({ ok: true, job: null }) : new Response("", { status: 403 })) }); const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch {} return { status: r.status, type: r.headers.get("content-type"), robots: r.headers.get("x-robots-tag"), j, t }; };
 round = 0; out.post = await go("", { method: "POST", body: Q }); const id = out.post.j.id;
 out.saved = (await go("/" + id)).j; out.others = (await go("/" + id, { key: OTHER })).status;
 db.prepare("UPDATE answers SET svg = '<svg/>' WHERE id = ?").run(id); out.png = await go(`/${id}/chart.png`, { key: null }); out.noPng = (await go(`/${"0".repeat(32)}/chart.png`)).status;
@@ -77,6 +77,7 @@ out.bad = await Promise.all(["not json", {}, { question: "x".repeat(1001) }, { q
 round = 0; out.first = (await go("", { method: "POST", key: OTHER, body: Q })).status; out.second = (await go("", { method: "POST", key: OTHER, body: Q })).status; round = 0; out.nextDay = (await go("", { method: "POST", key: OTHER, body: Q, when: now + 864e5 + 1 })).status;
 round = 0; out.stream = (await go("", { method: "POST", body: { ...Q, stream: true } })); out.stream.lines = out.stream.t.trim().split("\n").map((l) => JSON.parse(l));
 db.prepare("INSERT INTO answers (id, who, at, question, status) VALUES (?, 'pilot', ?, 'q', 'working')").run("1".repeat(32), now); out.working = [(await go("/" + "1".repeat(32))).status, (await go("/" + "1".repeat(32), { when: now + 7 * 60e3 })).j.status];
+set("draft_service", { url: "https://drafts.example", secrets: "DRAFTS", a_day: 9 }); out.writers = [(await go("/writers")).j, (await go("/writers", { key: null })).status];
 out.kept = db.prepare("SELECT status, writer, usd, length(trace) AS t FROM answers WHERE id = ?").get(id);
 // The bot's tools, beside the server's.
 const rpc = async (method, params, extra) => { const r = await M.serveMcp(new Request("https://dev.example/mcp", { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) }), env, now, {}, null, extra); return (await r.json()); };
@@ -162,6 +163,8 @@ class Answer(unittest.TestCase):
         self.assertEqual(self.out["working"], [202, "failed"])
         self.assertEqual((self.out["kept"]["status"], self.out["kept"]["writer"]), ("answered", "anthropic/claude-haiku-5.5"))
         self.assertGreater(self.out["kept"]["usd"], 0)
+        got, no_key = self.out["writers"]
+        self.assertEqual((got["writers"], got["draft"]["set_up"], got["draft"]["a_day"], got["draft"]["service"], no_key), (["anthropic/claude-haiku-5.5"], True, 9, {"ok": True, "job": None}, 401))
 
     def test_step_by_step(self):
         lines = self.out["stream"]["lines"]

@@ -7,12 +7,13 @@
 //     status: answered, not_in_data, declined (not one for the data: an opinion, a danger), unsure (nothing passed the checks) or failed.
 //     stream: true gives a line of JSON for each step (NDJSON), the last with type "end" and the answer.
 //   GET /v1/answer/<id>             the saved answer, or 202 while it's being worked out.
+//   GET /v1/answer/writers          who answers now, and how the draft service is.
 //   GET /v1/answer/<id>/chart.png   its picture. An id can't be guessed, so this one needs no key.
 //
 // settings (the private database): answer_writers, a list tried in order, the first that works ("draft" is the draft service, botdraft.js; the
 // rest are models in bot.js); draft_service; answer_keys, { SHA-256 of the key: { name, a_day } }. A key itself is never stored.
 import { BOT_MODEL, BOT_MODELS, READER_MODEL, UNSURE, UNSURE_HELD, X_LIMIT, answerQuestion, billed, gather, modelInput, readUsage, usd } from "./bot.js";
-import { DRAFT, draftAnswer, ready } from "./botdraft.js";
+import { DRAFT, draftAnswer, health, ready } from "./botdraft.js";
 import { budget } from "./budget.js";
 import { runTool } from "./mcp.js";
 
@@ -128,6 +129,10 @@ export async function serveAnswer(request, env, ctx, now = Date.now(), options =
   if (!key) return json(401, { error: "A key is needed" }, { "WWW-Authenticate": "Bearer" });
   if (rest.length === 1) {
     if (request.method !== "GET") return json(405, { error: "GET only" }, { Allow: "GET" });
+    if (rest[0] === "writers") {
+      const cfg = await setting(db, "draft_service"), set = ready(env, cfg), n = await db.prepare("SELECT n FROM draft_use WHERE day = ?1").bind(dayOf(now)).first("n");
+      return json(200, { writers: await writersFor(db), draft: { set_up: set, asked_today: n || 0, a_day: (cfg && cfg.a_day) ?? DRAFT.a_day, ...(set ? { service: await health(env, cfg, options.fetcher) } : {}) } });
+    }
     const r = /^[0-9a-f]{32}$/.test(rest[0]) ? await db.prepare("SELECT status, body, at FROM answers WHERE id = ?1 AND who = ?2").bind(rest[0], key.name).first() : null;
     if (!r) return none();
     return r.status !== "working" ? json(200, JSON.parse(r.body)) : now - r.at > ANSWER.late ? json(200, { id: rest[0], status: "failed" }) : json(202, { id: rest[0], status: "working" });
@@ -149,8 +154,8 @@ export async function serveAnswer(request, env, ctx, now = Date.now(), options =
     return given;
   };
   const gone = new AbortController();
+  if (request.signal) request.signal.addEventListener("abort", () => gone.abort(), { once: true });
   if (!q.stream) {
-    if (request.signal) request.signal.addEventListener("abort", () => gone.abort(), { once: true });
     const done = work(() => {}, gone.signal);
     if (ctx && ctx.waitUntil) ctx.waitUntil(done.catch(() => {}));
     return json(200, await done);
