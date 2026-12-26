@@ -31,11 +31,13 @@ files["farms/2026-10.json"] = { month: "2026-10", farms: { BL1: farm(Array(31).f
 files["farms/2026-11.json"] = { month: "2026-11", farms: { BL1: farm([100, null, 50], [0, null, 50], [0, null, null]) } };
 files["opdemand/vic/2026.json"] = { days: 304, a_day: 48, values: Array.from({ length: 304 * 48 }, (_, i) => (i === 48 * 290 + 26 ? -20 : 4000)) };
 const unit = (duid, station, region, fuel) => ({ duid, station, region, fuel });
-files["bids/units.json"] = { units: { aa1: unit("AA1", "Alpha", "NSW1", "coal"), bb1: unit("BB1", "Beta", "QLD1", "coal"), cc1: unit("CC1", "Gamma", "VIC1", "coal"), dd1: unit("DD1", "Delta", "SA1", "coal"), gas1: unit("GAS1", "Gas Hill", "SA1", "gas") } }; files["status.json"] = { latest_day: "2026-12-25" }; files["index.json"] = { regions: { nsw: { last: "2026-12-25" } } };
+files["bids/units.json"] = { units: { aa1: unit("AA1", "Alpha", "NSW1", "coal"), bb1: unit("BB1", "Beta", "QLD1", "coal"), cc1: unit("CC1", "Gamma", "VIC1", "coal"), dd1: unit("DD1", "Delta", "SA1", "coal"), gas1: unit("GAS1", "Gas Hill", "SA1", "gas"), yw1: unit("YW1", "HILL 'W' POWER STATION", "VIC1", "coal") } }; files["status.json"] = { latest_day: "2026-12-25" }; files["index.json"] = { regions: { nsw: { last: "2026-12-25" } } };
 const get = async (k) => (files[k] ? { text: async () => JSON.stringify(files[k]), json: async () => files[k], size: 1 } : null), env = { SITE: { get, head: get } }, now = Date.parse("2026-12-25T15:02:00Z");
 const ask = async (n, a) => { const r = await runTool(env, n, a, now, null), b = r.structuredContent || JSON.parse(r.content[0].text); return b.error ? { error: b.error } : b.answer; };
 out.stops = [await ask("sudden_stops", {}), await ask("sudden_stops", { from: "2025", to: "2026", region: "qld", sort: "newest", limit: 1 }), await ask("sudden_stops", { from: "2026-02" }), await ask("sudden_stops", { unit: "GAS1" }), await ask("sudden_stops", { from: "2026", station: "alph" })];
 out.unknown = {}; for (const [k, a] of Object.entries({ station: { from: "2026", station: "Alfa" }, unit: { from: "2026", unit: "ZZ9" }, tas: { region: "tas" }, gas: { from: "2026", station: "gas hill" }, not_then: { from: "2026", station: "gamma" }, state: { from: "2026", region: "sa" }, closed: { from: "2019-06", unit: "DD1" } })) out.unknown[k] = (await ask("sudden_stops", a)).error || "";
+files["stops/2024.json"] = { stops: [stop("YW1", "HILL 'W' POWER STATION", "vic", "2024-12-30 24:00", 350, "2025-01-02 00:05", 48), stop("YW1", "HILL 'W' POWER STATION", "vic", "2024-03-01 10:00", 340, "2024-03-01 12:05", 2)], highest: { YW1: 380 }, last_day: "2024-12-31", looked_to: "2026-12-25" };
+out.past = [await ask("sudden_stops", { from: "2024", station: "Hill W" }), await ask("sudden_stops", { from: "2024", station: "hill “w” power" }), await ask("search", { query: "Hill W" }), await ask("sudden_stops", { from: "2026-12-26" })];
 out.older = [await ask("sudden_stops", { from: "2020-04-16", to: "2020-04-16" }), await ask("sudden_stops", { from: "2020-12", unit: "CC1" }), await ask("sudden_stops", { from: "2026", region: "nem" }), await ask("sudden_stops", { from: "2026", region: "sa, qld" })];
 out.losses = [await ask("loss_factors", { station: "sunny" }), await ask("loss_factors", { region: "nsw", sort: "biggest_fall" }), await ask("loss_factors", { fuel: "solar", year: "2025-26" }), await ask("loss_factors", { year: "2026-28" }), await ask("loss_factors", { year: "2012" })];
 out.factors = { battery: await ask("loss_factors", { unit: "BAT1" }), highest: await ask("loss_factors", { sort: "highest", region: "nem" }), coal: await ask("loss_factors", { fuel: "coal" }), brown: await ask("loss_factors", { fuel: "Brown Coal" }), batteries: await ask("loss_factors", { fuel: "batteries" }),
@@ -75,6 +77,20 @@ class GapTools(unittest.TestCase):
         self.assertEqual((qld["stops"], len(qld["list"]), qld["listed"], qld["list"][0]["last_reading_before"]), (2, 1, 1, "2026-06-01 10:00"))
         self.assertEqual((feb["stops"], alpha["stops"]), (1, 2))
         self.assertIn("coal units only", gas["error"])
+
+    def test_what_isnt_counted_and_hours_past_the_period(self):
+        year, qld, feb, _, _ = self.out["stops"]
+        self.assertIn("under 60% of their year's highest output", year["not_counted"])
+        self.assertIn("may not be the latest coal unit to stop", year["not_counted"])
+        self.assertIn("use planned_outages", year["days_not_in_yet"], "asked to today, 26 December: readings are in to the 25th")
+        self.assertNotIn("days_not_in_yet", feb)
+        self.assertNotIn("hours_off_in_period", year, "all of it falls in the period, or up to the last day in")
+        old, quoted, found, today = self.out["past"]
+        self.assertEqual((old["stops"], old["hours_off"], old["hours_off_in_period"], old["by_station"][0]["hours_off_in_period"]), (2, 50, 25.9, 25.9), "2 hours, and to midnight on 31 December")
+        self.assertIn("after one of these stops the unit was still off at the end of 2024-12-31", old["hours_past_the_period"])
+        self.assertEqual([x.get("hours_off_in_period") for x in old["list"]], [23.9, None])
+        self.assertEqual((quoted["stops"], [x["unit"] for x in found["units"]]), (2, ["YW1"]), "whatever the quote marks and case")
+        self.assertIn("use planned_outages: coal_units_now", today["error"])
 
     def test_what_it_does_not_know_is_not_no_stops(self):
         e = self.out["unknown"]

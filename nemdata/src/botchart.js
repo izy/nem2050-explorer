@@ -17,8 +17,8 @@ export const f1 = (v) => (Math.round(v * 10) / 10).toString();
 export const round = (v, n = 2) => Math.round(v * 10 ** n) / 10 ** n;
 
 export const CHART_TOOL = { type: "function", function: { name: "draw_chart",
-  description: "Draw a chart, which is attached to your reply as a picture. Use it when the post asks for a chart, graph or plot, or to be shown something over time. It draws generation (stacked by fuel, with rooftop solar, and batteries charging and pumping below zero, for one region or the NEM), price or demand (a line for each region), or price_and_demand, one above the other. "
-    + "Up to two days is drawn every 5 minutes; up to two months, by day; longer, by month. Its answer gives the main figures on it. Then call send_reply with one short sentence to go with the picture: don't list what it shows. For anything else (shares, one fuel, a power station, hours below zero, an average day, only some hours) use chart_stats.",
+  description: "Draw a chart, which is attached to your reply as a picture. Use it when the post asks for a chart, graph or plot, or to be shown something over time. It draws generation (stacked by fuel, with rooftop solar, and batteries charging and pumped hydro pumping below zero, each by itself, for one region or the NEM), price or demand (a line for each region), or price_and_demand, one above the other. "
+    + "Up to two days is drawn every 5 minutes; up to two months, by day; longer, by month. Its answer gives the main figures on it. Then call send_reply with one short sentence to go with the picture: don't list what it shows. For anything else (shares, one fuel, a power station, hours below zero, an average day, only some hours) use chart_stats; so too for batteries alone, charging and discharging: measure \"battery, battery_charging\", with group_by each_hour for a day or two.",
   parameters: { type: "object", required: ["what", "regions"], properties: {
     what: { type: "string", enum: ["generation", "price", "demand", "price_and_demand", "bid_stack"], description: "bid_stack: what was on offer at one moment, by price and fuel, in one state: give the day in from, and at." },
     regions: { type: "array", items: { type: "string", enum: Object.keys(REGIONS) }, description: "One for generation; one to five for the others. nem is all five added up (not for price)." },
@@ -206,12 +206,16 @@ function lines(series, info, xs, x, dollars) {
   return frame({ ...info, unit: dollars ? "$/MWh" : big ? "GW" : "MW", ys, y, xs, key: series.map((s) => [s.colour, s.name]), marks: { over: marks }, dollars });
 }
 
-// What's told of the bands that the tools' own names don't cover, in MWh: coal and hydro each have two in them, and charging too.
-function inParts(list, per, whole) {
-  const e = Object.fromEntries(["black_coal", "brown_coal", "pumped_hydro", "battery_charging", "pumping"].map((k) => [k, Math.round(list.reduce((s, b) => s + b[k], 0) / per)]));
-  return { of_which_mwh: { black_coal: e.black_coal, brown_coal: e.brown_coal, ...(whole ? { pumped_hydro_generating: e.pumped_hydro, batteries_charging: e.battery_charging, pumped_hydro_pumping: e.pumping } : {}) },
-    about: `Coal is black and brown coal together; hydro has pumped hydro's output in it; charging, below zero, is batteries charging and pumped hydro pumping together.${whole ? " Pumped hydro is Shoalhaven, Wivenhoe and Kidston; Tumut 3 can pump too, but its output is counted with other hydro." : ""}` };
+// What's told of the bands that the tools' own names don't cover, in MWh: coal and hydro each have two in them. Where the units' readings tell
+// them apart (whole), so do the picture and the totals: batteries charging and pumped hydro pumping are each by themselves in both.
+function inParts(list, per, whole, states) {
+  const e = Object.fromEntries(["black_coal", "brown_coal", "pumped_hydro", "battery_charging", "pumping"].map((k) => [k, Math.round(list.reduce((s, b) => s + b[k], 0) / per)])), pumps = states.some(hasPumps);
+  return { of_which_mwh: { black_coal: e.black_coal, brown_coal: e.brown_coal, ...(whole && pumps ? { pumped_hydro_generating: e.pumped_hydro } : {}) }, used: whole ? { batteries_charging: e.battery_charging, ...(pumps ? { pumped_hydro_pumping: e.pumping } : {}) } : null,
+    about: whole ? `Below zero the picture shows batteries charging${pumps ? " and pumped hydro pumping, each by itself in its own colour" : ""}. In the totals coal is black and brown together${pumps ? " and hydro has pumped hydro's output in it; the picture has them apart. Pumped hydro is Shoalhaven, Wivenhoe and Kidston; Tumut 3 can pump too, but its output is counted with other hydro" : ""}.`
+      : "Coal is black and brown coal together; hydro has pumped hydro's output in it; charging, below zero, is batteries charging and pumped hydro pumping together, in the picture too." };
 }
+// The totals by fuel: what batteries and pumps used apart where the picture has them so, else together as charging.
+const totals = (mwh, used) => { if (!used) return mwh; const { charging, ...made } = mwh; return { ...made, ...used }; };
 
 // ---- What was on offer at a time: the MW available in each step of price, by fuel, and below zero the bids to buy power ----
 const STEPS = [[-Infinity, "Below $0"], [0, "$0 to\n$50"], [50, "$50 to\n$100"], [100, "$100 to\n$300"], [300, "$300 to\n$1,000"], [1000, "$1,000 to\n$5,000"], [5000, "$5,000\nand over"]];   // as the bid_stack tool's
@@ -226,7 +230,7 @@ async function bidStack(args, call, region) {
   return { chart: { svg: bars(rows, { title, sub: `${when}, NEM time. MW available at each price in $/MWh${rows.some((r) => USED.some(([k]) => r.bands[k] > 0)) ? "; under the line, bids to buy power" : ""}${cost}` }, {}, [[20000, 1000, "GW"], [0, 1, "MW"]]), alt: `${title}. ${when}.` },
     answer: { chart: "drawn, and attached to the reply", shows: `${title}. ${when}`, date: a.date, interval_ending: x.interval_ending, price: x.price, mw_available_by_price: rows.map((r) => ({ price_step: r.name.replace("\n", " "), total_mw: Math.round(BANDS.reduce((s, [k]) => s + r.bands[k], 0)), ...said(r.bands) })), about: "MW available in each price step, for the 5 minutes that ended then; battery_charging, pumping and loads are bids to buy power." } };
 }
-const tumut = (states, of) => (states.includes("nsw") && of.of_which_mwh.pumped_hydro_pumping ? ". Hydro includes Tumut 3, which also pumps" : "");
+const tumut = (states, used) => (states.includes("nsw") && used && used.pumped_hydro_pumping ? ". Hydro includes Tumut 3, which also pumps" : "");
 const REGION_SAID = { ...REGIONS, nem: "the NEM" };
 
 // ---- The tool ----
@@ -270,11 +274,11 @@ export async function drawChart(args, call, now) {
         if (!pts.length) return { error: "No output by fuel on hand for that time." };
         // Today's newest prices can be ahead of its output: as the tools do, the time since the last reading counts as that reading.
         const newest = pts[pts.length - 1], counted = cut ? [...pts, ...got[regions[0]].filter((p) => p.t > newest.t).map((p) => ({ ...newest, rooftop: sumOf(p.each || [p], "rooftop") }))] : pts;
-        const mwh = Object.fromEntries([...FUELS, "charging"].map((k) => [k, Math.round(counted.reduce((s, p) => s + (p[k] || 0), 0) / 12)])), whole = pts.every((p) => p.split), of = inParts(counted.map((p) => p.bands), 12, whole), lastRoof = [...pts].reverse().find((p) => typeof p.rooftop === "number");
+        const mwh = Object.fromEntries([...FUELS, "charging"].map((k) => [k, Math.round(counted.reduce((s, p) => s + (p[k] || 0), 0) / 12)])), whole = pts.every((p) => p.split), { used, ...of } = inParts(counted.map((p) => p.bands), 12, whole, states), lastRoof = [...pts].reverse().find((p) => typeof p.rooftop === "number");
         const roof = !lastRoof ? `no rooftop solar estimate${cut ? " yet" : ""}` : lastRoof.t < last ? `rooftop solar to ${when(lastRoof.t)}` : "";
         const peak = pts.reduce((m, p) => { const v = FUELS.reduce((s, k) => s + (p[k] || 0), 0); return v > m.v ? { v, t: p.t } : m; }, { v: 0 });
-        const svg = areas(pts, start, end, { title, sub: `${said}. NEM time, every 5 minutes${roof ? `; ${roof}` : ""}${tumut(states, of)}` }, whole ? {} : TOGETHER);
-        return { chart: { svg, alt: `${title}. ${said}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}. ${said}`, energy_mwh: mwh, ...of, most_generation: { mw: Math.round(peak.v), at: new Date(peak.t).toISOString().slice(0, 16) }, ...(roof ? { rooftop_solar: roof } : {}) } };
+        const svg = areas(pts, start, end, { title, sub: `${said}. NEM time, every 5 minutes${roof ? `; ${roof}` : ""}${tumut(states, used)}` }, whole ? {} : TOGETHER);
+        return { chart: { svg, alt: `${title}. ${said}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}. ${said}`, energy_mwh: totals(mwh, used), ...of, most_generation: { mw: Math.round(peak.v), at: new Date(peak.t).toISOString().slice(0, 16) }, ...(roof ? { rooftop_solar: roof } : {}) } };
       }
       const x = (t) => BOX.l + ((t - start) / (end - start)) * (W - BOX.l - BOX.r), k = what;
       const setOf = (f) => regions.map((r) => ({ name: REGIONS[r].replace("the NEM", "The NEM"), colour: LINES[r], points: got[r].flatMap((p, i) => [...(i && p.t - got[r][i - 1].t > 3e5 ? [{ at: p.t - 3e5, v: null }] : []), { at: p.t, v: p[f] }]) }));
@@ -294,9 +298,9 @@ export async function drawChart(args, call, now) {
         const each = states.map((r) => { const x = at.get(`${REGION_SAID[r]}|${key}`); return { ...((x && x.energy_mwh) || {}), charging: x && x.charging_mwh }; }), q = states.map((r) => parts.get(`${REGION_SAID[r]}|${key}`) || null), x = at.get(`${wanted[0]}|${key}`);
         return { key, v: { ...x.energy_mwh, charging: x.charging_mwh }, split: states.every((r, i) => !hasPumps(r) || q[i]), bands: sumBands(each.map((e, i) => bandsOf(states[i], e, q[i]))) };
       });
-      const noRoof = list.filter((r) => r.v.rooftop == null).length, note = noRoof === list.length ? ". No rooftop solar estimate for these dates" : noRoof ? ". Rooftop solar only where AEMO has an estimate" : "", whole = list.every((r) => r.split), of = inParts(list.map((r) => r.bands), 1, whole);
-      const one = (r) => ({ period: r.key, energy_mwh: r.v, of_which_mwh: inParts([r.bands], 1, whole).of_which_mwh });
-      return { chart: { svg: bars(list, { title, sub: `${said}${note}${tumut(states, of)}` }, whole ? {} : TOGETHER), alt: `${title}. ${said}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}. ${said}${note}`, first: one(list[0]), last: one(list[list.length - 1]), energy_mwh_in_all: Object.fromEntries([...FUELS, "charging"].map((k) => [k, Math.round(list.reduce((s, r) => s + (r.v[k] || 0), 0))])), ...of } };
+      const noRoof = list.filter((r) => r.v.rooftop == null).length, note = noRoof === list.length ? ". No rooftop solar estimate for these dates" : noRoof ? ". Rooftop solar only where AEMO has an estimate" : "", whole = list.every((r) => r.split), { used, ...of } = inParts(list.map((r) => r.bands), 1, whole, states);
+      const one = (r) => { const x = inParts([r.bands], 1, whole, states); return { period: r.key, energy_mwh: totals(r.v, x.used), of_which_mwh: x.of_which_mwh }; };
+      return { chart: { svg: bars(list, { title, sub: `${said}${note}${tumut(states, used)}` }, whole ? {} : TOGETHER), alt: `${title}. ${said}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}. ${said}${note}`, first: one(list[0]), last: one(list[list.length - 1]), energy_mwh_in_all: totals(Object.fromEntries([...FUELS, "charging"].map((k) => [k, Math.round(list.reduce((s, r) => s + (r.v[k] || 0), 0))])), used), ...of } };
     }
     const x = (i) => BOX.l + (keys.length === 1 ? 0.5 : i / (keys.length - 1)) * (W - BOX.l - BOX.r - 24) + 12, under = labels(keys.map((key) => ({ key })), x);
     const seriesOf = (list, k) => regions.map((r) => { const at = new Map(list.filter((q) => q.region === REGIONS[r]).map((q) => [q.period, q[k] ?? (k !== "average" && q.demand_mwh ? round(q.demand_mwh / ((q.days || 1) * 24), 1) : undefined)])); return { r, name: REGIONS[r].replace("the NEM", "The NEM"), colour: LINES[r], points: keys.map((key, i) => ({ at: i, key, v: at.get(key) })) }; });

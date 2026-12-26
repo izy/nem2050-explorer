@@ -32,7 +32,7 @@ export function batteryList(units) {
 
 export default function add(kit) {
   const { tool, CHECK, AskError, read, REGIONS, RID, SITE_URL, PAGE_DEFS, UNIT_REVENUE, regionList, checkPage, r1, r2, sum, nemToday, addDays, daysBetween, isDay, isMonth, lastOfMonth,
-    monthsFrom, dayList, dayOrMonth, ending, settledPrices } = kit;
+    monthsFrom, dayList, dayOrMonth, ending, settledPrices, plainName, hasName } = kit;
 
   // ---- sums ----
   const blank = () => ({ sold: 0, bought: 0, soldAcross: 0, boughtAcross: 0, earned: 0, paid: 0, net: 0, mwDays: 0, days: 0 });
@@ -154,9 +154,9 @@ export default function add(kit) {
       if (two.length < 2) return b;
       return { ...b, units: two.some((u) => u.duid === code) ? two.filter((u) => u.duid === code) : b.units.filter((u) => u.type !== "BIDIRECTIONAL") };
     }
-    const q = String(args.station).trim().toLowerCase();
+    const q = plainName(args.station);
     if (q.length < 3) throw new AskError("Give at least three letters of a battery's station name (station), or its unit code (unit).");
-    const hits = list.filter((b) => b.station.toLowerCase().includes(q)), exact = hits.filter((b) => b.station.toLowerCase() === q);
+    const hits = list.filter((b) => hasName(b.station, q)), exact = hits.filter((b) => plainName(b.station) === q);
     if (!hits.length) throw new AskError(`No battery's station name contains "${args.station}". Use search with fuel: battery to list them.`);
     if (hits.length > 1 && exact.length !== 1) throw new AskError(`"${args.station}" matches ${hits.length} batteries: ${hits.slice(0, 12).map((b) => b.station).join("; ")}${hits.length > 12 ? "; ..." : ""}. Give more of the name, or a unit code.`);
     return exact.length === 1 ? exact[0] : hits[0];

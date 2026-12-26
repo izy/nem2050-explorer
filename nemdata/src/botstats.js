@@ -47,8 +47,24 @@ const short = (p) => {
   return p.replace(/^financial year /, "").replace(/^(\w)(\w+) (\d{4})/, (a, b, c, d) => `${b.toUpperCase()}${c} ${d}`);
 };
 export const inDollars = (condition) => condition.replace(/^((?:the day's \w+ )?price\b.* (?:below|above|equal to) )(-?)(\d[\d.]*)$/, "$1$2$$$3");
+// A span that ends later today runs only to the newest figures: its rows by the hour say when that is, else the time now.
+export function runsTo(a, now) {
+  const nem = now ? new Date(Math.floor((now + 10 * 3600e3) / 3e5) * 3e5).toISOString().slice(0, 16).replace("T", " ") : "", today = nem.slice(0, 10), to = String(a.to || "");
+  if (!nem || to.slice(0, 10) !== today || (/ \d\d:\d\d$/.test(to) && to <= nem)) return null;
+  const ends = (a.rows || []).flatMap((x) => { const m = /^(\d{4}-\d{2}-\d{2}) (\d{2}):00-/.exec(x.period || ""); return m && m[1] === today && x.intervals && x.intervals <= 12 ? [m[2] * 60 + 5 * x.intervals] : []; }), last = Math.max(...ends);
+  return `${today} ${ends.length ? `${String(Math.floor(last / 60)).padStart(2, "0")}:${String(last % 60).padStart(2, "0")}` : nem.slice(11)}`;
+}
+// The dates and hours of a picture: hours that are only the span's own ends aren't said twice, and ones that aren't over yet stop at the newest.
+function whenOf(a, hours, now) {
+  const end = runsTo(a, now), from = String(a.from), oneDay = from.slice(0, 10) === String(a.to).slice(0, 10);
+  if (oneDay && hours && `${from.slice(11)}-${String(a.to).slice(11)}` === hours) hours = "";
+  if (!end) return { a, hours };
+  if (/^\d{2}:\d{2}-\d{2}:\d{2}$/.test(hours) && oneDay && hours.slice(6) > end.slice(11)) return hours.slice(0, 5) < end.slice(11) ? { a: { ...a, to: a.to.slice(0, 10) }, hours: `${hours.slice(0, 5)}-${end.slice(11)}`, late: " so far" } : { a, hours };
+  return / \d\d:\d\d$/.test(a.to) ? { a: { ...a, to: `${end} (so far)` }, hours } : { a, hours };
+}
 // What a picture of interval_stats' figures covers, in words: the dates, the hours, the days and any condition.
-export const covers = (a, hours = "") => [spanSaid(a.from, a.to), hours ? hours.split(", ").map(hoursSaid).join(" and ") : "", a.days_counted || "", a.months_counted ? `only ${a.months_counted}` : "", ...(a.counted_only_when || []).map((c) => `only when ${inDollars(c)}`), ...(a.counted_only_days_when || []).map((c) => `only days when ${inDollars(c)}`)].filter(Boolean).map(capital);
+export const covers = (whole, all = "", now = 0) => { const { a, hours, late = "" } = whenOf(whole, all, now); return coveredBy(a, hours, late); };
+const coveredBy = (a, hours, late) => [spanSaid(a.from, a.to), hours ? `${hours.split(", ").map(hoursSaid).join(" and ")}${late}` : "", a.days_counted || "", a.months_counted ? `only ${a.months_counted}` : "", ...(a.counted_only_when || []).map((c) => `only when ${inDollars(c)}`), ...(a.counted_only_days_when || []).map((c) => `only days when ${inDollars(c)}`)].filter(Boolean).map(capital);
 // A measure in words, with what it's a share of or whose it is: Coal, share of generation.
 export const measureSaid = (x) => `${words(x.measure)}${x.less ? `, less ${x.less}'s` : x.and ? ` with ${x.and}` : ""}`;
 export const shareSaid = (x) => `share of ${String(x.share_of || "generation").replace(/_/g, " ")}`;
@@ -68,10 +84,10 @@ const brief = (rows, field) => {
 
 // Whose figures a picture has: temperatures are Open-Meteo's to be credited.
 export const dataOf = (a) => (a.weather_credit ? "AEMO, Open-Meteo.com" : undefined);
-export async function chartStats(args, call) {
+export async function chartStats(args, call, now = 0) {
   const inputs = asObject(args.inputs);
   if (!inputs || !["bars", "lines", "scatter"].includes(args.kind)) return { error: "Give inputs (an object with interval_stats' inputs) and kind (bars, lines or scatter)." };
-  if (args.kind === "scatter") return scatter(args, inputs, call);
+  if (args.kind === "scatter") return scatter(args, inputs, call, now);
   const get = async (a) => { const r = await call("interval_stats", a); return (r && r.structuredContent) || JSON.parse(r.content[0].text); };
   let b;
   const isDate = /^\d{4}-\d{2}-\d{2}$/, ends = [inputs.from, inputs.to || inputs.from];
@@ -130,7 +146,7 @@ export async function chartStats(args, call) {
   const plants = [...new Set(rows.map((x) => (x.station || x.units ? plant(x.station || x.units[0]) : "")))], place = only("station") || (plants.length === 1 && plants[0]) || only("interconnector") || only("region"), what = [...new Set(rows.map((x) => words(x.measure)))].slice(0, 2).join(" and ").toLowerCase();
   const title = titleOf(args.title, [inputs, xs.length], place ? `${place}: ${what}` : `${capital(what)}${new Set(rows.map(parts.region)).size > 1 ? " by state" : ""}`);
   const figureSaid = fields.length > 1 ? "" : fields[0] === "share_pct" ? shareSaid(rows[0]) : fields[0] === "tonnes_per_mwh" ? "emissions intensity" : fields[0].replace(/_/g, " ").replace(/ mwh$| mw$| pct$/, "");
-  const sub = [...covers(b.answer, only("hours_of_day") ? rows[0].hours_of_day : ""), capital(figureSaid), ...holds(rows), ...(charts.length === 1 && charts[0].below && (charts[0].names.length > 1 || charts[0].each.size > 1) ? [`Below zero is ${charts[0].below}`] : []), ...(charts.some((c) => c.back) ? ["Below zero is the other way"] : [])].filter(Boolean).join(". "), info = { title, sub: `${sub}. NEM time`, xs: under, data: dataOf(b.answer) };
+  const sub = [...covers(b.answer, only("hours_of_day") ? rows[0].hours_of_day : "", now), capital(figureSaid), ...holds(rows), ...(charts.length === 1 && charts[0].below && (charts[0].names.length > 1 || charts[0].each.size > 1) ? [`Below zero is ${charts[0].below}`] : []), ...(charts.some((c) => c.back) ? ["Below zero is the other way"] : [])].filter(Boolean).join(". "), info = { title, sub: `${sub}. NEM time`, xs: under, data: dataOf(b.answer) };
   let svg;
   if (charts.length === 1) {
     const [c] = charts, ys = ticks(c.lo, c.hi), y = (v) => H - BOX.b - ((v - ys[0]) / (ys[ys.length - 1] - ys[0])) * (H - BOX.t - BOX.b);
@@ -143,7 +159,7 @@ export async function chartStats(args, call) {
     const key = new Map(charts.flatMap((c) => (c.names.length > 1 ? c.names.map((n, i) => [n, [...swatches(c, i), c.labels[i], dashOf(c, i)]]) : [])));
     svg = pair({ ...info, key: [...key.values()], panels: charts.map((c, i) => { const r = room(i, c.lo, c.hi); return { ...r, name: c.name, unit: c.unit, dollars: c.dollars, colour: c.names.length > 1 ? null : two(c, 0), marks: marksOf(c, r.y) }; }) });
   }
-  return { chart: { svg, alt: `${title}. ${sub}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}. ${sub}${charts.length > 1 ? `. Two charts, one above the other: ${charts.map((c) => c.name).join("; ")}` : ""}`, plotted: fields.join(", "), ...b.answer, ...(rows.length > 200 ? { rows: measures.filter((m) => fieldOf.has(m)).flatMap((m) => brief(rows.filter((x) => x.measure === m), fieldOf.get(m))) } : {}) } };
+  return { chart: { svg, alt: `${title}. ${sub}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}. ${sub}${charts.length > 1 ? `. Two charts, one above the other: ${charts.map((c) => c.name).join("; ")}` : ""}`, plotted: fields.join(", "), ...(runsTo(b.answer, now) ? { figures_run_to: `${runsTo(b.answer, now)}: the rest of the day hasn't happened yet` } : {}), ...b.answer, ...(rows.length > 200 ? { rows: measures.filter((m) => fieldOf.has(m)).flatMap((m) => brief(rows.filter((x) => x.measure === m), fieldOf.get(m))) } : {}) } };
 }
 
 // ---- A scatter: a dot for each 5 minutes, hour or day, by two measures (up to a year of 5 minutes, which takes about 0.1 seconds) ----
@@ -162,7 +178,7 @@ function reach(sorted) {
   return [lo === 0 ? 0 : lo - room, hi + room];
 }
 const brisk = (x) => `${x.interconnector ? `${x.interconnector} ` : x.station ? `${plant(x.station)} ` : ""}${words(x.measure).toLowerCase()}${x.share_of ? " share" : ""}`;
-async function scatter(args, inputs, call) {
+async function scatter(args, inputs, call, now) {
   const r = await call("interval_pairs", inputs), b = (r && r.structuredContent) || JSON.parse(r.content[0].text);
   if (b.error || !b.answer) return { error: String(b.error || "no figures").slice(0, 400) };
   const { xs, ys, of, ...a } = b.answer, n = xs.length;
@@ -200,7 +216,7 @@ async function scatter(args, inputs, call) {
   for (const [shape, said] of [...notes].reverse()) { beyond += T(at, top - 28, 22, said, { fill: GREY, anchor: "end" }); at -= widthOf(said, 22) + 16; beyond += `<path d="${shape(at, top - 36)}" fill="${colour}"/>`; at -= 34; }
   const aside = out.right + out.left ? `; ${(out.right + out.left).toLocaleString("en-AU")} further ${out.left ? "out" : "right"} not shown` : "";
   const key = grouped ? `The bigger the dot, the more ${many} it stands for: ${n.toLocaleString("en-AU")} in all${aside}` : `A dot for ${each === "5 minutes" ? "each 5 minutes" : `each ${each}`}: ${n.toLocaleString("en-AU")} in all${aside}`;
-  const same = places.length === 1 ? places[0].replace("the NEM", "The NEM") : "", title = titleOf(args.title, [inputs, n], `${same ? `${same}: ` : ""}${brisk(of[1])} against ${brisk(of[0])}`), sub = covers(a, a.hours_of_day).join(". ");
+  const same = places.length === 1 ? places[0].replace("the NEM", "The NEM") : "", title = titleOf(args.title, [inputs, n], `${same ? `${same}: ` : ""}${brisk(of[1])} against ${brisk(of[0])}`), sub = covers(a, a.hours_of_day, now).join(". ");
   const body = `${T(40, top - 28, 24, `${ay.name}, ${ay.unit}`, { weight: 600 })}${beyond}${ax.marks.map((v) => `<line x1="${f1(X(v * ax.scale))}" x2="${f1(X(v * ax.scale))}" y1="${top}" y2="${foot}" stroke="${v === 0 ? "#7d858b" : "#1f2427"}" stroke-width="1.5"/>`).join("")}${rules(ay.marks, (v) => Y(v * ay.scale), ay.dollars)}<path d="M${BOX.l} ${top}V${foot}H${W - BOX.r}" fill="none" stroke="#4a5156" stroke-width="1.5"/>`
     + `${dots.map((d, i) => (!d ? "" : `<g fill="${i ? under : colour}"${own ? ` stroke="${edgeOf(i ? under : colour) || BACK}"` : ` fill-opacity="${grouped ? 0.85 : n <= 150 ? 0.8 : n <= 600 ? 0.6 : 0.45}"`}>${d}</g>`)).join("")}<path fill="${colour}" d="${[...out.up].map((x) => up(x, top - 8)).join("")}"/><path fill="${side ? under : colour}" d="${[...out.down].map((x) => down(x, foot + 8)).join("")}"/>`
     + `${along(ax.marks.map((v) => [X(v * ax.scale), figure(v, Math.max(...ax.marks.map((m) => (String(m).split(".")[1] || "").length)), ax), X(v * ax.scale) > W - BOX.r - 40 ? "end" : "middle"]), foot + 36)}${T(BOX.l, foot + 76, 24, `${ax.name}, ${ax.unit}`, { weight: 600 })}${T(BOX.l, foot + 112, 22, key, { fill: GREY })}`;

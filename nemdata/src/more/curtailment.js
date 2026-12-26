@@ -13,7 +13,7 @@ const METHOD = "farm by farm, every 5 minutes: AEMO's forecast of what the farm 
   + "It covers the wind and solar farms AEMO forecasts and dispatches (semi-scheduled farms: most of 30 MW or more); older and smaller farms outside that aren't in it, and neither is rooftop solar. Far more farms are counted now than in the early years (farms says how many), so compare percentages, not totals, over long periods. Figures begin in June 2014: before then AEMO's records leave what the farms could have made uncertain";
 
 export default function add(kit) {
-  const { tool, CHECK, AskError, read, REGIONS, SITE_URL, PAGE_DEFS, TO_THE_CENT, regionList, checkPage, r1, r2, sum, addDays, lastOfMonth, monthsFrom, dayOrMonth, ending, periodDays, yearlyRows } = kit;
+  const { tool, CHECK, AskError, read, REGIONS, SITE_URL, PAGE_DEFS, TO_THE_CENT, regionList, checkPage, r1, r2, sum, addDays, lastOfMonth, monthsFrom, dayOrMonth, ending, periodDays, yearlyRows, plainName, hasName } = kit;
   const pct = (c, a) => (a > 0 ? r1((100 * c) / a) : null);
   const both = (list) => (list.every((v) => v == null) ? null : sum(list));
 
@@ -38,14 +38,14 @@ export default function add(kit) {
 
   // One farm, or the farms of a station: a month's file has every farm's days (farms/<month>.json).
   async function oneFarm(env, args, seen, now) {
-    const { from, to, dates } = await periodDays(env, args, seen, FIRST_DAY), un = String(args.unit || "").trim().toUpperCase(), st = String(args.station || "").trim().toLowerCase();
+    const { from, to, dates } = await periodDays(env, args, seen, FIRST_DAY), un = String(args.unit || "").trim().toUpperCase(), st = plainName(args.station);
     if (!dates.length) throw new AskError(`No figures from ${from} to ${to}: they run from 1 June 2014 to yesterday.`);
     const months = monthsFrom(dates[0].slice(0, 7), dates[dates.length - 1].slice(0, 7));
     if (months.length > FARM_MONTHS) throw new AskError(`Ask for up to ${FARM_MONTHS} months of one farm at a time.`);
     const docs = (await Promise.all(months.map((m) => read(env, `farms/${m}.json`, seen)))).filter(Boolean), found = new Map(), elsewhere = new Map(), regs = regionList(args.region), fuel = args.fuel && args.fuel !== "both" ? args.fuel : null;
-    for (const d of docs) for (const [u, f] of Object.entries(d.farms)) if (un ? u === un : String(f.station || "").toLowerCase().includes(st)) (regs.includes(f.region) && (!fuel || f.fuel === fuel) ? found : elsewhere).set(u, { station: f.station, region: REGIONS[f.region], fuel: f.fuel, capacity_mw: f.capacity_mw });
+    for (const d of docs) for (const [u, f] of Object.entries(d.farms)) if (un ? u === un : hasName(f.station, st)) (regs.includes(f.region) && (!fuel || f.fuel === fuel) ? found : elsewhere).set(u, { station: f.station, region: REGIONS[f.region], fuel: f.fuel, capacity_mw: f.capacity_mw });
     // A farm whose whole name is given, where others' names start with it (Hornsdale Wind Farm, and 2 and 3), is the one meant.
-    if ([...found.values()].some((x) => x.station.toLowerCase() === st)) for (const [u, x] of found) if (x.station.toLowerCase() !== st) found.delete(u);
+    if ([...found.values()].some((x) => plainName(x.station) === st)) for (const [u, x] of found) if (plainName(x.station) !== st) found.delete(u);
     const names = [...new Set([...found.values()].map((x) => x.station))];
     if (!found.size && elsewhere.size) throw new AskError(`Not with that ${[fuel && "fuel", args.region && "region"].filter(Boolean).join(" and ")}: ${[...new Set([...elsewhere.values()].map((x) => `${x.station} is a ${x.fuel} farm in ${x.region}`))].slice(0, 5).join("; ")}.`);
     if (!found.size) throw new AskError(`No wind or solar farm "${args.unit || args.station}" in AEMO's dispatch then. Farms AEMO doesn't forecast and dispatch (mostly under 30 MW, or older) have no figures. Use search to find a unit's code.`);

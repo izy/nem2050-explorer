@@ -310,6 +310,11 @@ class Tool(unittest.TestCase):
     def test_the_period_ends_with_the_newest_month_held(self):
         a = self.r[1]["body"]["answer"]
         self.assertEqual((a["from"], a["to"], [x["date"] for x in a["days"]], len(a["columns"])), ("2026-11-29", "2026-11-30", ["2026-11-29", "2026-11-30"], 7))
+        self.assertIn("2026-12-01 to 2026-12-22: past forecasts run to 2026-11-30", a["not_on_hand_yet"])
+        self.assertNotIn("not_on_hand_yet", self.r[0]["body"]["answer"])
+        december, before = (self.r[len(self.ASKS) + i]["body"]["error"] for i in (1, 2))
+        self.assertIn("nothing after 2026-11-30 is on hand yet", december, "a whole month is missing, not the last day or two")
+        self.assertIn("They run from 1 December 2024", before)
 
     def test_pages(self):
         first, last = self.r[2]["body"]["answer"], self.r[3]["body"]["answer"]

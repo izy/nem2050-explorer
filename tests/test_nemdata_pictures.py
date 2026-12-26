@@ -116,6 +116,10 @@ keep("flows", await draw("lines", [...made3(line("Basslink", "Victoria"), [300, 
 keep("eachFuel", await draw("bars", ["coal", "hydro", "wind", "battery"].map((measure) => ({ region: "the NEM", measure, period: "whole period", average_mw: 500 })), { group_by: "none" }));
 keep("hours2", await draw("lines", ["06:00-09:00", "16:00-19:00"].flatMap((hours_of_day) => made3({ region: "Victoria", measure: "wind", hours_of_day }, 700))));
 keep("charged", await draw("bars", (a) => a.measure.split(", ").flatMap((m) => ["New South Wales", "Victoria"].flatMap((region) => made3({ region, measure: m }, m === "charging" ? 300 : region === "Victoria" ? 300 : 210))), { group_by: "day" }, { measure: "charging" }));
+{ // Part of a day that isn't over: the picture says when its figures stop; one that is over, or another day's, is as it was.
+  const { covers } = await at("botstats.js"), now = Date.parse("2026-12-26T01:18:00Z"), row = (h, intervals) => ({ period: `2026-12-26 ${h}:00-${Number(h) + 1}:00`, intervals }), hours = [row("10", 12), row("11", 3)], day = (from, to, rows = hours) => ({ from, to, rows });
+  out.runsTo = [covers(day("2026-12-26 06:00", "2026-12-26 18:00"), "06:00-18:00", now), covers(day("2026-12-26", "2026-12-26 (so far)"), "06:00-18:00", now), covers(day("2026-12-26 06:00", "2026-12-26 18:00", []), "", now), covers(day("2026-12-26 06:00", "2026-12-26 10:00"), "", now), covers(day("2026-12-25 06:00", "2026-12-25 18:00"), "06:00-18:00", now), covers(day("2026-12-01", "2026-12-26 (so far)"), "17:00-19:00", now), covers(day("2026-12-26", "2026-12-26 (so far)"), "17:00-19:00", now)].map((x) => x.join(". "));
+}
 keep("batteryDots", await chartStats({ kind: "scatter", inputs: { measure: "price, output" } }, async (name, a) => (name === "search" ? statsOf([])(name, a) : { structuredContent: { answer: pairs(100, (i) => i - 50, { of: [{ measure: "price", kind: "price", region: "New South Wales" }, { ...of("WTAHB1"), kind: "mw" }] }) } })));
 
 // ---- Words ----
@@ -251,13 +255,14 @@ class Pictures(unittest.TestCase):
 
     def test_the_bands_add_up_to_the_tools_figures(self):
         a = self.out["byFuel"]["answer"]
-        self.assertEqual(a["energy_mwh"], {k: v * 24 for k, v in {"coal": 3000, "gas": 400, "hydro": 500, "other": 200, "battery": 300, "wind": 600, "solar": 700, "rooftop": 1000, "charging": -900}.items()})
-        self.assertEqual(a["of_which_mwh"], {"black_coal": 72000, "brown_coal": 0, "pumped_hydro_generating": 3600, "batteries_charging": 13200, "pumped_hydro_pumping": 8400})
+        self.assertEqual(a["energy_mwh"], {k: v * 24 for k, v in {"coal": 3000, "gas": 400, "hydro": 500, "other": 200, "battery": 300, "wind": 600, "solar": 700, "rooftop": 1000}.items()} | {"batteries_charging": 13200, "pumped_hydro_pumping": 8400}, "each by itself, as in the picture")
+        self.assertEqual(a["of_which_mwh"], {"black_coal": 72000, "brown_coal": 0, "pumped_hydro_generating": 3600})
+        self.assertIn("each by itself", a["about"])
         self.assertEqual(self.out["byFuelVic"]["answer"]["of_which_mwh"]["brown_coal"], 72000)
         nem = self.out["byFuelNem"]["answer"]
         self.assertEqual((nem["energy_mwh"]["coal"], nem["of_which_mwh"]["black_coal"], nem["of_which_mwh"]["brown_coal"]), (360000, 216000, 144000))
         months = self.out["fuelMonthsNem"]["answer"]
-        self.assertEqual((months["energy_mwh_in_all"]["charging"], months["of_which_mwh"]["batteries_charging"], months["of_which_mwh"]["pumped_hydro_pumping"]), (-18000000, 11000000, 7000000))
+        self.assertEqual(("charging" in months["energy_mwh_in_all"], months["energy_mwh_in_all"]["batteries_charging"], months["energy_mwh_in_all"]["pumped_hydro_pumping"]), (False, 11000000, 7000000))
         self.assertEqual(self.out["partsAsked"], [{"region": "nsw", "from": "2026-12-20", "to": "2026-12-20", "detail": "5min"}, {"region": "vic", "from": "2026-12-20", "to": "2026-12-20", "detail": "5min"}, {"region": "nsw,qld,sa,tas,vic", "from": "2026-12-20", "to": "2026-12-20", "detail": "5min"}])
 
     def test_where_units_readings_are_missing_the_picture_says_what_is_together(self):
@@ -266,7 +271,8 @@ class Pictures(unittest.TestCase):
             self.assertIn("Hydro, pumped hydro included", t)
             self.assertIn("Batteries charging and hydro pumping", t)
             self.assertNotIn("Pumped hydro pumping", t)
-            self.assertNotIn("pumped_hydro_pumping", self.out[name]["answer"]["of_which_mwh"])
+            a = self.out[name]["answer"]
+            self.assertTrue("charging" in (a.get("energy_mwh") or a["energy_mwh_in_all"]) and "together, in the picture too" in a["about"])
         self.assertEqual(len(re.findall(r'<path fill="#666666"', self.out["gappy"]["svg"])), 2, "a gap in the output isn't drawn over, or as nothing")
         self.assertEqual(self.out["gappy"]["answer"]["energy_mwh"]["coal"], round(3000 * (288 - 20) / 12))
 
@@ -307,6 +313,10 @@ class Pictures(unittest.TestCase):
         self.assertTrue({"Generating", "Pumping"} <= set(self.texts("pumped")))
         self.assertEqual(re.findall(r'<rect x="[\d.]+" y="[\d.]+" width="[\d.]+" height="[\d.]+" fill="([^"]+)"', self.out["pumped"]["svg"])[:3], ["#473593", "#66C2C2", "#473593"])
         self.assertEqual(re.findall(r'<g fill="([^"]+)" stroke', self.out["batteryDots"]["svg"]), ["#00FFFF", "#009999"])
+
+    def test_a_picture_of_part_of_today_says_when_it_stops(self):
+        self.assertEqual(self.out["runsTo"], ["6 am, 26 December to 11:15 am, 26 December 2026 so far", "26 December 2026. 6 to 11:15 am so far", "6 am, 26 December to 11:15 am, 26 December 2026 so far",
+            "6 am, 26 December to 10 am, 26 December 2026", "6 am, 25 December to 6 pm, 25 December 2026", "1 to 26 December 2026 so far. 5 to 7 pm", "26 December 2026 so far. 5 to 7 pm"])
 
     def test_batteries_charging_is_apart_from_pumping(self):
         rows = self.out["charged"]["answer"]["rows"]

@@ -33,7 +33,8 @@ const ALIASES = { "spot price": "price", "wholesale price": "price", rrp: "price
   "underlying demand": "underlying_demand", "rooftop solar": "rooftop", "rooftop pv": "rooftop", "solar farms": "solar", "utility solar": "solar", "wind farms": "wind", batteries: "battery", "battery discharging": "battery", "batteries discharging": "battery",
   "all generation": "generation", "total generation": "generation", renewable: "renewables", "net imports": "net_imports", imports: "net_imports", "wind and solar": "wind_and_solar",
   "solar and wind": "wind_and_solar", "wind solar and rooftop": "wind_solar_and_rooftop", "wind, solar and rooftop": "wind_solar_and_rooftop", "wind and solar and rooftop": "wind_solar_and_rooftop", "all solar": "all_solar", "solar and rooftop": "all_solar", "rooftop and solar": "all_solar", "solar farms and rooftop": "all_solar", "coal and gas": "coal_and_gas", "gas and coal": "coal_and_gas", "battery charging": "battery_charging", "batteries charging": "battery_charging", "emissions intensity": "emissions_intensity",
-  "price gap": "price_gap", "price gap either way": "price_gap_either_way", "at limit": "at_limit", "wind curtailed": "wind_curtailed", "solar curtailed": "solar_curtailed", "wind capacity": "wind_capacity", "solar capacity": "solar_capacity", temperatures: "temperature", temp: "temperature" };
+  "price gap": "price_gap", "price gap either way": "price_gap_either_way", "at limit": "at_limit", "wind curtailed": "wind_curtailed", "solar curtailed": "solar_curtailed", "wind capacity": "wind_capacity", "solar capacity": "solar_capacity", temperatures: "temperature", temp: "temperature",
+  "cap payout": "price_above_300", "cap payouts": "price_above_300", "$300 caps": "price_above_300", caps: "price_above_300", "price above 300": "price_above_300", "price above $300": "price_above_300", "cumulative price": "price", "cum price": "price" };
 // "raise 6 second price", "lower reg", "raise 5 min": a frequency service, as people write it.
 const SERVICE = /\b(raise|lower)[ _]?(?:(1|6|60)[ _]?s(?:ec(?:ond)?)?s?|(5)[ _]?min(?:ute)?s?|reg(?:ulation)?)(?:[ _]prices?)?\b/;
 const NAMES = [...MEASURES, ...Object.keys(ALIASES)].sort((a, b) => b.length - a.length);
@@ -49,7 +50,7 @@ const SEASONS = { summer: [12, 1, 2], autumn: [3, 4, 5], winter: [6, 7, 8], spri
 const WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 export default function add(kit) {
-  const { tool, inside, CHECK, AskError, read, REGIONS, SITE_URL, regionList, r1, r2, r3, addDays, daysBetween, isDay, isMonth, lastOfMonth, nemToday, unitsFor } = kit;
+  const { tool, inside, CHECK, AskError, read, REGIONS, SITE_URL, regionList, r1, r2, r3, addDays, daysBetween, isDay, isMonth, lastOfMonth, nemToday, unitsFor, plainName, hasName } = kit;
   const clockNow = (now) => ({ date: nemToday(now) });
   const wrong = (m) => { throw new AskError(m); };
   const said = (r) => (r === "nem" ? "the NEM" : REGIONS[r]);
@@ -379,14 +380,14 @@ export default function add(kit) {
       let found;
       if (battery) {
         const all = Object.entries(((await read(env, "bids/units.json", seen)) || {}).units || {}).map(([slug, x]) => ({ slug, ...x })), w = String(name).trim().toLowerCase();
-        const mine = all.some((x) => String(x.duid).toLowerCase() === w) ? [] : [...new Set(all.filter((x) => (x.fuel === "battery" || x.type === "BIDIRECTIONAL") && String(x.station || "").toLowerCase().includes(w)).map((x) => x.station))];
+        const mine = all.some((x) => String(x.duid).toLowerCase() === w) ? [] : [...new Set(all.filter((x) => (x.fuel === "battery" || x.type === "BIDIRECTIONAL") && hasName(x.station, w)).map((x) => x.station))];
         if (mine.length > 1) wrong(`"${name}" could be ${mine.length} batteries: ${mine.slice(0, 12).join("; ")}. Give more of the name.`);
         if (mine.length) return all.filter((x) => x.station === mine[0]).sort((x, y) => x.duid.localeCompare(y.duid));
       }
       try { found = await unitsFor(env, { unit: name }, seen); } catch {
         try { found = await unitsFor(env, { station: name }, seen); } catch (e) {
           // "Eraring" is the power station, though a battery on the site has the name as well.
-          const u = await read(env, "bids/units.json", seen), w = String(name).trim().toLowerCase(), hits = Object.entries((u && u.units) || {}).filter(([, x]) => String(x.station || "").toLowerCase().startsWith(w) && !/battery|bess|storage|load|pump/i.test(`${x.station} ${x.fuel} ${x.type}`)).map(([slug, x]) => ({ slug, ...x }));
+          const u = await read(env, "bids/units.json", seen), w = plainName(name), hits = Object.entries((u && u.units) || {}).filter(([, x]) => plainName(x.station).startsWith(w) && !/battery|bess|storage|load|pump/i.test(`${x.station} ${x.fuel} ${x.type}`)).map(([slug, x]) => ({ slug, ...x }));
           if (!hits.length || new Set(hits.map((x) => x.station)).size !== 1) throw e;
           found = hits;
         }
@@ -521,7 +522,7 @@ export default function add(kit) {
   }
   // The names of a change's figures, by what changed.
   const CHANGED = { price: ["price_", ""], service: ["price_", ""], price_gap: ["gap_", ""], share: ["", "_pct_points"], intensity: ["", "_tonnes_per_mwh"], temperature: ["temperature_", ""] }, changed = (s) => CHANGED[s.was] || ["", "_mw"];
-  const newGroup = () => ({ zero: 0, least: Infinity, open: false, n: 0, sum: 0, sq: 0, top: 0, under: 0, hi: -Infinity, lo: Infinity, hiAt: 0, loAt: 0, pos: 0, neg: 0, up: 0, down: 0, w: 0, ws: 0, could: 0, days: 0, most: 0, mostDay: null, enough: 0, x: 0, xx: 0, xy: 0, y: 0, yy: 0, m: 0,
+  const newGroup = () => ({ zero: 0, least: Infinity, open: false, n: 0, first: 0, last: 0, sum: 0, sq: 0, top: 0, under: 0, hi: -Infinity, lo: Infinity, hiAt: 0, loAt: 0, pos: 0, neg: 0, up: 0, down: 0, w: 0, ws: 0, could: 0, days: 0, most: 0, mostDay: null, enough: 0, x: 0, xx: 0, xy: 0, y: 0, yy: 0, m: 0,
     gaps: 0, gapHi: 0, gapLo: 0, wide: null, narrow: null, gapDays: 0, gone: 0, later: 0, d0: -1, d1: -1, p0: -1, p1: -1, pairs: null });
   const groupIn = (groups, k) => { let g = groups.get(k); if (!g) groups.set(k, g = newGroup()); return g; };
   // Adds intervals idx[a] to idx[b - 1] to a group, in order. at: where the piece starts in the time asked.
@@ -535,6 +536,8 @@ export default function add(kit) {
       if (z < lo) { lo = z; loAt = at + k; }
       if (raw) { if (raw[k] === 1) pos++; else if (raw[k] === -1) neg++; } else if (z > 0) { pos += z; up++; } else if (z < 0) { neg -= z; down++; }
     }
+    if (!g.n) g.first = at + idx[a];
+    g.last = at + idx[b - 1];
     Object.assign(g, { sum, sq, hi, lo, hiAt, loAt, pos, neg, up, down }); g.n += b - a;
     if (top) { let t = g.top, u = g.under, least = g.least; for (let j = a; j < b; j++) { const y = under[idx[j]]; t += top[idx[j]]; u += y; if (y < least) least = y; } g.top = t; g.under = u; g.least = least; }
     if (x.weight) for (let j = a; j < b; j++) { const k = idx[j], w = x.weight[k]; if (w > 0) { g.w += w; g.ws += w * x.paid[k]; } }
@@ -799,6 +802,7 @@ export default function add(kit) {
           }
           if (args.daily_hours != null && g.gapDays) Object.assign(out, { average_daily_high: r2(g.gapHi / g.gapDays), average_daily_low: r2(g.gapLo / g.gapDays), average_daily_gap: r2(g.gaps / g.gapDays), widest_gap: r2(g.wide[0]), widest_gap_on: g.wide[1], narrowest_gap: r2(g.narrow[0]), narrowest_gap_on: g.narrow[1] });
           Object.assign(out, count);
+          if (period === "whole period" && !q.top) Object.assign(out, q.when.length ? { first_at: stamp(g.first), last_at: stamp(g.last) } : q.dayWhen.length ? { first_day: stamp(g.first).slice(0, 10), last_day: stamp(g.last).slice(0, 10) } : {});
           if (g.gone) out.missing = `${g.gone.toLocaleString("en-AU")} 5-minute interval${g.gone === 1 ? "" : "s"} in this time ${g.gone === 1 ? "has" : "have"} no figure, and ${g.gone === 1 ? "is" : "are"} left out`;
           if (g.zero) out.left_out = `${g.zero.toLocaleString("en-AU")} 5-minute interval${g.zero === 1 ? "" : "s"} when ${s.of.replace("_", " ")} was zero or below: nothing can be a share of that`;
           if ((which === "all" || q.months) && g.d0 >= 0 && ((which === "all" && (g.d0 > g.p0 || g.d1 < g.p1)) || (by !== "none" && by !== "day" && !short(period, dates[g.p0], dates[g.p1], wanted)))) out.part_of_period = `${dates[g.d0]} to ${dates[g.d1]} only`;
@@ -816,6 +820,9 @@ export default function add(kit) {
     let out = rows;
     if (args.sort && rows.some((x) => x.open)) unfinished = true;
     if (args.sort) out = [...rows].filter((x) => x.v !== null && !x.open).sort((a, b) => (args.sort === "highest" ? b.v - a.v : a.v - b.v));
+    // Days (or hours) that didn't meet the conditions have nothing to show: where there are too many rows, those go first.
+    const empty = (q.when.length || q.dayWhen.length) && out.length > MOST_ROWS && !args.limit ? out.filter((x) => x.v === null).length : 0;
+    if (empty && empty < out.length) out = out.filter((x) => x.v !== null);
     const total = out.length;
     if (args.limit) out = out.slice(0, args.limit);
     if (out.length > MOST_ROWS) wrong(`That is ${out.length} rows; an answer holds ${MOST_ROWS}. Group by something longer, or give sort and limit (such as sort: highest, limit: 10).`);
@@ -838,7 +845,7 @@ export default function add(kit) {
     if (unfinished) notes.left_out = `today, ${now.date}, which isn't over: part of a day isn't ranked or averaged with whole ones`;
     return {
       answer: { ...scope(), ...notes,
-        ...(weather.length ? { cities: Object.fromEntries(weather.map(([r, f]) => [said(r), f.place])), ...(runTo < q.last ? { temperatures_run_to: runTo } : {}), weather_source: weather[0][1].source, weather_credit: weather[0][1].credit } : {}), group_by: by, rows: out.map((x) => x.r), ...(total > out.length ? { rows_in_all: total } : {}), ...(whole.length ? { whole_period: whole } : {}), ...(longest.length ? { longest_runs: longest } : {}), ...(tops.length ? { top: tops } : {}) },
+        ...(weather.length ? { cities: Object.fromEntries(weather.map(([r, f]) => [said(r), f.place])), ...(runTo < q.last ? { temperatures_run_to: runTo } : {}), weather_source: weather[0][1].source, weather_credit: weather[0][1].credit } : {}), group_by: by, rows: out.map((x) => x.r), ...(empty && empty < rows.length ? { rows_with_nothing_counted: `${empty.toLocaleString("en-AU")} more, left out: none of their time met the conditions, or has figures` } : {}), ...(total > out.length ? { rows_in_all: total } : {}), ...(whole.length ? { whole_period: whole } : {}), ...(longest.length ? { longest_runs: longest } : {}), ...(tops.length ? { top: tops } : {}) },
       definitions: { ...DEFS, measure: [...new Set(q.measures.map((t) => t.measure))].filter((m) => MEANS[m]).map((m) => `${m}: ${MEANS[m]}`).join("; ") || "what was worked out" }, page: `${SITE_URL}/prices`,
       ...(weather.length ? { note: `This shows what happened, not why. On the temperatures: ${weather[0][1].note}` } : {}),
     };
@@ -862,7 +869,7 @@ export default function add(kit) {
     interconnector: "the line, or all the lines between the two states", towards: "the state that counts as above zero", energy_towards_mwh: "energy that flowed towards the state named in towards", energy_away_mwh: "energy that flowed the other way", hours_towards: "hours it flowed towards that state", hours_away: "hours it flowed the other way", hours_at_limit: "hours with flow within 1 MW of the most AEMO's dispatch allowed; times it carried nothing aren't counted", share_of_time_at_limit_pct: "those as a percentage of all the hours counted", not_counted: "what hours_at_limit leaves out", tonnes_per_mwh: "estimated tonnes of CO2-e from power stations for each MWh sent out, rooftop solar not counted", tonnes: "estimated tonnes of CO2-e",
     longest_runs: "for each place, how long the conditions held without a break; a day that isn't counted ends a run", net: "what the output is after", ranked: "what was ranked, where it isn't each 5 minutes", longest_run_hours: "the longest unbroken stretch that met the conditions", separate_runs: "how many separate stretches met them: a plant's starts, where the condition is that its output was above a few MW", average_run_hours: "their average length", most_hours_in_a_day: "the most hours of one day that met the conditions", most_hours_on: "that day", days_with_at_least_those_hours: "days that met them for at least at_least_hours_a_day",
     part_of_period: "the figures cover only these days of the period: the rest aren't on hand, or haven't happened yet", correlation: "from -1 to 1, interval by interval; it doesn't show that one caused the other", correlated_with: "what the measure is compared with", counted_only_when: "the conditions an interval had to meet, in full", counted_only_days_when: "the conditions a day had to meet, in full", days_counted: "the days of the week counted, public holidays among them", months_counted: "the months counted, of every year",
-    figures_are: "what each figure is, where it isn't the level", rows_in_all: "rows before limit was applied", whole_period: "the same figures for the whole time asked", top: "the intervals (or hours, or days) ranked, and the first of them", listed: "best first; every measure's figure at each", interval_ending: "the end of the interval, hour or day", value: "the figure it was ranked by",
+    figures_are: "what each figure is, where it isn't the level", rows_in_all: "rows before limit was applied", rows_with_nothing_counted: "how many days or hours have no row", first_at: "the end of the first 5-minute interval of the period that met the conditions, NEM time", last_at: "the same, for the last", first_day: "the first day of the period that met the conditions", last_day: "the last", whole_period: "the same figures for the whole time asked", top: "the intervals (or hours, or days) ranked, and the first of them", listed: "best first; every measure's figure at each", interval_ending: "the end of the interval, hour or day", value: "the figure it was ranked by",
     prices_are: "the unit of a frequency service's prices: $ for each MW of the service, for an hour, as AEMO's dispatch set it for the state, before GST", average_temperature: "the average of the hourly temperatures counted, degrees Celsius, each standing for the hour it ends", cities: "the place in or near each state's capital that the temperatures are for",
     temperatures_run_to: "the newest day with temperatures, which come in about six days behind: days since aren't counted wherever a temperature is needed", weather_source: "the weather model the temperatures come from", weather_credit: "the credit to give with the temperatures",
     day_by_day: "each day's figures beside the same day's figure of compared_with: how many days have both (today isn't over, so it's left out), and how closely they move together", compared_with: "the day's figure of the other measure", correlation_of_daily_highest: "the correlation, from -1 to 1, between each day's highest figure of the measure (for demand, the day's peak) and compared_with; it doesn't show that one caused the other",
@@ -877,7 +884,7 @@ export default function add(kit) {
   tool("interval_stats", "Averages, totals and counts over any hours and days",
     "Works out averages, totals, highs, lows, counts and shares from every 5-minute interval, so no rows need adding up. Use it when a question picks out hours of the day (evening, midday, overnight), "
     + "weekdays or weekends, one season, or only the times something else was true (price below zero, coal above 70% of generation, wind < 10% of demand, QNI flowing north; how many separate times, and for how long), and for averages by hour, month, quarter, season or year, "
-    + "the N highest or lowest intervals or days, the gap between each day's dearest and cheapest hours, what a fuel or station was paid on average in those hours, the longest run of something, or how closely daily peaks follow the temperature. From November 2010 to a few minutes ago. "
+    + "the N highest or lowest intervals or days, the gap between each day's dearest and cheapest hours, what a fuel or station was paid on average in those hours, the longest run of something, when something first happened, or how closely daily peaks follow the temperature. From November 2010 to a few minutes ago. "
     + "Example, Queensland's evening price by month: measure price, region qld, from 2026-01, to 2026-12, hours 17:00-20:00, group_by month. "
     + "Example, hours below zero in each state last summer: measure price, region all, from 2025-12, to 2026-02, only_when price < 0.",
     { measure: { type: "string", description: `What to work out, up to eight separated by commas: ${MEASURES.filter((m) => !SERVICES.has(m)).join(", ")}; or a frequency service's price, $/MW: raise_ or lower_ and 1_second, 6_second, 60_second, 5_minute or regulation (raise_6_second). A fuel can be given as a share of generation or demand (coal share, or battery share of demand), or of supply, which adds what came in from other states (net_imports share of supply): use that, not two totals. wind and solar are farms; rooftop is rooftop solar; renewables is hydro, wind, solar and rooftop; generation is every fuel, with rooftop solar already in it; net_imports is from all the states next door together; for one of them use flow with both states (flow vic-sa is what went from Victoria to South Australia, flow vic-sa share of demand how much of South Australia's demand that was); charging has pumped hydro's pumps in it, battery_charging doesn't; residual_demand is demand less wind and solar farms; price_gap is one state's price less another's, below zero when it's the cheaper (price_gap sa vic), and price_gap_either_way how far apart they were; price_above_300 is what a $300 cap paid; wind_capacity and solar_capacity are the farms' registered MW, to compare with (wind < 15% of wind_capacity); output is a station's or unit's, and for a battery sold and charged; temperature is hourly, in the state's capital.` },
@@ -887,7 +894,7 @@ export default function add(kit) {
       hours: { type: "string", description: "Optional: only these hours of the day, NEM time, such as 16:00-19:00. Several spans separated by commas give a row each, to compare them." },
       days: { type: "string", enum: ["all", "weekdays", "weekends", ...NAMED], description: "Optional: only weekdays, weekends or one day of the week. Defaults to all days." },
       months: { type: "string", description: "Optional: only these months, in every year asked, such as 12,1,2 for summers." },
-      only_when: { type: "string", description: "Optional: count only the intervals when this held, such as: price < 0; price sa > 300; raise_regulation sa > 300; flow qni towards qld > 0; coal share nem > 70; rooftop > coal; basslink at limit. Join several with and. Without a state it means the row's own." },
+      only_when: { type: "string", description: "Optional: count only the intervals when this held, such as: price < 0; price sa > 300; raise_regulation sa > 300; flow qni towards qld > 0; coal share nem > 70; rooftop > coal; basslink at limit. Join several with and. Without a state it means the row's own. first_at and last_at are then the first and last time it held, so from an early year they date when something first happened." },
       only_days_when: { type: "string", description: "Optional: count only the days when this held, starting with highest, lowest, average, total or spread, with hours if needed, such as: average rooftop vic 11:00-13:00 > 3000; spread price > 100; highest temperature nsw > 35. Join several with and." },
       group_by: { type: "string", enum: GROUPS, description: "Optional: a row for each of these. hour gives an average day; each_hour is one hour after another. Defaults to none, one figure for the whole time." },
       top: { type: "string", description: "Optional: only the highest or lowest intervals, such as: 20 highest price nsw; 10 lowest wind nem. They are listed, with every measure asked at each." },
