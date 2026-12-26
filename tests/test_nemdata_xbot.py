@@ -26,8 +26,8 @@ function d1() {
     async first(col) { await turn(); const r = db.prepare(sql).get(...args); return r ? (col ? r[col] : { ...r }) : null; },
     async all() { await turn(); return { results: db.prepare(sql).all(...args).map((r) => ({ ...r })) }; },
   });
-  db.exec("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT, added TEXT); INSERT INTO settings VALUES ('alert_email_to', 'someone@example.com', ''); CREATE TABLE alert_emails (ts TEXT, env TEXT, state TEXT, kind TEXT, issue INTEGER, subject TEXT, ok INTEGER, error TEXT)");
-  return { prepare: (sql) => wrap(sql), raw: db };
+  db.exec("CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT, added TEXT); INSERT INTO settings VALUES ('alert_email_to', 'someone@example.com', ''); CREATE TABLE alert_emails (ts TEXT, env TEXT, state TEXT, kind TEXT, issue INTEGER, subject TEXT, ok INTEGER, error TEXT); CREATE TABLE ai_spend (month TEXT PRIMARY KEY, usd REAL NOT NULL DEFAULT 0, calls INTEGER NOT NULL DEFAULT 0); CREATE TABLE ai_calls (day TEXT NOT NULL, ip TEXT NOT NULL, calls INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, ip))");
+  return { prepare: (sql) => wrap(sql), async batch(list) { for (const s of list) await s.run(); }, raw: db };
 }
 
 // Cloudflare Access: a real signed token.
@@ -355,6 +355,50 @@ for (const [name, how] of Object.entries({ slow: "slow", slowDone: "slow, but do
   const w = await world({ auto: [] }); w.X.post("ann", "@NEMdata price in SA?"); await w.run(); w.X.post("bob", "@NEMdata price in NSW?"); await w.run(); const one = w.mails.length; await w.run(2, 6); out.owed = [one, w.mails.length, w.mails.at(-1).text.includes("@bob"), w.mails.at(-1).text.includes("@ann")]; w.check("emails"); }
 { // A reply nobody is sure of, sent by hand: the page doesn't say it wasn't sent.
   const w = await world({ auto: [] }); const p = w.X.post("ann", "@NEMdata price in SA?"); await w.run(); w.X.fail("send", "lost, but done"); out.unsureByHand = [await press(w.env, { do: "send", id: p.id, text: "It was dear on Sunday." }, w.X.now), w.is(p), w.X.sent.length]; w.check("unsure by hand"); }
+{ // What its AI costs counts towards the month's cap and the credit bought ahead, and not towards the website's daily limits.
+  const w = await world(), sql = (q) => ({ ...w.env.LOG.raw.prepare(q).get() }); w.env.LOG.raw.exec("INSERT INTO settings VALUES ('ai_credit', '5', '')");
+  const ps = Array.from({ length: 15 }, (_, i) => w.X.post(`p${i}`, "@NEMdata price in SA?")); await w.run(2, 5); w.check("counted");
+  const spent = sql("SELECT month, usd, calls FROM ai_spend"), row = sql("SELECT SUM(usd) AS usd FROM xbot_posts");
+  out.counted = [w.X.sent.length, spent.month, spent.calls, Math.abs(spent.usd - row.usd) < 1e-9 && row.usd > 0, Math.abs(5 - spent.usd - Number(sql("SELECT value FROM settings WHERE key = 'ai_credit'").value)) < 1e-9, sql("SELECT COUNT(*) AS n FROM ai_calls").n];
+  // A call that comes after it's been given up on was still paid for.
+  const l = await world(); const q = l.X.post("ann", "@NEMdata price in SA?"); let n = 0; l.on = () => (n++ ? null : wait(150)); await l.run(); await wait(120); out.countedLate = [l.row(q).status, l.env.LOG.raw.prepare("SELECT calls FROM ai_spend").get().calls]; }
+{ // The cap is reached, before a question or half way through one: it waits, no try is used up, and there's one email each time. Then it's answered.
+  const w = await world(), spend = (usd) => w.env.LOG.raw.prepare("INSERT INTO ai_spend (month, usd, calls) VALUES ('2026-12', ?1, 1) ON CONFLICT (month) DO UPDATE SET usd = ?1").run(usd); spend(50);
+  const p = w.X.post("ann", "@NEMdata price in SA?"), q = w.X.post("bob", "@NEMdata price in NSW?"); await w.run(2, 200);
+  const o = out.capped = { waits: [w.is(p, q), w.row(p).tries, w.asked.length, w.mails.map((m) => m.subject), w.mails[0].text.split("\n")[0]] };
+  spend(49.9); w.on = ({ first }) => { if (first) spend(50); }; await w.run(); o.halfWay = [w.is(p, q), w.row(p).tries, w.row(p).usd > 0, w.X.sent.length, w.mails.length];
+  spend(1); w.on = null; await w.run(2, 2); o.then = [w.is(p, q), w.X.sent.length, w.row(p).tries]; spend(50); w.X.post("cath", "@NEMdata price in SA?"); await w.run(2, 3); o.again = w.mails.length; w.check("capped"); }
+{ // Its spending can't be written down: the reply goes all the same. If it can't be read either, no AI is asked.
+  const w = await world(); w.env.LOG.batch = async () => { throw new Error("D1 is down"); }; const p = w.X.post("ann", "@NEMdata price in SA?"); await w.run(); out.uncounted = [w.is(p), w.X.sent.length, w.row(p).usd > 0];
+  const r = await world(); r.env.LOG.raw.exec("DROP TABLE ai_spend"); const q = r.X.post("ann", "@NEMdata price in SA?"); await r.run(2, 4); out.unread = [r.is(q), r.row(q).why, r.asked.length, r.mails.length]; }
+{ // A database as the first version left it: its tables, its rows, and a sign-in it sealed. Nothing is answered again, and all of it still works.
+  const w = await world(), db = w.env.LOG.raw, ago = (m) => new Date(NOW - m * MIN).toISOString();
+  db.exec(`DROP TABLE xbot_state; DROP TABLE xbot_posts; DROP TABLE xbot_stopped; CREATE TABLE xbot_state (key TEXT PRIMARY KEY, value TEXT, at INTEGER NOT NULL);
+    CREATE TABLE xbot_posts (id TEXT PRIMARY KEY, username TEXT NOT NULL, question TEXT NOT NULL, context TEXT, conversation TEXT, posted TEXT, status TEXT NOT NULL, reply TEXT, why TEXT, reply_id TEXT, usd REAL NOT NULL DEFAULT 0, tries INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL, chart TEXT);
+    CREATE TABLE xbot_stopped (username TEXT PRIMARY KEY, at INTEGER NOT NULL)`);
+  const claim = w.X.post("root", "Wind made 80% of our power"), a = w.X.post("ann", "@NEMdata price in SA?"), ar = w.X.post("NEMdata", "It was $90.", { to: a.id }), s = w.X.post("dee", "@NEMdata hello?"), d = w.X.post("eve", "@NEMdata is that right?", { to: claim.id });
+  const add = db.prepare("INSERT INTO xbot_posts VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.001, 1, ?, ?)");
+  add.run(a.id, "ann", a.text, null, a.id, ago(9), "sent", "It was $90.", null, ar.id, NOW, null); add.run(s.id, "dee", s.text, null, s.id, ago(8), "skipped", "Hello.", "chat", null, NOW, null);
+  add.run(d.id, "eve", d.text, "Wind made 80% of our power", claim.id, ago(7), "draft", "Yes.", "answer", null, NOW, "<svg>c</svg>");
+  for (const [k, v] of Object.entries({ me: w.X.me.id, connected: "2026-12-26T00:00:00Z", misses: "0", read: "", since: d.id, auto_for: "ann,bob", "mail:drafts": "",
+    tokens: "eNQNZC05WnTz4A3Q.Ehl71hc27vUTEY4wfiPubYbAAXIEexD8/G9Uu3BH+Y2CO26g+YuT5I2dk9Vmn9XCeBuXh+yin9VuKcZWQGgsVdgsmdmHswt7SWWLLpCHEQ==" })) db.prepare("INSERT INTO xbot_state VALUES (?, ?, ?)").run(k, v, NOW);
+  x.resetForTests(); const before = JSON.stringify(rows(w.env)[a.id]), page = await (await go(w.env, "/admin/x")).text();
+  const f = w.X.post("ann", "And Victoria?", { to: ar.id }), z = w.X.post("zed", "@NEMdata price in SA?"); await w.run(2, 3);
+  out.upgraded = { page: [/Waiting for you: 1/, /Connected\./, /@ann ✕/, /Answering: Wind made 80%/, />Yes\.</].map((re) => re.test(page)), is: w.is(a, s, d, f, z), asked: w.asked.length, sent: w.X.sent.length, given: lines(w.asked[0]), same: JSON.stringify({ ...rows(w.env)[a.id], about: undefined }) === JSON.stringify({ ...JSON.parse(before), about: undefined }), signIns: w.X.renewals };
+  out.upgraded.edited = [await press(w.env, { do: "send", id: d.id, text: "No, 60%." }, w.X.now), w.to(d), w.last().picture]; w.X.post("bob", "@NEMdata price in SA?", { at: NOW + 115 * MIN }); await w.run(120); out.upgraded.renewed = [w.X.renewals, w.X.sent.length]; w.check("upgraded"); }
+{ // Someone whose posts ask nothing, as only the AI can tell, over and over: twenty a day, and they don't hold everyone else up for long.
+  const w = await world({ brain: (q) => (/price/.test(q) ? "answer" : "nothing") }); for (let i = 0; i < 60; i++) w.X.post("chatty", `@NEMdata my cousin number ${i} is cleverer than you`);
+  w.X.now += MIN; const p = w.X.post("ann", "@NEMdata price in SA?"); await w.run(2, 9); out.chatty = [w.asked.length, w.is(p)]; w.check("chatty"); }
+{ // Long posts full of emoji: half of one never reaches the AI, whose maker refuses it.
+  const w = await world({ brain: () => "outside" }), half = []; const real = w.env.AI.run; w.env.AI.run = (m, input) => { half.push(/\\ud[89a-f][0-9a-f]{2}/i.test(JSON.stringify(input))); return real(m, input); };
+  for (let i = 0; i < 2; i++) { const c = w.X.post("root", "x".repeat(i) + "\u{1F4A1}".repeat(300)); w.X.post(`u${i}`, `@NEMdata is that right? ${"x".repeat(i)}${"\u{1F602}".repeat(130)}`, { to: c.id }); await w.run(); w.X.post(`u${i}`, "and in NSW?", { to: w.last().id }); await w.run(); }
+  out.emoji = half; w.check("emoji"); }
+{ // A post X gives without its conversation doesn't stop the others being read.
+  const w = await world(), p = w.X.post("ann", "@NEMdata price in SA?"), q = w.X.post("bob", "@NEMdata price in NSW?"), real = w.X.mentions.bind(w.X);
+  w.X.mentions = (z) => { const r = real(z); for (const t of r.data || []) if (t.id === p.id) delete t.conversation_id; return r; }; await w.run(2, 2); out.noTalk = w.is(p, q); w.check("no conversation"); }
+{ const says = (list) => list.filter((t) => x.asksToStop(`@NEMdata ${t}`));
+  out.stops = [says(["stop", "STOP!!!", "don\u2019t reply", "Don't ever reply to me again", "I said stop replying to me", "Just don't message me", "Never write to me", "stop spamming my feed", "can you stop replying to me?", "no more replies please", "Bad bot. Don't reply to me.", "Your figures are rubbish so don't reply to me", "please do not mention me"]).length,
+    says(["You never replied to my question, what was the price in SA?", "you never reply to me! What's the price in SA", "you don't respond to me, why?", "Never responded yesterday. What was the price in SA", "Why did you stop replying to me?", "They never tag me. Price in SA?", "Don't write my question off: what was the SA price?", "Never mentioned my state: what was Tasmania's price?", "Did Tarong stop on Sunday?", "Don't respond with averages: SA max price yesterday"])]; }
 console.log(JSON.stringify(out));
 """
 
@@ -523,6 +567,12 @@ class Conversations(unittest.TestCase):
         self.assertEqual(self.out["stopLater"], [["queued"], ["quiet"], 0, 0, None], "nor a reply X put off before they asked")
         self.assertEqual(self.out["splitReach"], [["joined", "quiet"], 0])
 
+    def test_complaining_that_it_never_replies_isnt_asking_it_to_stop(self):
+        self.assertEqual(self.out["stops"], [13, []], "a stop is for good, so it has to be one; the AI is asked to notice what the words miss")
+
+    def test_one_person_cant_use_it_up_or_hold_it_up(self):
+        self.assertEqual(self.out["chatty"], [21, ["sent"]])
+
     # ---- Kinds of post ----
     def test_pictures_and_posts_it_cant_see(self):
         s, cant = self.out["shapes"], "I can't tell what you're asking"
@@ -556,6 +606,10 @@ class Conversations(unittest.TestCase):
         self.assertEqual(asked, "Question: what was the average price in Victoria last month?")
         self.assertEqual([len(reply), before], [1, False])
         self.assertEqual([apart, other], [["sent", "sent"], ["sent"]], "further apart, or from two people, they're two questions")
+
+    def test_emoji_and_a_post_with_something_missing(self):
+        self.assertEqual(self.out["emoji"], [False] * 4)
+        self.assertEqual(self.out["noTalk"], ["sent", "sent"])
 
     def test_a_changed_post_gets_one_reply(self):
         self.assertEqual(self.out["edited"], [["edited", "draft"], ["sent", "edited"], 1])
@@ -608,6 +662,29 @@ class Conversations(unittest.TestCase):
     def test_the_ai_fails_half_way(self):
         self.assertEqual(self.out["aiHalf"], ["new", True, "The AI failed: overloaded", ["sent"], 1], "what it cost is counted")
         self.assertEqual(self.out["aiSlow"], [["failed"], "The AI failed: it took too long to answer", ["ALERT: the X bot: the AI isn't answering"]])
+
+    def test_a_database_from_the_first_version(self):
+        u = self.out["upgraded"]
+        self.assertEqual(u["page"], [True] * 5, "the draft, the sign-in and the people answered by itself are all there")
+        self.assertEqual([u["is"], u["asked"], u["sent"], u["same"]], [["sent", "skipped", "draft", "sent", "draft"], 2, 1, True], "only the new posts are answered, and only ann's by itself")
+        self.assertEqual(u["given"], ['- They asked: "price in SA?"', '- You answered (the post they\'re replying to): "It was $90."'])
+        self.assertEqual(u["signIns"], 1, "without signing in again")
+        self.assertEqual([u["edited"][0].split("said=")[1], *u["edited"][1:]], ["Sent.", ["No, 60%."], True])
+        self.assertEqual(u["renewed"], [2, 3])
+
+    def test_what_the_ai_costs_is_counted(self):
+        self.assertEqual(self.out["counted"], [15, "2026-12", 45, True, True, 0], "past the 40 calls a day one visitor to the website has, and none of them counted there")
+        self.assertEqual(self.out["countedLate"], ["new", 1])
+        self.assertEqual(self.out["uncounted"], [["sent"], 1, True], "a count that can't be written never costs a reply")
+        self.assertEqual(self.out["unread"], [["failed"], "The AI failed: The AI's spending can't be counted", 0, 1])
+
+    def test_at_the_months_cap_questions_wait(self):
+        o = self.out["capped"]
+        self.assertEqual(o["waits"], [["new", "new"], 0, 0, ["ALERT: the X bot: it has stopped answering"],
+                                      "This month's AI budget is used, so questions wait. They're answered by themselves once there's budget again: a new month, or a higher cap."])
+        self.assertEqual(o["halfWay"], [["new", "new"], 0, True, 0, 1])
+        self.assertEqual(o["then"], [["sent", "sent"], 2, 1])
+        self.assertEqual(o["again"], 2, "another email the next time")
 
     def test_a_chart_x_wont_take_just_now(self):
         self.assertEqual(self.out["chartLater"], [["queued"], 0, ["sent"], [True]])

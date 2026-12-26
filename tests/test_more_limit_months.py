@@ -59,13 +59,15 @@ class Limits(unittest.TestCase):
 class Losses(unittest.TestCase):
     def test_the_years(self):
         end = date(2999, 12, 31)
-        rows = [("A", date(2020, 3, 1), date(2025, 7, 1), 0.95, 1.0, None), ("A", date(2025, 7, 1), date(2025, 9, 1), 0.91239, 1.0, None), ("A", date(2025, 9, 1), date(2026, 2, 1), 0.91239, 0.99, None), ("A", date(2026, 2, 1), end, 0.9, None, None),
-                ("B", date(2026, 10, 5), end, 1.02, 1.0, None), ("C", date(2010, 1, 1), date(2011, 1, 1), None, None, None), ("D", date(2026, 7, 1), date(2027, 1, 5), 0.8, 1.0, None), ("D", date(2027, 1, 5), end, 0.7, 1.0, None),
-                ("BAT", date(2025, 7, 1), date(2025, 9, 8), 0.9891, 1.0, 0.9708), ("BAT", date(2025, 9, 8), date(2026, 7, 1), 0.9899, 1.0, 0.962), ("BAT", date(2026, 7, 1), end, 0.9801, 1.0, 0.9686)]
+        rows = [("A", date(2020, 3, 1), date(2025, 7, 1), 0.95, 1.0, None, False), ("A", date(2025, 7, 1), date(2025, 9, 1), 0.91239, 1.0, None, False), ("A", date(2025, 9, 1), date(2026, 2, 1), 0.91239, 0.99, None, False), ("A", date(2026, 2, 1), end, 0.9, None, None, False),
+                ("B", date(2026, 10, 5), end, 1.02, 1.0, None, False), ("C", date(2010, 1, 1), date(2011, 1, 1), None, None, None, False), ("D", date(2026, 7, 1), date(2027, 1, 5), 0.8, 1.0, None, False), ("D", date(2027, 1, 5), end, 0.7, 1.0, None, False),
+                ("BAT", date(2025, 7, 1), date(2025, 9, 8), 0.9891, 1.0, 0.9708, True), ("BAT", date(2025, 9, 8), date(2026, 7, 1), 0.9899, 1.0, 0.962, True), ("BAT", date(2026, 7, 1), end, 0.9801, 1.0, 0.9686, True),
+                ("HYD", date(2013, 7, 1), date(2014, 7, 1), 0.9729, 1.0, 0.9875, False)]
         y, changed = losses.by_year(rows, date(2026, 12, 26))
-        self.assertEqual(sorted(y), ["A", "B", "BAT", "D"])
+        self.assertEqual(sorted(y), ["A", "B", "BAT", "D", "HYD"])
         self.assertEqual((y["A"]["2019-20"], y["A"]["2024-25"], y["A"]["2025-26"], y["A"]["2026-27"]), ([0.95, 1.0], [0.95, 1.0], [0.9, None], [0.9, None]), "the last that applied in the year")
         self.assertEqual(y["BAT"], {"2025-26": [0.962, 1.0, 0.9899], "2026-27": [0.9686, 1.0, 0.9801]}, "what it sells at first, then what it draws at")
+        self.assertEqual(y["HYD"], {"2013-14": [0.9729, 1.0, 0.9875]}, "a hydro station with pumps, registered as a generator: AEMO gives its two the other way round")
         self.assertEqual((y["B"], y["D"]), ({"2026-27": [1.02, 1.0]}, {"2026-27": [0.8, 1.0]}), "not one that hasn't begun")
         self.assertEqual(changed, {"A": {"2025-26": [["2025-07-01", 0.9124], ["2026-02-01", 0.9]]}, "BAT": {"2025-26": [["2025-07-01", 0.9708, 0.9891], ["2025-09-08", 0.962, 0.9899]]}})
         self.assertEqual(max(losses.by_year(rows, date(2026, 6, 30))[0]["A"]), "2025-26", "none for a year that hasn't begun")

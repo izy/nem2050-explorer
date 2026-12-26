@@ -85,6 +85,20 @@ await budget("x", { prices: { "maker/a": { in: 1, out: 1 }, "@cf/b": { in: 1, ou
 await budget("x", { prices: { "maker/a": { in: 1, out: 1 }, "@cf/b": { in: 1, out: 1 } }, model: "@cf/b" }).spend(env, now, { prompt_tokens: 5e5, completion_tokens: 1e5 });
 bot.low = await only();
 bot.dev = await only(now, { LOG, SITE_ENV: "dev" });
+// Most of its newest questions with no reply it trusts. Posts that needed none don't count, nor ones over two days old; a good run of answers clears it.
+const { UNSURE } = await import(process.argv[1].replace("sources.js", "bot.js"));
+db.prepare("UPDATE settings SET value = '5' WHERE key = 'ai_credit'").run();
+db.exec("CREATE TABLE xbot_posts (id TEXT PRIMARY KEY, username TEXT NOT NULL, question TEXT NOT NULL, posted TEXT, status TEXT NOT NULL, reply TEXT, at INTEGER NOT NULL)");
+let nth = 995; const tag = (status, reply = null, hours = 1) => db.prepare("INSERT INTO xbot_posts VALUES (?, 'someone', '?', ?, ?, ?, ?)").run(String(++nth), new Date(now - hours * 3600e3).toISOString(), status, reply, now);
+for (let i = 0; i < 6; i += 1) tag("failed", null, 49);
+for (const s of ["sent", "sent", "sent", "sent"]) tag(s, "A figure.");
+for (const s of ["failed", "failed", "skipped"]) tag(s);
+for (const s of ["nothing", "aside", "quiet", "limit", "stopped", "joined", "new", "working"]) tag(s);
+tag("sent", UNSURE); bot.four = await only();
+tag("failed"); bot.five = await only(); bot.fiveStopped = await only(now + 45 * 60e3);
+tag("skipped", "A figure."); tag("draft", "A figure."); bot.still = (await only()).length; tag("queued", "A figure."); tag("unsure", "A figure."); bot.better = await only();
+for (let i = 0; i < 5; i += 1) tag("failed"); bot.again = (await only()).length; state("read", now + 48 * 3600e3); bot.old = await only(now + 48 * 3600e3); state("read", now - 2 * 60e3);
+db.prepare("UPDATE settings SET value = '1.8' WHERE key = 'ai_credit'").run();
 state("paused", now); bot.paused = await only(now + 45 * 60e3);
 // Programs apart from people: worked out on a range of its own (an hour from ten days on).
 const later = Date.parse(at(0)) + 10 * 864e5, L = (ip, network, asn, ua) => db.prepare("INSERT INTO requests (ts, ip, network, asn, user_agent, route, path, status, outcome) VALUES (?, ?, ?, ?, ?, 'page', '/', 200, 'answered')")
@@ -186,6 +200,14 @@ class Sources(unittest.TestCase):
         self.assertEqual(len(b["low"]), 1)
         self.assertIn("about US$1.80", b["low"][0], "60 cents of another maker's model comes off it; Workers AI's own doesn't")
         self.assertEqual([x.split(":")[0] for x in b["paused"]], ["ai_credit"])
+
+    def test_the_x_bot_with_no_reply_it_trusts(self):
+        b = self.r["bot"]
+        self.assertEqual(b["four"], [], "four of the last eight, and older ones")
+        self.assertEqual(b["five"], ["x_bot: The X bot couldn't write a reply it trusts to 5 of the last 8 questions. Its page has the ones waiting."])
+        self.assertIn("hasn't looked for questions", b["fiveStopped"][0])
+        self.assertEqual((len(b["fiveStopped"]), b["still"], b["better"], b["again"]), (1, 1, [], 1), "one alert at a time, and it clears by itself")
+        self.assertEqual(b["old"], [], "and after two days without any")
 
     def test_alerts(self):
         self.assertEqual(self.r["quiet"], [])

@@ -1,9 +1,10 @@
 """Each unit's marginal loss factors, year by year, for the MCP server's loss_factors.
 
 AEMO sets them each financial year for the power lines between a unit and its region's reference point; a unit is paid the
-region's price times its factors. They are in its registration (DUDETAILSUMMARY), with the dates each set applied. A battery
-(any two-way unit, and a few others over the years) has two: TRANSMISSIONLOSSFACTOR for what it draws and SECONDARY_TLF for
-what it sends out. AEMO can change a factor during a year, so a year's is the last that applied in it, which is also what
+region's price times its factors. They are in its registration (DUDETAILSUMMARY), with the dates each set applied. A two-way
+unit, as batteries are now, has two: TRANSMISSIONLOSSFACTOR for what it draws and SECONDARY_TLF for what it sends out. A few
+registered as generators have had two as well (Tumut 3 and Shoalhaven, which pump), the other way round: the first is for what
+they send out, and the second is their pumps' own. AEMO can change a factor during a year, so a year's is the last that applied in it, which is also what
 AEMO's next list sets the new year's beside.
 
   losses/factors.json   {units: {unit: {station, region, fuel, type, years: {"2026-27": [loss factor, distribution loss factor, loss
@@ -32,13 +33,13 @@ METHOD = ("The marginal loss factor (transmission) and distribution loss factor 
 
 def by_year(rows: list[tuple], today: date) -> tuple[dict[str, dict[str, list]], dict[str, dict[str, list]]]:
     """({unit: {"2026-27": [factor, distribution factor, charging factor]}}, {unit: {"2026-27": [[from, factor, charging factor], ...]}}) from
-    (unit, from, to, TRANSMISSIONLOSSFACTOR, DISTRIBUTIONLOSSFACTOR, SECONDARY_TLF) rows, `to` not included. The factor is the one for what
-    a unit sells: where AEMO gives two, that is the second, and the first is for what it draws, the third in the list. A year's are the
-    last that applied in it. The second dictionary has the years with more than one, each with the day it began."""
+    (unit, from, to, TRANSMISSIONLOSSFACTOR, DISTRIBUTIONLOSSFACTOR, SECONDARY_TLF, whether it's a two-way unit) rows, `to` not included. The
+    factor is the one for what a unit sells, with the one for what it draws third in the list: a two-way unit's second and first, any
+    other's first and second. A year's are the last that applied in it. The second dictionary has the years with more than one, each with the day it began."""
     spans: dict[str, list] = {}
-    for unit, a, b, t, d, second in rows:
+    for unit, a, b, t, d, second, two_way in rows:
         if t is not None:
-            spans.setdefault(unit, []).append((a, b, d, *((t, None) if second is None else (second, t))))
+            spans.setdefault(unit, []).append((a, b, d, *((t, second) if second is None or not two_way else (second, t))))
     out: dict[str, dict] = {}
     changed: dict[str, dict] = {}
     for unit, got in spans.items():
@@ -75,9 +76,9 @@ def make(ctx) -> str:
     con = duckdb.connect()
     units = record.registration(con, root)
     both = "SECONDARY_TLF" in build.columns(root, "DUDETAILSUMMARY")     # a copy of the registration from before AEMO added it doesn't say a battery's factor for selling
-    rows = con.execute(f"""SELECT DUID, START_DATE, END_DATE, CAST(TRANSMISSIONLOSSFACTOR AS DOUBLE), CAST(DISTRIBUTIONLOSSFACTOR AS DOUBLE), {"CAST(SECONDARY_TLF AS DOUBLE)" if both else "NULL"}
+    rows = con.execute(f"""SELECT DUID, START_DATE, END_DATE, CAST(TRANSMISSIONLOSSFACTOR AS DOUBLE), CAST(DISTRIBUTIONLOSSFACTOR AS DOUBLE), {"CAST(SECONDARY_TLF AS DOUBLE)" if both else "NULL"}, upper(coalesce(DISPATCHTYPE, '')) = 'BIDIRECTIONAL'
         FROM read_parquet('{root}/parquet/DUDETAILSUMMARY/*/*/*.parquet', hive_partitioning=true, union_by_name=true)""").fetchall()
-    years, changed = by_year([(u, day_of(a), day_of(b), t, d, second) for u, a, b, t, d, second in rows], build.market_today(now))
+    years, changed = by_year([(u, day_of(a), day_of(b), *rest) for u, a, b, *rest in rows], build.market_today(now))
     if not both:
         for u in [u for u in years if units.get(u, {}).get("type") == "BIDIRECTIONAL"]:
             years[u] = {y: [None, d, t] for y, (t, d) in years[u].items()}

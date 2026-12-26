@@ -15,7 +15,8 @@
 
 import { verifyAccess } from "./admin.js";
 import { deliver } from "./alertmail.js";
-import { answerQuestion, BOT_MODEL, cutMiddle, LINES, LONGEST_QUESTION, modelInput, READER_MODEL, readUsage, tidy, usd, X_LIMIT } from "./bot.js";
+import { answerQuestion, billed, BOT_MODEL, BOT_MODELS, cutMiddle, LINES, LONGEST_QUESTION, modelInput, READER_MODEL, readUsage, tidy, usd, X_LIMIT } from "./bot.js";
+import { budget } from "./budget.js";
 import { runTool } from "./mcp.js";
 
 export const X_PATH = "/admin/x";
@@ -146,10 +147,13 @@ const newer = (a, b) => !b || a.length > b.length || (a.length === b.length && a
 
 // Asking it to stop. What these miss, the AI is asked to notice too (the kind "stop").
 const LEAD = "(?:(?:please|pls|ok|okay|hey|oi|no|just|now|bot|thanks|i said|(?:can|could|will|would) you|you can|i want you to)[\\s,.!]+)*";
+const ME = "(?:me|us|my (?:post|tweet|repl|thread|mention|message|comment|account|feed|timeline|notification)\\w*)";
 const STOPS = [
   new RegExp(`^\\W*${LEAD}(?:stop|unsubscribe|opt(?: me)? ?out|go away|get lost|shut up|(?:leave|let) (?:me|us) (?:alone|be))(?:[\\s,.!?]+(?:it|this|that|now|please|pls|bot|already|thanks|thank you))*\\W*$`, "i"),
-  new RegExp(`^\\W*${LEAD}(?:stop|quit|don'?t|do not|never|no more) (?:repl|respon|messag|tag|contact|spam)\\w*\\b(?! (?:with|using)\\b)[^?]*$`, "i"),
-  /\b(?:stop|quit|don'?t|do not|never) (?:ever )?(?:repl|respon|messag|tag|contact|spam|mention|bother|writ)\w* (?:to |at )?(?:me|us|my)\b/i,
+  new RegExp(`^\\W*${LEAD}(?:stop|quit|don'?t|do not|never|no more) (?:repl|respon|messag|tag|contact|spam)(?!\\w*ed\\b)\\w*\\b(?! (?:with|using)\\b)[^?]*$`, "i"),
+  // Not someone saying what it does or did: "you never reply to me", "why did you stop replying to me?".
+  new RegExp(`(?<!\\b(?:did|do|does) (?:you|u|it|they|he|she) )\\b(?:stop|quit) (?:repl|respon|messag|tag|contact|spam|mention|bother|writ)\\w* (?:to |at )?${ME}\\b`, "i"),
+  new RegExp(`(?:^|[^\\w\\s'] *|\\b(?:please|pls|and|so|just|bot) )(?:don'?t|do not|never) (?:ever )?(?:reply|respond|message|tag|contact|spam|mention|bother|write) (?:to |at )?${ME}\\b`, "i"),
   /\b(?:stop|quit) (?:post|talk)ing (?:to|at|on|under) (?:me|us|my)\b|\bleave (?:me|us) alone\b|\bopt (?:me|us) out\b/i,
 ];
 export const asksToStop = (text) => { const t = bare(text).replace(/[\u2018\u2019]/g, "'"); return STOPS.some((re) => re.test(t)); };
@@ -208,11 +212,11 @@ async function collect(env, now) {
     const posts = (j && j.data) || [], ids = `,${posts.map((t) => t.id).join(",")},`;
     const held = new Set((((await db.prepare("SELECT id FROM xbot_posts WHERE instr(?1, ',' || id || ',') > 0").bind(ids).all()) || {}).results || []).map((r) => r.id));
     for (const t of posts) {
-      const username = names.get(t.author_id), text = words(t);
+      const username = names.get(t.author_id), text = words(t), conversation = t.conversation_id || t.id;
       if (t.author_id === me || (username || "").toLowerCase() === ACCOUNT.toLowerCase() || (t.referenced_tweets || []).some((r) => r.type === "retweeted")) continue;
       if (held.has(t.id)) continue;
       const add = (status, why, { context = null, about = null } = {}) => db.prepare("INSERT OR IGNORE INTO xbot_posts (id, username, question, context, about, conversation, posted, status, why, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)")
-        .bind(t.id, username || "unknown", cutMiddle(text, LONGEST_QUESTION), context, about, t.conversation_id, t.created_at || null, status, why, now).run();
+        .bind(t.id, username || "unknown", cutMiddle(text, LONGEST_QUESTION), context, about, conversation, t.created_at || null, status, why, now).run();
       if (!username) { await add("quiet", "X didn't say who wrote it"); continue; }
       if (asksToStop(text)) { await stopFor(db, username, now); stopped.add(username.toLowerCase()); await add("stopped", "asked it to stop"); continue; }
       if (stopped.has(username.toLowerCase())) { await add("stopped", null); continue; }
@@ -226,7 +230,7 @@ async function collect(env, now) {
       // X puts the tags of the post being answered at the front of everyone's replies to it. So a reply to someone else, where that post has the account's
       // tag already (or can't be had, in a conversation it's in), isn't for it unless the tag was typed again.
       const to = (t.referenced_tweets || []).find((r) => r.type === "replied_to"), parent = to && others.get(to.id);
-      const known = !parent && await db.prepare("SELECT 1 AS n FROM xbot_posts WHERE conversation = ?1 AND status = 'sent'").bind(t.conversation_id).first("n");
+      const known = !parent && await db.prepare("SELECT 1 AS n FROM xbot_posts WHERE conversation = ?1 AND status = 'sent'").bind(conversation).first("n");
       const elsewhere = t.in_reply_to_user_id && t.in_reply_to_user_id !== me && t.in_reply_to_user_id !== t.author_id;
       if (elsewhere && (parent ? tagsIt(words(parent)) : known) && !typedTag(text)) await add("aside", null);
       else await add("new", null, await kindOfPost(db, t, me, others));
@@ -273,9 +277,13 @@ async function answer(env, row, ctx, now) {
   if (onlyTagged(post)) post = about.includes("own") ? row.context : "Is that post right, going by the figures? If it says nothing the tools can check, the kind is nothing.";
   const ai = async (messages, tools, model) => {
     if (Date.now() - began > WAIT.answer) throw new Error("it took too long");
-    const [input, options] = modelInput(model, messages, tools), out = await within(env.AI.run(model, input, options), WAIT.ai, "it took too long to answer");
-    cost += usd({ model, ...readUsage(out) });
-    return out;
+    // Every call counts towards the month's cap, shared with Make a chart; the website's daily limits aren't for this.
+    const purse = budget("x-bot", { perAddress: Infinity, overall: Infinity, prices: BOT_MODELS, model }), ok = await purse.allow({ LOG: env.LOG }, now);
+    if (!ok.ok) throw Object.assign(new Error(ok.why.split(":")[0]), { broke: /budget is used/.test(ok.why) });
+    const [input, options] = modelInput(model, messages, tools);
+    // One that comes after it's been given up on still costs money, so it's counted too.
+    const asked = env.AI.run(model, input, options).then(async (out) => { cost += usd({ model, ...readUsage(out) }); await purse.spend(env, now, billed(model, out)); return out; });
+    return within(asked, WAIT.ai, "it took too long to answer");
   };
   try { return { ...(await answerQuestion(post, { ai, now, model: BOT_MODEL, reader: READER_MODEL, before: said, call: (name, args) => runTool(env, name, args, now, ctx) })), cost }; }
   catch (e) { throw Object.assign(e instanceof Error ? e : new Error(String(e)), { cost }); }
@@ -444,7 +452,8 @@ export async function xbot(env, ctx, now = Date.now()) {
     const bareTag = onlyTagged(row.question) && !about.includes("bot"), cantSee = bareTag && !row.context && ["picture", "theirpicture", "gone"].some((k) => about.includes(k));
     if (wordless(row.question) ? !(bareTag && (row.context || (cantSee && !talk.theirs))) : asksNothing(row.question)) { await set("nothing", null, "it asks nothing"); continue; }
     if (talk.theirs >= A_TALK_EACH || talk.n >= A_TALK) { await set("quiet", null, `${talk.theirs >= A_TALK_EACH ? `${A_TALK_EACH} replies to them` : `${A_TALK} replies`} in that conversation`); continue; }
-    const today = await db.prepare("SELECT COUNT(*) AS n FROM xbot_posts WHERE username = ?1 AND at > ?2 AND status IN ('draft', 'failed', 'queued', 'sending', 'sent', 'unsure')").bind(row.username, now - 864e5).first("n");
+    // Those the AI read and found nothing to answer in count too: they cost the same, and hold up everyone else's.
+    const today = await db.prepare("SELECT COUNT(*) AS n FROM xbot_posts WHERE username = ?1 AND at > ?2 AND id <> ?3 AND (usd > 0 OR status IN ('draft', 'failed', 'queued', 'sending', 'sent', 'unsure'))").bind(row.username, now - 864e5, id).first("n");
     if (today >= A_DAY_EACH) { await set("limit", null, `over ${A_DAY_EACH} in a day`); continue; }
 
     let r;
@@ -453,9 +462,15 @@ export async function xbot(env, ctx, now = Date.now()) {
       asked++;
       try { r = await answer(env, row, ctx, at()); } catch (e) {
         const why = String((e && e.message) || e).slice(0, 300), last = row.tries >= 3;
+        if (e.broke) {   // it waits, with everyone after it, and this wasn't a try. One email each time it comes to this.
+          if (await set("new", null, why, e.cost)) await db.prepare("UPDATE xbot_posts SET tries = tries - 1 WHERE id = ?1 AND status = 'new'").bind(id).run();
+          await mail(env, "budget", Infinity, "ALERT: the X bot: it has stopped answering", `${why}, so questions wait. They're answered by themselves once there's budget again: a new month, or a higher cap.`, at());
+          break;
+        }
         if (await set(last ? "failed" : "new", null, `The AI failed: ${why}`, e.cost) && last) await faultWith(env, [id], "ai", "the AI isn't answering", `Three tries at a question failed: ${why}. If it says credit or billing, top up in Cloudflare, AI Gateway, Credits.`, at());
         continue;
       }
+      await drop(db, "mail:budget");
     }
     if (r.why === "stop") { await set("stopped", null, "asked it to stop", r.cost); await stopFor(db, row.username, at()); continue; }
     // The lines that turn a post away are said once to a person in a conversation, and there's none for small talk after an answer.
