@@ -64,6 +64,7 @@ export function periodSaid(p, { long = false, year = true } = {}) {
   if ((m = /^(\d{4})-(\d{2})$/.exec(s)) && m[2] > 0 && m[2] < 13) return `${month(m[2])} ${m[1]}`;
   if (/^\d{2}:\d{2}-\d{2}:\d{2}$/.test(s)) return capital(hoursSaid(s));
   if ((m = /^(\d{4}) (Q\d)$/.exec(s))) return `${m[2]} ${m[1]}`;
+  if ((m = /^week from (\d{4}-\d{2}-\d{2})$/.exec(s))) return `Week from ${periodSaid(m[1], { year })}`;
   return capital(s.replace(/^financial year /, ""));
 }
 // From one day to another, as short as it can be: 2025, March 2026, 1 to 26 December 2026, 1 October to 25 December 2026.

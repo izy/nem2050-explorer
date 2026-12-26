@@ -109,6 +109,8 @@ const noon = Date.parse("2026-12-20T01:52:00Z"), soFar = (lacks = [], forecast =
 const nowOn = { what: "generation", regions: ["nsw"], period: "today" };
 keep("today", await drawChart(nowOn, soFar(), noon)); keep("todayNone", await drawChart(nowOn, soFar([], null), noon)); keep("todayDark", await drawChart(nowOn, soFar([], 0), noon));
 keep("todayNem", await drawChart({ ...nowOn, regions: ["nem"] }, soFar(), noon)); keep("todayNemLacks", await drawChart({ ...nowOn, regions: ["nem"] }, soFar(["Tasmania"]), noon));
+const traded = (net) => async (n, a) => { const r = await (n === "fuel_mix" ? grid(true) : soFar())(n, a), x = r.structuredContent.answer; if (n === "day_on_the_grid") x.intervals = x.intervals.map((y, i) => ({ ...y, net_imports: net[i % 2] })); else if (x.rows && n !== "fuel_parts") x.rows = x.rows.map((y, i) => ({ ...y, net_imports_mwh: 1000 * net[y.period === "2026-02" ? 1 : 0] })); return r; };
+keep("imports", await drawChart({ ...year, imports: true }, traded([500, -200]), now)); keep("importsDay", await drawChart({ ...nowOn, imports: true }, traded([500, -200]), noon)); keep("importsNem", await drawChart({ ...nowOn, regions: ["nem"], imports: true }, soFar(), noon));
 keep("marketDay", await drawChart({ ...nowOn, period: "trading_day" }, soFar(), noon)); keep("todayPrice", await drawChart({ what: "price_and_demand", regions: ["qld"], period: "today" }, soFar(), noon));
 const early = async (name, a) => { const r = await grid(true)(name, a); if (r.structuredContent.answer.intervals) r.structuredContent.answer.intervals.length = 20; return r; };
 keep("earlyPrice", await drawChart({ what: "price", regions: ["qld"], period: "today" }, early, Date.parse("2026-12-19T15:42:00Z")));
@@ -249,7 +251,7 @@ class Pictures(unittest.TestCase):
 
     def test_the_colours_are_the_ones_in_common_use(self):
         self.assertEqual(self.out["colours"]["bands"], {"brown_coal": "#8B4513", "black_coal": "#666666", "gas": "#FFA500", "biomass": "#FFA500", "diesel": "#FF6600", "hydro": "#4682B4", "pumped_hydro": "#473593", "other": "#8a8f93",
-            "battery": "#00FFFF", "wind": "#008000", "solar": "#FFFF00", "rooftop": "#FFF799", "battery_charging": "#009999", "pumping": "#66C2C2", "loads": "#06C2C2"})
+            "battery": "#00FFFF", "wind": "#008000", "solar": "#FFFF00", "rooftop": "#FFF799", "battery_charging": "#009999", "pumping": "#66C2C2", "loads": "#06C2C2", "imports": "#b79cf2", "exports": "#927BAD"})
         self.assertEqual(self.out["colours"]["links"], {"Terranora": "#ff69b4", "QNI": "#9f339f", "Basslink": "#600060", "Murraylink": "#dd99dd", "Heywood": "#A050A0", "VNI": "#C080C0", "EnergyConnect": "#E6D6E6"})
         self.assertEqual(self.out["colours"]["load"], "#06C2C2")
         self.assertEqual(self.out["colours"]["edged"], ["#8B4513", "#666666", "#473593", "#600060"], "the dark ones get a light edge")
@@ -368,6 +370,18 @@ class Pictures(unittest.TestCase):
         self.assertIn("rooftop solar to 11 am", " ".join(self.texts("todayNone")))
         self.assertIn("Rooftop solar (includes AEMO's forecast from 11 am)", self.texts("todayNem"))
         self.assertEqual(self.out["todayNem"]["answer"]["energy_mwh"]["rooftop"], round(5 * (1000 * 132 + 1100 * 10) / 12))
+
+    def test_imports_only_where_they_were_asked_for(self):
+        a, day = self.out["imports"]["answer"], self.out["importsDay"]["answer"]
+        self.assertIn("generation by fuel, and imports", a["shows"])
+        self.assertEqual((a["net_imports_mwh"], a["first"]["net_imports_mwh"], (a["from"], a["to"])), (3 * 500000 - 200000, 500000, ("2026-01-01", "2026-04-30")), "four months, one of them with more going out")
+        self.assertEqual(day["net_imports_mwh"], round(71 * (500 - 200) / 12), "142 readings, in and out by turns")
+        self.assertEqual((day["from"], day["to"]), ("2026-12-20 00:00", "2026-12-20 11:50"))
+        for name in ("imports", "importsDay"):
+            self.assertIn("Net imports from other states", self.texts(name)); self.assertIn("Net exports", self.texts(name))
+        for name in ("fuelMonths", "today", "importsNem"):
+            self.assertNotIn("Net imports", " ".join(self.texts(name)), name)
+            self.assertNotIn("net_imports_mwh", self.out[name]["answer"], name)
 
     def test_the_forecast_goes_with_the_right_half_hours(self):
         # The half hours that end at 7:30 pm, 8 pm and 8:30 pm are intervals 228 to 245, counted from 0.

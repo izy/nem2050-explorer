@@ -7,9 +7,10 @@ export const BACK = "#0f1113";      // every picture's background
 export const LOAD = "#06C2C2";      // demand
 // The bands of a stack of generation, from the bottom up: name, words, colour. Gas and biomass share an orange, so biomass is striped.
 export const BANDS = [["brown_coal", "Brown coal", "#8B4513"], ["black_coal", "Black coal", "#666666"], ["gas", "Gas", "#FFA500"], ["biomass", "Biomass", "#FFA500"], ["diesel", "Diesel and kerosene", "#FF6600"], ["hydro", "Hydro", "#4682B4"],
-  ["pumped_hydro", "Pumped hydro", "#473593"], ["other", "Other", "#8a8f93"], ["battery", "Batteries", "#00FFFF"], ["wind", "Wind", "#008000"], ["solar", "Solar farms", "#FFFF00"], ["rooftop", "Rooftop solar", "#FFF799"]];
+  ["pumped_hydro", "Pumped hydro", "#473593"], ["other", "Other", "#8a8f93"], ["battery", "Batteries", "#00FFFF"], ["wind", "Wind", "#008000"], ["solar", "Solar farms", "#FFFF00"], ["rooftop", "Rooftop solar", "#FFF799"],
+  ["imports", "Net imports from other states", "#b79cf2"]];   // imports and exports: only where they were asked for
 // And below zero, from the top down.
-export const USED = [["battery_charging", "Batteries charging", "#009999"], ["pumping", "Pumped hydro pumping", "#66C2C2"], ["loads", "Other loads", LOAD]];   // other loads: only in a stack of bids
+export const USED = [["battery_charging", "Batteries charging", "#009999"], ["pumping", "Pumped hydro pumping", "#66C2C2"], ["exports", "Net exports", "#927BAD"], ["loads", "Other loads", LOAD]];   // other loads: only in a stack of bids
 const COLOUR = Object.fromEntries([...BANDS, ...USED].map(([k, , c]) => [k, c]));
 const LINKS = { Terranora: "#ff69b4", QNI: "#9f339f", Basslink: "#600060", Murraylink: "#dd99dd", Heywood: "#A050A0", VNI: "#C080C0", EnergyConnect: "#E6D6E6" };
 // An interconnector's, by the name the tools give it; of several added up ("Heywood and Murraylink"), the first one's.
@@ -62,6 +63,7 @@ export function bandsOf(region, v, q) {
   out.pumped_hydro = take(hydro, p.pumped_hydro); out.hydro = hydro - out.pumped_hydro;
   out.biomass = take(other, p.biomass); out.diesel = take(other - out.biomass, p.diesel); out.other = other - out.biomass - out.diesel;
   out.pumping = take(used, p.pumping); out.battery_charging = used - out.pumping;
+  if (typeof v.net === "number") { out.imports = Math.max(0, v.net); out.exports = Math.max(0, -v.net); }
   return out;
 }
 // Whether a state's pumped hydro has to be told apart, and the words where it couldn't be.

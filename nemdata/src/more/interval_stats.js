@@ -45,7 +45,7 @@ const JOINS = {};
 for (const v of Object.values(LINKS)) { LINKS[v[0]] = v; const k = [v[1], v[2]].sort().join("-"); JOINS[k] = [...new Set([...(JOINS[k] || []), v[0]])]; }
 const LINK_SAID = { "nsw1-qld1": "QNI", "n-q-mnsp1": "Terranora", "t-v-mnsp1": "Basslink", "v-sa": "Heywood", "v-s-mnsp1": "Murraylink", "vic1-nsw1": "VNI", "nsw1-sa1": "EnergyConnect" };
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-export const GROUPS = ["none", "year", "financial_year", "quarter", "season", "month", "day", "each_hour", "hour", "day_of_week", "weekday_or_weekend"];
+export const GROUPS = ["none", "year", "financial_year", "quarter", "season", "month", "week", "day", "each_hour", "hour", "day_of_week", "weekday_or_weekend"];
 const SEASONS = { summer: [12, 1, 2], autumn: [3, 4, 5], winter: [6, 7, 8], spring: [9, 10, 11] };
 const WEEK = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
@@ -501,11 +501,11 @@ export default function add(kit) {
   const FY = (d) => { const y = +d.slice(0, 4) - (d.slice(5) < "07" ? 1 : 0); return `${y}-${String(y + 1).slice(2)}`; };
   const season = (d) => { const y = +d.slice(0, 4), m = +d.slice(5, 7); return m === 12 ? `summer ${y}-${String(y + 1).slice(2)}` : m < 3 ? `summer ${y - 1}-${String(y).slice(2)}` : `${m < 6 ? "autumn" : m < 9 ? "winter" : "spring"} ${y}`; };
   const weekday = (d) => (new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7;
-  const LABEL = { year: (d) => d.slice(0, 4), financial_year: (d) => `financial year ${FY(d)}`, quarter: (d) => `${d.slice(0, 4)} Q${Math.ceil(+d.slice(5, 7) / 3)}`, season, month: (d) => d.slice(0, 7), day: (d) => d,
+  const LABEL = { year: (d) => d.slice(0, 4), financial_year: (d) => `financial year ${FY(d)}`, quarter: (d) => `${d.slice(0, 4)} Q${Math.ceil(+d.slice(5, 7) / 3)}`, season, month: (d) => d.slice(0, 7), week: (d) => `week from ${addDays(d, -weekday(d))}`, day: (d) => d,
     day_of_week: (d) => WEEK[weekday(d)], weekday_or_weekend: (d) => (weekday(d) < 5 ? "weekdays" : "weekends") };
-  // Whether the days asked reach both ends of a year, quarter or month named as a group (of the months counted, where only some are).
+  // Whether the days asked reach both ends of a year, quarter, month or week named as a group (of the months counted, where only some are).
   const short = (label, a, b, wanted) => {
-    const k = Object.keys(LABEL).find((x) => ["year", "financial_year", "quarter", "season", "month"].includes(x) && LABEL[x](a) === label);
+    const k = Object.keys(LABEL).find((x) => ["year", "financial_year", "quarter", "season", "month", "week"].includes(x) && LABEL[x](a) === label);
     const beyond = (d, step) => { for (let x = addDays(d, step); LABEL[k](x) === label; x = addDays(x, step)) if (wanted(x)) return true; return false; };
     return !k || !(beyond(a, -1) || beyond(b, 1));
   };
@@ -897,7 +897,7 @@ export default function add(kit) {
       months: { type: "string", description: "Optional: only these months, in every year asked, such as 12,1,2 for summers." },
       only_when: { type: "string", description: "Optional: count only the intervals when this held, such as: price < 0; price sa > 300; raise_regulation sa > 300; flow qni towards qld > 0; coal share nem > 70; rooftop > coal; basslink at limit. Join several with and. Without a state it means the row's own. first_at and last_at are then the first and last time it held, so from an early year they date when something first happened." },
       only_days_when: { type: "string", description: "Optional: count only the days when this held, starting with highest, lowest, average, total or spread, with hours if needed, such as: average rooftop vic 11:00-13:00 > 3000; spread price > 100; highest temperature nsw > 35. Join several with and." },
-      group_by: { type: "string", enum: GROUPS, description: "Optional: a row for each of these. hour gives an average day; each_hour is one hour after another. Defaults to none, one figure for the whole time." },
+      group_by: { type: "string", enum: GROUPS, description: "Optional: a row for each of these. hour gives an average day; each_hour is one hour after another; week is Monday to Sunday. Defaults to none, one figure for the whole time." },
       top: { type: "string", description: "Optional: only the highest or lowest intervals, such as: 20 highest price nsw; 10 lowest wind nem. They are listed, with every measure asked at each." },
       top_by: { type: "string", enum: ["5min", "30min", "hour", "day", "one_a_day"], description: "Optional, with top: what is ranked, by its average. one_a_day ranks days by their one highest (or lowest) 5 minutes, and counts only those: for the 20 highest-demand evenings, say. Defaults to 5min." },
       weighted_by: { type: "string", description: "Optional: also average a price weighted by this, such as demand, wind, solar, output Stockyard Hill, or charged Hornsdale (a battery is found first): for output, the price received, and as a percentage of the plain average." },
