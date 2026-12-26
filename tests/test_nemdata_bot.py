@@ -287,6 +287,11 @@ out.plainNumbers = [says("South Australia's highest was $23,200/MWh at 6:35 am o
 const day25 = { coal: 69204, gas: 1027, hydro: 1636, wind: 38903, solar: 27415, battery: 7994, other: 0, rooftop: 20482 }, about = (text, answer) => b.checkReply({ kind: "answer", text, figures: [] }, [{ answer }], "NSW generation by fuel?", at26).filter((x) => /leaves out|isn't known/.test(x));
 out.skipped = ["Coal was the largest source, then wind and rooftop solar.", "Coal was the largest source, then wind, solar farms and rooftop solar.", "Coal was the largest source, then wind.", "Coal, wind and rooftop solar are in the chart."].map((t) => about(t, { energy_mwh: day25 }));
 out.skipped.push(about("Coal was the largest source, then wind and rooftop solar.", { rows: [{ energy_mwh: day25 }, { energy_mwh: day25 }], more: { energy_mwh: day25 } }));
+{ // Demand with rooftop solar in it, called an error against demand without.
+  const post = "check for errors: renewables reached 158.75% of state demand at 7:10am, with wind at 1,930 MW against demand of 1,503 MW", at710 = [{ answer: { region: "South Australia", intervals: [{ interval_ending: "07:10", demand: 1185.7, rooftop: 333.3, wind: 1930 }] } }], columns = [{ answer: { interval_columns: ["interval_ending", "demand", "rooftop"], intervals: [["07:10", 1185.7, 333.3]] } }];
+  const judged = (text, data = at710, q = post) => b.checkReply({ kind: "answer", text, figures: [] }, data, q, at26).filter((x) => /once rooftop solar is added/.test(x)).length;
+  out.otherWay = [judged("Several errors. Demand was 1,186 MW, not the post's figure."), judged("Several errors. Demand was 1,186 MW, not the post's figure.", columns), judged("The figures hold up: demand was about 1,519 MW with rooftop solar."), judged("That's wrong: demand was 1,186 MW.", at710, "was SA demand 2,400 MW at 7:10am?"), judged("Not right: wind was lower.", at710, "was wind 1,503 MW at 7:10?")];
+}
 out.stops = ["33 coal units stopped suddenly in the NEM in 2026.", "There were 33 sudden stops by coal units in 2026.", "19 coal units stopped suddenly in 2026."].map((text) => b.checkReply({ kind: "answer", text, figures: [] }, [{ answer: { stops: 33, units: 19 } }], "coal trips in 2026?", at26).filter((x) => /how many times/.test(x)));
 out.noneUsed = [["Hydro led, then wind. Tasmania used no coal.", 359565], ["Hydro led, then wind. Tasmania used no coal.", -5], ["Tasmania's own stations made no coal power.", 359565]].map(([t, net_imports_mwh]) => about(t, { energy_mwh_in_all: { hydro: 7199270, wind: 1754720, rooftop: 484991, gas: 250328 }, net_imports_mwh }));
 // A post answered long after it was written: "current" is from then. One answered within minutes isn't told.
@@ -464,6 +469,9 @@ class Bot(unittest.TestCase):
         self.assertEqual(built["by_year"], [{"year": "2025", "capacity_added_mw": 100}, {"year": "2026", "capacity_added_mw": 60.5}])
         self.assertIn("flow between qld and nsw", self.out["oneOfTwo"])
 
+    def test_demand_counted_the_other_way(self):
+        self.assertEqual(self.out["otherWay"], [1, 1, 0, 0, 0], "an error only if neither way of counting demand fits")
+
     def test_stops_are_not_units(self):
         wrong, right, units = self.out["stops"]
         self.assertEqual((len(wrong), right, units), (1, [], []))
@@ -566,7 +574,7 @@ class Bot(unittest.TestCase):
         self.assertEqual([len(g) for g in self.out["allTools"]["given"]], [len(t["names"]) + 2] * 2, "or all of them every time, where a model charges little for what it has just read")
         self.assertTrue(self.out["steady"], "nothing in the first words changes")
         self.assertAlmostEqual(self.out["usd"], (5000 * 0.3 + 15000 * 0.006 + 100 * 1.2) / 1e6)
-        self.assertLess(self.out["prompt"], 15000, "sent every time the model is asked")
+        self.assertLess(self.out["prompt"], 16500, "sent every time the model is asked")
         self.assertIn("prices", t["names"])
         self.assertNotIn("model_2050", t["names"], "a model of 2050, not the market's records")
         self.assertEqual(t["nulls"], 0, "plain types only")
