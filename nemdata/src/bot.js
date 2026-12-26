@@ -661,6 +661,7 @@ export function checkReply(reply, results, question, nem, longest = X_LIMIT, not
     ...onlyOnce(text, numbers),
     ...stopsNotUnits(text, numbers),
     ...rightOtherWay(text, question, results),
+    ...otherRecord(text, question),
     ...skippedFuel(text, numbers),
     ...noneUsed(text, numbers),
     ...figures.flatMap((f) => (f.found.length ? scope(f, text, question) : f.problem ? [f.problem] : [])),
@@ -675,6 +676,11 @@ function onlyOnce(text, numbers) {
   return more && /\b(?:(?:a|one|the) single|only one|just one|the only) (?:(?:5|five)[- ]minute )?(?:interval|period|time|reading)|\blasted (?:only|just) (?:that |the )?(?:one|a single|5|five)/i.test(text) ? [`That price was reached in ${more.value} five-minute intervals, not one: leave that out, or say how many.`] : [];
 }
 
+// A record for a share (renewables as a percentage of demand) denied by a record in MW, which says nothing about it.
+function otherRecord(text, question) {
+  const shareRecord = /\brecord\b/i.test(question) && /\b(?:renewables?|share|wind and solar)\b/i.test(question) && /\d\s*(?:%|per ?cent|pct)/i.test(question);
+  return shareRecord && /\b(?:not|isn['\u2019]?t|wasn['\u2019]?t|never) (?:actually )?(?:a|the|any)?\s*(?:new |all-time )?record\b|\bno (?:new )?record\b/i.test(text) ? ["The post's record is for a share of demand, and the data has no record of that for a single moment: how much wind has made in MW doesn't show it wrong. Say you can't confirm whether it's a record, or leave the record out."] : [];
+}
 // "904 MW, not 925 MW": figures that far apart come from when and how each was read, or how rooftop solar is estimated.
 const CLOSE = 0.03;
 function closeCalls(text, question) {
@@ -683,7 +689,9 @@ function closeCalls(text, question) {
   // "904 MW, not 925", and "demand of 1,503 MW doesn't fit" with 1,536 MW given beside it.
   const against = [...text.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(MW|%)[^.;\d]{0,40}\bnot (?:the post's |about |around )?(\d[\d,]*(?:\.\d+)?)/g)].filter((m) => near(num(m[1]), num(m[3]))).map((m) => say(m[1], m[2], m[3]));
   const refused = [...text.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(MW|%)[^.;\d]{0,30}\b(?:(?:doesn|don|isn|wasn|didn)['\u2019]?t\b|(?:is|was|looks?) (?:wrong|off|too (?:high|low)|incorrect))/g)].flatMap((m) => [...text.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(MW|%)/g)].filter((o) => o[2] === m[2] && near(num(o[1]), num(m[1]))).slice(0, 1).map((o) => say(o[1], o[2], m[1])));
-  return [...new Set([...against, ...refused])];
+  // "1,519 MW with rooftop solar, or 1,186 MW scheduled, not 1,503 MW": any figure in the reply can be the one it's near.
+  const denied = [...text.matchAll(/\bnot (?:the post's |about |around )?(\d[\d,]*(?:\.\d+)?)\s*(MW|%)/g)].flatMap((m) => [...text.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(MW|%)/g)].filter((o) => o[2] === m[2] && near(num(o[1]), num(m[1]))).slice(0, 1).map((o) => say(o[1], o[2], m[1])));
+  return [...new Set([...against, ...refused, ...denied])];
 }
 // Someone's figure for demand called wrong when it's demand with rooftop solar added, at a time the answers have both for: two usual ways to count
 // it, not an error. AEMO's demand leaves rooftop solar out; most published shares of demand have it in.
