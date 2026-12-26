@@ -143,7 +143,7 @@ class Today(unittest.TestCase):
         part, whole = self.r["after"]
         self.assertEqual((part[0], part[2]), (46, [5, None]))
         self.assertIn("2 of the day's 48 half hours", part[1][1])
-        self.assertEqual((whole[0], len(whole[1]), whole[2]), (48, 1, [5, None]), "the yearly file waits for the whole month")
+        self.assertEqual((whole[0], len(whole[1]), whole[2]), (48, 1, [5, 240]), "the yearly file has it once every half hour is out")
 
     def test_without_the_panels_file(self):
         d, k = self.r["only"]

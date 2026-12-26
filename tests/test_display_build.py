@@ -183,7 +183,9 @@ class Build(unittest.TestCase):
         self.assertEqual((tas["rooftop_solar"]["mw"], tas["rooftop_solar"]["first_published"]), ([20.0] + [12.0] * 47, True), "the satellite estimate where the first is missing")
         self.assertIn("as it first published it", tas["notes"][0])
         self.assertEqual(day("nsw")["rooftop_solar"], self.nsw["rooftop_solar"], "AEMO's archive stands where it has the day")
-        self.assertEqual((summary.day_figures(tas, [])["mwh.rooftop"], summary.day_figures(day("nsw"), [])["mwh.rooftop"] is None), (None, False), "a month's total waits for all its days")
+        self.assertEqual((summary.day_figures(tas, [])["mwh.rooftop"], summary.day_figures(day("nsw"), [])["mwh.rooftop"] is None), (292, False), "the month's totals have it")
+        self.assertEqual((summary.day_figures(tas, [])["_roof_first"], summary.day_figures(day("nsw"), [])["_roof_first"]), (True, False))
+        self.assertIsNone(summary.day_figures({**tas, "rooftop_solar": {**tas["rooftop_solar"], "mw": [None] + [12.0] * 47}}, [])["mwh.rooftop"], "not before all its half hours are out")
         self.assertEqual(build.collected_rooftop(site, [date.fromisoformat(DAY)]).keys() & {("sa", date.fromisoformat(DAY))}, set(), "a day not held in full is left out")
 
     def test_credit_licence_and_status(self):

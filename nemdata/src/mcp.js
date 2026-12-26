@@ -102,6 +102,7 @@ export const RELEASES = [
   ["1.34.1", "2026-12-26", "market_notices: a state in any form (SA, SA1, South Australia) finds every notice on it, and the answer says how far back the notices go. sudden_stops: says that stops from under 60% of a unit's highest output aren't counted, gives hours off within the period asked where they run past it, and points to planned_outages for units off now. prices: when the highest and lowest prices were, by day or month for up to 7 days, for each day of 5-minute prices and for today. interval_stats: first_at and last_at, the first and last time a condition held; days that don't meet a condition no longer count towards the most rows an answer holds. fuel_mix and fuel_types: rooftop solar for the days AEMO's monthly archive doesn't have yet, from each day's own figures; a row that still leaves it out says so. forecast_record: says to which day past forecasts run. A station's name is found whatever its quote marks, punctuation or case (Yallourn W)."],
   ["1.34.2", "2026-12-26", "interval_stats: figures by week, Monday to Sunday (group_by week)."],
   ["1.34.3", "2026-12-26", "interval_stats: says when a highest or lowest price was reached in more than one 5-minute interval (intervals_at_highest, intervals_at_lowest); highest_at and lowest_at are the first. A list of the highest or lowest says how many more came level with its last one."],
+  ["1.34.4", "2026-12-30", "interval_stats: with group_by day, the median over the days of each figure (medians_of_the_days), for example the median day's average price. planned_outages: the times given for coal units now are when AEMO read their output, as in unit_output; they were five minutes late. A very long company, constraint or about is refused, as search does. The list of tools is about a fifth shorter to read; no tool or argument changed. fuel_mix and fuel_types: rooftop solar for the month in progress now comes from the yearly files too; the figures are the same."],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -277,19 +278,11 @@ const named = (data) => ({ mcp_server_version: SERVER.version, data_files_versio
 const TOOLS = [];
 // What every tool's structuredContent holds (the answer itself differs by tool).
 export const OUTPUT_SCHEMA = { type: "object", required: ["tool", "asked", "answer", "definitions", "time", "note", "mcp_server_version", "data_files_version", "data_version", "credit"],
-  properties: {
-    tool: { type: "string" }, asked: { type: "object", description: "the arguments as given" },
-    answer: { type: "object", description: "the figures; see definitions for what each field means" },
-    definitions: { type: "object", additionalProperties: { type: "string" }, description: "what each field in the answer means" },
-    page: { type: "string", description: "the data site's page with the same figures" }, time: { type: "string" },
-    note: { type: "string", description: "what the figures show and don't" },
-    mcp_server_version: { type: "string", description: "this MCP server's version: it changes when the tools do" },
-    data_files_version: { type: ["string", "null"], description: "the version of the data files behind it: it changes when a kind of file or its fields do, not when new data arrives" },
-    versions_note: { type: "string" },
-    data_version: { type: "object", description: "the data files: their version, when they were built, and which this answer read", required: ["version", "generation"], properties: { version: { type: ["string", "null"] }, changelog: { type: "string" },
-      generation: { type: "string", description: "changes whenever a build writes files" },
-      files_read: { type: "array", items: { type: "object", properties: { file: { type: "string" }, built_at: { type: ["string", "null"] } } } } } },
-    credit: { type: "string" }, developers: { type: "string" } } };
+  properties: {   // kept short: it goes with every tool in the list; versions_note and definitions in each answer say the rest
+    tool: { type: "string" }, asked: { type: "object" }, answer: { type: "object", description: "the figures" },
+    definitions: { type: "object", description: "what each field in the answer means" }, page: { type: "string" }, time: { type: "string" }, note: { type: "string" },
+    mcp_server_version: { type: "string" }, data_files_version: { type: ["string", "null"] }, versions_note: { type: "string" },
+    data_version: { type: "object", required: ["version", "generation"] }, credit: { type: "string" }, developers: { type: "string" } } };
 // What's inside the answer, for the tools that give a day's 5-minute intervals (or hourly averages if asked).
 const NUM = { type: ["number", "null"] }, CLOCK = { type: "string", pattern: "^[0-2][0-9]:[0-5][0-9]$" };
 const rows = (time, fields, max, extra = {}) => ({ type: "array", maxItems: max, items: { type: "object", required: [time, ...Object.keys(fields)],
@@ -360,11 +353,13 @@ function listed(schema) {
 }
 // The arguments against the tool's schema, before anything else: unknown or misspelt ones, missing required ones and
 // the wrong kind of value are refused, naming them.
+// An answer repeats what was asked, so nothing in it can be very long: a name or a few words, or a list of units, measures or conditions.
+const NAMED = new Set(["query", "company", "about", "constraint"]), LONGEST_ARG = 2000;
 function checkArguments(t, args) {
   const props = t.inputSchema.properties, names = Object.keys(props);
   const takes = names.length ? `${t.name} takes: ${names.join(", ")}.` : `${t.name} takes no arguments.`;
   const unknown = Object.keys(args).filter((k) => !names.includes(k));
-  if (unknown.length) throw new AskError(`Unknown argument${unknown.length > 1 ? "s" : ""}: ${unknown.join(", ")}. ${takes}`);
+  if (unknown.length) throw new AskError(`Unknown argument${unknown.length > 1 ? "s" : ""}: ${unknown.map((k) => k.slice(0, 60)).join(", ")}. ${takes}`);
   const missing = t.inputSchema.required.filter((k) => args[k] == null || String(args[k]).trim() === "");
   if (missing.length) throw new AskError(`Missing ${missing.map((k) => `${k} (${props[k].description.replace(/\.$/, "")})`).join("; ")}.`);
   for (const [k, v] of Object.entries(args)) {
@@ -372,6 +367,8 @@ function checkArguments(t, args) {
     const want = props[k].type;
     const ok = want === "integer" ? Number.isInteger(v) : want === "string" ? typeof v === "string" : true;
     if (!ok) throw new AskError(`${k} must be ${want === "integer" ? "a whole number" : "text"}.`);
+    const longest = NAMED.has(k) ? SEARCH_LONGEST : LONGEST_ARG;
+    if (want === "string" && v.length > longest) throw new AskError(`${k} is too long: give up to ${longest} characters.`);
     if (props[k].enum && !props[k].enum.includes(v)) throw new AskError(`${k} must be one of: ${props[k].enum.join(", ")}.`);
     if (k === "page" && v < 1) throw new AskError("page starts at 1.");
   }
@@ -1036,7 +1033,7 @@ function mixDay(doc, i) {
     lacking: out == null || (n && out < n) };
 }
 const sumOrNull = (a) => (a.some((v) => v != null) ? sum(a) : null);
-// The daily totals have no rooftop solar for days not yet in AEMO's monthly archive (the day files do), nor before August 2016: a row's count of
+// The daily totals have no rooftop solar for a day whose estimates aren't all out, nor before August 2016: a row's count of
 // such days, and the note an answer with any carries, as its shares then leave rooftop solar out.
 const ROOF_FROM = "2016-08-01", ROOF_DAYS = 62;   // the first estimate on hand; and how far back the archive can be behind (it comes about 3 weeks after a month ends)
 const noRoof = (list) => {
@@ -1044,19 +1041,20 @@ const noRoof = (list) => {
   if (!days.length) return {};
   return { days_without_rooftop_solar: days.length, shares_leave_out: late.length ? `rooftop solar${late.length === 1 ? ` on ${late[0]}` : ` for ${late.length} days from ${late[0]} to ${late[late.length - 1]}`}: the other shares read too high` : "rooftop solar before August 2016" };
 };
-// A yearly file with rooftop solar for the days the archive hasn't got to, from each day's own file (AEMO's estimate as first published). Only a day
-// with all 48 half hours; the days filled in are in roof_first, for the note.
+// A yearly file with rooftop solar for any day it lacks, from the day's own file. Only a day with all 48 half hours; the days whose figure is
+// AEMO's estimate as first published are in roof_first, for the note.
 async function withRoof(env, r, doc, from, to, seen, now = (seen && seen.now) || Date.now()) {
   if (!doc || !doc.dates || !doc.mwh) return doc;
   const since = [from, ROOF_FROM, addDays(nemToday(now), -ROOF_DAYS)].sort().pop(), had = doc.mwh.rooftop || [], quiet = seen && { t: seen.t, gen: seen.gen, ctx: seen.ctx, now, first: seen.first, push() {} };
   const lacking = doc.dates.flatMap((d, i) => (d >= since && d <= to && had[i] == null ? [[d, i]] : []));
-  if (!lacking.length) return doc;
+  const early = (doc.rooftop_first_published || []).filter((d) => d >= from && d <= to);
+  if (!lacking.length) return early.length ? { ...doc, roof_first: early } : doc;
   const roof = doc.dates.map((_, i) => had[i] ?? null), filled = [];
   await Promise.all(lacking.map(async ([d, i]) => {
     const f = await read(env, `day/${r}/${d}.json`, quiet), mw = f && f.rooftop_solar && f.rooftop_solar.mw;
     if (mw && mw.length === 48 && mw.every((v) => v != null)) { roof[i] = Math.round(sum(mw) / 2); filled.push(d); }
   }));
-  return { ...doc, mwh: { ...doc.mwh, rooftop: roof }, roof_first: filled };
+  return { ...doc, mwh: { ...doc.mwh, rooftop: roof }, roof_first: [...early, ...filled] };
 }
 const roofFirst = (docs) => { const d = [...new Set(docs.flatMap((x) => (x && x.roof_first) || []))].sort(); return d.length ? [`Rooftop solar ${d.length === 1 ? `on ${d[0]}` : `from ${d[0]} to ${d[d.length - 1]}`} is AEMO's estimate as first published, half hour by half hour; its monthly archive replaces it.`] : []; };
 const roofNotes = (rows, whole) => {
@@ -3090,7 +3088,7 @@ async function callTool(env, name, args, now, ctx, note = {}) {
     timing.cache = "none";
     // The generation and version come from memory or the edge (no file from the bucket in most cases).
     const g = await generation(env, now);
-    const asked = Object.fromEntries(Object.entries(args || {}).map(([k, v]) => [k, typeof v === "string" && v.length > SEARCH_LONGEST ? `${v.slice(0, SEARCH_LONGEST)}...` : v]));   // a refusal never repeats a very long one
+    const asked = Object.fromEntries(Object.entries(args || {}).map(([k, v]) => [k.slice(0, 60), typeof v === "string" && v.length > SEARCH_LONGEST ? `${v.slice(0, SEARCH_LONGEST)}...` : v]));   // a refusal never repeats a very long one
     const data = await dataVersion(env, { t: timing, gen: g, ctx, push() {} });
     const body = { tool: name, asked, error: e.message, note: noteFor(name), ...named(data), data_version: { ...data, generation: g }, credit: creditFor(name) };
     timing.total = Date.now() - started; settle(timing);

@@ -39,7 +39,7 @@ export default function add(kit) {
     if (!list.length) return null;
     const today = nemToday(now), first = today > doc.first_day ? today : doc.first_day, days = [addDays(today, -1), today], files = {};
     await Promise.all([...new Set(list.map(([, x]) => x.region))].flatMap((r) => days.map(async (d) => { files[`${r}/${d}`] = ((await read(env, `live/units/${r}/${d}.json`, seen)) || {}).units || {}; })));
-    const stamp = (i) => { const m = (i % 288) * 5 + 5, d = days[Math.floor(i / 288)]; return m === 1440 ? `${addDays(d, 1)} 00:00` : `${d} ${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
+    const stamp = (i) => { const m = (i % 288) * 5; return `${days[Math.floor(i / 288)]} ${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };   // a unit's output is read at the start of an interval, as unit_output says
     const off = []; let running = 0, mw = 0, newest = -1;
     for (const [u, x] of list) {
       const v = days.flatMap((d) => { const a = files[`${x.region}/${d}`][u]; return Array.from({ length: 288 }, (_, i) => (a && a[i] != null ? a[i] : null)); });

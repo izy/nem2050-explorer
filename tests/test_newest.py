@@ -144,6 +144,19 @@ class Newest(unittest.TestCase):
         self.assertIsNone(first("final"), "a day with its final figures isn't named")
         self.assertIn("final figures", t["day"]["data_version"]["first_and_final"])
 
+    def test_rooftop_solar_once_the_whole_day_is_out(self):
+        """A newest day's rooftop solar counts once all 48 half hours are out, and the day is listed as a first estimate."""
+        js = """
+const N = await import(process.argv[1]), arr = (n, f) => Array.from({ length: n }, (_, i) => f(i)), at = Date.parse("2026-12-22T22:00:00Z");
+const live = (roof) => ({ date: "2026-12-22", price: arr(288, () => 50), demand: arr(288, () => 1000), net_imports: arr(288, () => 0), output: { gas: arr(288, () => 1000) }, rooftop_solar: { mw: roof }, notes: [], built_at: "b" });
+const year = { dates: ["2026-12-21"], caps: [["2026-07-01", 23200]], price_avg: [1], mwh: { gas: [1], rooftop: [5] }, rooftop_first_published: ["2026-12-21"] };
+const get = async (r0, roof) => { const f = { [`live/day/${r0}/2026-12-22.json`]: live(roof) }; const r = await N.newest({ SITE: { get: async (k) => (f[k] ? { json: async () => f[k], text: async () => JSON.stringify(f[k]), httpEtag: "x" } : null) } }, `summary/${r0}/2026.json`, year, { now: at }); return [r.doc.dates, r.doc.mwh.rooftop, r.doc.rooftop_first_published]; };
+console.log(JSON.stringify([await get("sa", arr(48, () => 10)), await get("qld", arr(48, (i) => (i < 47 ? 10 : null)))]));"""
+        run = subprocess.run(["node", "--input-type=module", "-e", js, (ROOT / "nemdata/src/newest.js").as_uri()], capture_output=True, text=True, timeout=60)
+        self.assertEqual(run.returncode, 0, run.stderr[-1500:])
+        days = ["2026-12-21", "2026-12-22"]
+        self.assertEqual(json.loads(run.stdout), [[days, [5, 240], days], [days, [5, None], days[:1]]])
+
 
 if __name__ == "__main__":
     unittest.main()
