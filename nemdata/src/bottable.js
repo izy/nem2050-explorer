@@ -8,13 +8,14 @@ export const MOST_ROWS = 12, MOST_COLUMNS = 6;
 const LONG_ROWS = 10;      // where each row is a sentence
 export const TABLE_TOOL = { type: "function", function: { name: "draw_table",
   description: "Draw a table from any tool's figures, attached to your reply as a picture: for a table, a list or a ranking, or more figures than a post holds. You say which tool, its inputs and the columns, and it's filled in for you, so you needn't call that tool as well. "
-    + "interval_stats gives a row for each state, month, year, hour or span of hours, with a column for each measure, state or year: averages, highs, lows, shares, counts. sudden_stops gives its list of trips, loss_factors its units, network_limits the limits that bound (give from, a month), rank_units its ranking; records, right_now, trading_day_prices and others work too. "
+    + "interval_stats gives a row for each state, month, year, hour or span of hours, with a column for each measure, state or year: averages, highs, lows, shares, counts. sudden_stops gives its list of trips, loss_factors its units, network_limits the limits that bound (give from, a month), rank_units its ranking, batteries its ranking; records, right_now, trading_day_prices and others work too. "
     + "Up to 12 rows (24 with one or two columns of figures) and 6 columns: group by something longer, or use the tool's sort and limit. Its answer has the figures. Then call send_reply with one short sentence that gives the main figure.",
   parameters: { type: "object", required: ["tool", "inputs"], properties: {
     tool: { type: "string", description: "The tool whose answer fills the table, such as interval_stats." },
     inputs: { type: "object", description: "That tool's inputs, as you'd give them to it, such as {\"measure\": \"price\", \"region\": \"all\", \"from\": \"2022\", \"to\": \"2025\", \"group_by\": \"year\"}, or {\"from\": \"2026\", \"limit\": 10} for sudden_stops." },
     columns: { type: "array", items: { type: "string" }, description: "Optional: the figures to show, as the tool's rows name them, such as [\"average_price\", \"highest_price\"], [\"hours\"] or [\"intervals\"] for how often a condition held, or [\"station\", \"mw_lost\"]. Leave out for the usual ones." },
     against: { type: "object", description: "Optional, with interval_stats: a second time to set beside the first, such as {\"from\": \"2025-12-01\", \"to\": \"2025-12-26\"}.", properties: { from: { type: "string" }, to: { type: "string" } } },
+    rows: { type: "integer", description: "Optional: how many rows, such as 10 for a top 10. Up to 12." },
     list: { type: "string", description: "Optional: which list of the answer, where it has several, such as by_station." },
     only: { type: "string", description: "Optional: only the rows with this in their words, such as rooftop with records." },
     title: { type: "string", description: "A plain title of up to 60 characters, without figures, such as: Average wholesale price by state." } } } } };
@@ -70,6 +71,7 @@ const USUAL = {
   loss_factors: { units: ["unit", "region", "mlf_year_before", "mlf", "mlf_change"] },
   network_limits: { constraints: ["description", "hours_binding", "intervals_binding", "share_of_time_pct"] },
   rank_units: { rows: (inputs) => ["rank", "unit", "region", ...(RANKED[inputs.by] || RANKED.energy)] },
+  batteries: { ranking: ["battery", "region", "sold_mwh", "average_price_received", "net_revenue"] },
   records: { records: ["region", "record", "value", "date"] },
   trading_day_prices: { regions: ["region", "volume_weighted_price", "average_price", "highest_price", "lowest_price"] },
   right_now: { regions: ["region", "price", "demand_mw", "net_imports_mw", "rooftop_solar_mw"] },
@@ -215,6 +217,7 @@ function upright(all, alone) {
   return [{ head: [{ t: "", strong: true }], cells: columns.map((c) => ({ t: line(c) })) }, { right: true, head: [{ t: "", strong: true }], cells: columns.map((c) => ({ t: [c.cells[0].t, c.cells[0].after].filter(Boolean).join(" ") })) }];
 }
 
+const NAMED_BY = ["battery", "unit", "station", "name", "record", "interconnector", "description", "constraint", "company", "interval_ending", "date"];
 // ---- The tool ----
 export async function drawTable(args, call) {
   const inputs = asObject(args.inputs), tool = String(args.tool || (inputs && inputs.measure ? "interval_stats" : ""));
@@ -222,7 +225,8 @@ export async function drawTable(args, call) {
   const asked1 = (Array.isArray(args.columns) ? args.columns : String(args.columns || "").split(",")).map((x) => String(x).trim()).filter(Boolean), fields = asked1.length ? [...new Set(asked1)] : null, get = async (a) => { const r = await call(tool, a); return (r && r.structuredContent) || (r && r.content ? JSON.parse(r.content[0].text) : r) || {}; };
   if (["sudden_stops", "loss_factors"].includes(tool) && !(inputs.unit && tool === "loss_factors")) inputs.limit = Math.min(MOST_ROWS, inputs.limit || MOST_ROWS);
   if (tool === "interval_stats" && inputs.sort && !inputs.limit) inputs.limit = MOST_ROWS;
-  let b = await get(inputs);
+  let b = await get(inputs), most = Math.max(1, Math.round(Number(args.rows)) || MOST_ROWS);
+  if (/^Unknown argument: limit\b/.test(b.error || "")) { if (!args.rows) most = Math.max(1, Number(inputs.limit) || MOST_ROWS); delete inputs.limit; b = await get(inputs); }   // a tool with no limit of its own
   // The highest few of a grid of states and months would leave holes in it: that's asked for whole, and unranked.
   const varies = (f) => new Set(b.answer.rows.map((x) => JSON.stringify(f(x)))).size > 1;
   if (tool === "interval_stats" && b.answer && b.answer.rows_in_all && [(x) => [x.region, x.units, x.interconnector], (x) => x.period, (x) => x.hours_of_day, (x) => [x.measure, x.share_of]].filter(varies).length > 1) { delete inputs.sort; delete inputs.limit; b = await get(inputs); }
@@ -256,16 +260,20 @@ export async function drawTable(args, call) {
   } else {
     total = [a.stops, a.units_found, a.units_ranked, a.found, a.rows_in_all].find((v) => typeof v === "number" && v >= rows.length) || rows.length;
     if (args.list === "by_station" || args.list === "by_unit") total = rows.length;
-    rows = rows.slice(0, Math.min(tool === "network_limits" ? LONG_ROWS : MOST_ROWS, inputs.limit || MOST_ROWS)); shown = rows.length;
+    rows = rows.slice(0, Math.min(tool === "network_limits" ? LONG_ROWS : MOST_ROWS, inputs.limit || MOST_ROWS, most)); shown = rows.length;
     const own = usual[name], wanted = (fields || (typeof own === "function" ? own(inputs) : own) || [...Object.keys(rows[0]).filter((k) => typeof rows[0][k] === "string").slice(0, 2), ...numbersIn(rows[0]).slice(0, 4)]).filter((f) => fields || rows.some((x) => at(x, f) != null));
     if (name === "listed") { const size = inputs.top_by || "5min"; rows = rows.map((x) => { const { value, ...y } = x, end = y.interval_ending; return { ...y, ...(Object.values(y).includes(value) ? {} : { value }), interval_ending: size === "day" ? end.slice(0, 10) : end }; }); if (!fields) wanted.splice(0, wanted.length, ...(new Set(rows.map((x) => x.region)).size > 1 ? ["region"] : []), "interval_ending", ...numbersIn(rows[0])); }
-    if (!wanted.some((f) => ["unit", "station", "region", "description", "constraint", "rank", "interval_ending", "date", "name", "record", "interconnector", "battery", "company"].includes(f))) wanted.unshift(["unit", "station", "name", "region", "interconnector", "date"].find((f) => rows.some((x) => x[f] !== undefined)) || Object.keys(rows[0])[0]);
+    // Each row says what it's of: its state only where that tells the rows apart as well as its name would.
+    const has = (f) => rows.some((x) => x[f] !== undefined), kinds = (f) => new Set(rows.map((x) => x[f])).size, own1 = NAMED_BY.find(has);
+    if (!wanted.some((f) => NAMED_BY.includes(f)) && (own1 ? !wanted.includes("region") || kinds(own1) > kinds("region") : !wanted.includes("region"))) wanted.unshift(own1 || (has("region") ? "region" : Object.keys(rows[0])[0]));
+    if (wanted.length > MOST_COLUMNS + 1 && wanted.includes("region") && wanted[0] !== "region") wanted.splice(wanted.indexOf("region"), 1);
     if (wanted.length > MOST_COLUMNS + 1) return { error: `That is ${wanted.length} columns; a table holds ${MOST_COLUMNS + 1}, the names included.` };
     made = listed(rows, wanted, a, tool);
     if (made.error) return made;
     const theirs = rows.map((x) => x.description || "").join(" ");   // the two of AEMO's shorthands nearly every limit has
     if (wanted.includes("description")) made.note = [/\bO\/L\b/.test(theirs) ? "O/L: overload" : "", /Out ?= ?Nil/i.test(theirs) ? "Out= Nil: with nothing out of service" : ""];
-    const byState = made.columns.some((c) => c.head[0].t === "State"), order = { sudden_stops: { list: { newest: "newest first", longest: "longest off first" }[inputs.sort] || "most MW lost first" }, loss_factors: { units: { highest: "highest first", biggest_fall: "biggest falls first", biggest_rise: "biggest rises first" }[inputs.sort] || "lowest first" }, network_limits: { constraints: "most often first" }, rank_units: { rows: a.order === "lowest_first" ? "lowest first" : "highest first" } }[tool]?.[name];
+    const byState = made.columns.some((c) => c.head[0].t === "State"), order = { sudden_stops: { list: { newest: "newest first", longest: "longest off first" }[inputs.sort] || "most MW lost first" }, loss_factors: { units: { highest: "highest first", biggest_fall: "biggest falls first", biggest_rise: "biggest rises first" }[inputs.sort] || "lowest first" }, network_limits: { constraints: "most often first" }, rank_units: { rows: a.order === "lowest_first" ? "lowest first" : "highest first" },
+      batteries: { ranking: `${inputs.order === "lowest_first" ? "lowest" : "highest"} ${{ sold: "energy sold", bought: "energy bought", price_received: "price received", price_paid: "price paid", registered_mw: "capacity" }[inputs.sort_by] || String(inputs.sort_by || "net_revenue").replace(/_/g, " ")} first` } }[tool]?.[name];
     const top = name === "listed" && /^\s*(\d+)?\s*(highest|lowest)?\s*(.*)$/i.exec(String(inputs.top)), slot = /^half hours|^hours/.exec((a.top && a.top[0] && a.top[0].ranked) || ""), each = (slot && slot[0]) || { "30min": "half hours", hour: "hours", day: "days" }[inputs.top_by] || "5-minute intervals";
     const ends = [...new Set(rows.map((x) => x.interval_ending).filter(isDate))].sort(), clockOf = (t) => periodSaid(t).split(", ")[1];
     sub = [a.trading_day ? `Market day from 4 am, ${periodSaid(a.trading_day)}${a.finished ? "" : `, so far: to ${clockOf(a.to)}`}` : a.from && a.to ? spanSaid(a.from, a.to) : a.date ? periodSaid(a.date) : a.year ? `Financial year ${a.year}, beside the year before` : tool === "records" && a.to ? `To ${periodSaid(a.to)}` : ends.length && !wanted.includes("interval_ending") ? `At ${periodSaid(ends[0])}${ends.length > 1 ? ` to ${clockOf(ends[ends.length - 1])}` : ""}` : "", ...(name === "listed" ? covers(a).slice(1) : []), ...made.said, !byState && typeof a.region === "string" ? capital(a.region) : !byState && (a.regions || []).length === 1 ? a.regions[0] : "", a.station ? plant(a.station) : "", a.fuel && !wanted.includes("fuel") ? FLEET[a.fuel] || capital(a.fuel) : "",

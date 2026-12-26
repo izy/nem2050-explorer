@@ -48,6 +48,8 @@ async function tables(db) {
   // Added after the first tables were made. about: what kind of post it was, in words of the list at kindOfPost.
   await db.prepare("ALTER TABLE xbot_posts ADD COLUMN chart TEXT").run().catch(() => {});
   await db.prepare("ALTER TABLE xbot_posts ADD COLUMN about TEXT").run().catch(() => {});
+  // The reply already on X that a new one is to take the place of, as { id, text }: it's deleted once the new one has gone.
+  await db.prepare("ALTER TABLE xbot_posts ADD COLUMN replaces TEXT").run().catch(() => {});
   // Posts dealt with before this was done for every kind.
   await db.prepare(`UPDATE xbot_posts SET ${FORGET} WHERE context IS NOT NULL AND status IN ('nothing', 'limit', 'aside', 'stopped', 'skipped', 'sent')`).run();
   made = true;
@@ -207,7 +209,13 @@ async function collect(env, now) {
     const others = new Map((((j || {}).includes || {}).tweets || []).map((t) => [t.id, t]));
     for (const p of others.values()) {   // a reply of its own that nobody was sure had gone, seen in someone's answer to it
       const to = p.author_id === me && (p.referenced_tweets || []).find((r) => r.type === "replied_to");
-      if (to) await db.prepare(`UPDATE xbot_posts SET status = 'sent', reply_id = ?2, why = NULL, ${FORGET} WHERE id = ?1 AND status = 'unsure'`).bind(to.id, p.id).run();
+      if (!to) continue;
+      const was = await db.prepare("SELECT replaces FROM xbot_posts WHERE id = ?1 AND status = 'unsure'").bind(to.id).first("replaces");
+      if (was && replacing({ replaces: was }).id === p.id) continue;   // the one it was to take the place of
+      if (changed(await db.prepare(`UPDATE xbot_posts SET status = 'sent', reply_id = ?2, why = NULL, replaces = NULL, ${FORGET} WHERE id = ?1 AND status = 'unsure'`).bind(to.id, p.id).run()) && was) {
+        const old = await deleteOld(env, was, now);
+        if (old.left) await fault(env, "sending", "an old reply is still there", old.left, now);
+      }
     }
     const posts = (j && j.data) || [], ids = `,${posts.map((t) => t.id).join(",")},`;
     const held = new Set((((await db.prepare("SELECT id FROM xbot_posts WHERE instr(?1, ',' || id || ',') > 0").bind(ids).all()) || {}).results || []).map((r) => r.id));
@@ -305,6 +313,15 @@ async function reachesStopped(db, question) {
   return false;
 }
 
+// Takes down the reply a new one has replaced. If X doesn't, the old one is named, to be deleted by hand.
+const replacing = (row) => { try { return JSON.parse(row.replaces || "null"); } catch { return null; } };
+async function deleteOld(env, replaces, now) {
+  const old = replacing({ replaces });
+  if (!old) return {};
+  try { const j = await x(env, now, `/tweets/${old.id}`, { method: "DELETE", what: "Deleting the old reply" }); if (!j || !j.data || j.data.deleted !== true) throw new Error("X didn't say it was deleted"); return { replaced: true }; }
+  catch (e) { return e && e.status === 404 ? { replaced: true } : { left: `The old reply is still there (${String((e && e.message) || e).slice(0, 160)}). Delete it on X: https://x.com/${ACCOUNT}/status/${old.id}` }; }
+}
+
 // Sends one reply. The row is claimed first, so it can't go twice; if X's answer never came, it's left for a person.
 // Where X certainly didn't take it but may later (its limit, no credit, no sign-in), a reply going by itself is put back to
 // try again, and "later" says so.
@@ -312,7 +329,7 @@ export async function send(env, id, text, now, byItself = false) {
   const db = env.LOG, reply = tidy(text), MAYBE = "It may have gone: look on X before sending it again.";
   if (!reply || [...reply].length > X_LIMIT) return { ok: false, why: `It has ${[...reply].length} characters: X allows 1 to ${X_LIMIT}.` };
   if (/https?:\/\/|www\.|\b[\w-]+\.(com|au|org|net)\b/i.test(reply)) return { ok: false, why: "It has a link in it. X charges 20 cents for those: say \"link in bio\" instead." };
-  const row = await db.prepare("SELECT question, chart, at FROM xbot_posts WHERE id = ?1").bind(id).first();
+  const row = await db.prepare("SELECT question, chart, at, replaces FROM xbot_posts WHERE id = ?1").bind(id).first();
   if (row && await reachesStopped(db, row.question)) return { ok: false, why: "It would also reach someone who asked it to stop." };
   if (!row || !changed(await db.prepare("UPDATE xbot_posts SET status = 'sending', reply = ?2, at = ?3 WHERE id = ?1 AND status IN ('draft', 'failed', 'queued') AND lower(username) NOT IN (SELECT username FROM xbot_stopped)").bind(id, reply, now).run())) return { ok: false, taken: true, why: "It's already been dealt with." };
   const set = (status, why, at = now) => db.prepare("UPDATE xbot_posts SET status = ?2, why = ?3, at = ?4 WHERE id = ?1 AND status = 'sending'").bind(id, status, why, at).run();
@@ -330,8 +347,8 @@ export async function send(env, id, text, now, byItself = false) {
   try {
     const j = await x(env, now, "/tweets", { method: "POST", body: JSON.stringify({ text: reply, reply: { in_reply_to_tweet_id: id }, ...(media ? { media: { media_ids: [media] } } : {}) }) });
     if (!j || !j.data || !j.data.id) throw new XError("Sending the reply", 0, "X gave it no number");
-    await db.prepare(`UPDATE xbot_posts SET status = 'sent', reply_id = ?2, why = NULL, ${FORGET}, at = ?3 WHERE id = ?1`).bind(id, j.data.id, now).run();
-    return { ok: true };
+    await db.prepare(`UPDATE xbot_posts SET status = 'sent', reply_id = ?2, why = NULL, replaces = NULL, ${FORGET}, at = ?3 WHERE id = ?1`).bind(id, j.data.id, now).run();
+    return { ok: true, ...(await deleteOld(env, row.replaces, now)) };
   } catch (e) {
     const why = String(e.message).slice(0, 300);
     if (!(e instanceof XError && e.unsent)) { await set("unsure", `${why}. ${MAYBE}`); return { ok: false, why: `${why}. ${MAYBE}`, unsure: true }; }
@@ -447,14 +464,15 @@ export async function xbot(env, ctx, now = Date.now()) {
     };
     // When it says nothing.
     if (await reachesStopped(db, row.question)) { await set("quiet", null, "it would also reach someone who asked it to stop"); continue; }
+    const again = !!row.replaces;   // a person asked for a new reply in place of one it sent
     const talk = await db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(username = ?2), 0) AS theirs FROM xbot_posts WHERE conversation = ?1 AND id <> ?3 AND status IN ('draft', 'failed', 'queued', 'sending', 'sent', 'unsure')").bind(row.conversation, row.username, id).first();
     // A bare tag asks about the post it's under. If there's nothing there it can read, it says so, but never to a picture sent as an answer to its own.
     const bareTag = onlyTagged(row.question) && !about.includes("bot"), cantSee = bareTag && !row.context && ["picture", "theirpicture", "gone"].some((k) => about.includes(k));
     if (wordless(row.question) ? !(bareTag && (row.context || (cantSee && !talk.theirs))) : asksNothing(row.question)) { await set("nothing", null, "it asks nothing"); continue; }
-    if (talk.theirs >= A_TALK_EACH || talk.n >= A_TALK) { await set("quiet", null, `${talk.theirs >= A_TALK_EACH ? `${A_TALK_EACH} replies to them` : `${A_TALK} replies`} in that conversation`); continue; }
+    if (!again && (talk.theirs >= A_TALK_EACH || talk.n >= A_TALK)) { await set("quiet", null, `${talk.theirs >= A_TALK_EACH ? `${A_TALK_EACH} replies to them` : `${A_TALK} replies`} in that conversation`); continue; }
     // Those the AI read and found nothing to answer in count too: they cost the same, and hold up everyone else's.
     const today = await db.prepare("SELECT COUNT(*) AS n FROM xbot_posts WHERE username = ?1 AND at > ?2 AND id <> ?3 AND (usd > 0 OR status IN ('draft', 'failed', 'queued', 'sending', 'sent', 'unsure'))").bind(row.username, now - 864e5, id).first("n");
-    if (today >= A_DAY_EACH) { await set("limit", null, `over ${A_DAY_EACH} in a day`); continue; }
+    if (!again && today >= A_DAY_EACH) { await set("limit", null, `over ${A_DAY_EACH} in a day`); continue; }
 
     let r;
     if (cantSee) r = { text: LINES.unclear, why: "unclear", cost: 0 };
@@ -476,7 +494,7 @@ export async function xbot(env, ctx, now = Date.now()) {
     // The lines that turn a post away are said once to a person in a conversation, and there's none for small talk after an answer.
     const said = r.text && ["outside", "opinion", "unclear", "chat"].includes(r.why) && await db.prepare("SELECT 1 AS n FROM xbot_posts WHERE conversation = ?1 AND username = ?2 AND id <> ?3 AND reply = ?4").bind(row.conversation, row.username, id, tidy(r.text)).first("n");
     if (r.why === "nothing" || r.why === "no question" || said || (r.why === "chat" && talk.theirs)) { await set("nothing", null, said ? "it has said that to them already" : r.why, r.cost); continue; }
-    const byItself = r.text && (await goesByItself(db, row.username));
+    const byItself = r.text && !again && (await goesByItself(db, row.username));
     const mine = await set(byItself ? "queued" : r.text ? "draft" : "failed", r.text ? tidy(r.text) : null, byItself ? null : r.why, r.cost, r.chart ? r.chart.svg : null);
     if (!mine) continue;
     if (byItself) await sendQueued(env, { ...row, reply: r.text, why: null, at: at() }, at());
@@ -512,18 +530,18 @@ async function page(env, now, said) {
 <div class="row">${paused ? form("resume", "Start again") : form("pause", "Pause", { cls: "quiet" })}${mode === "auto" ? form("approve", "Wait for me again") : form("auto", "Reply by itself", { cls: "quiet" })}<a class="button quiet" href="${X_PATH}/connect">Connect again</a></div>`;
   const cards = drafts.map((r) => `<section><p class="who">${link(r)} · ${ago(r.at, now)}</p>${r.context ? `<p class="context">Answering: ${esc(r.context)}</p>` : ""}<p class="q">${esc(bare(r.question))}</p>
 ${r.status === "draft" && r.why && /HTTP|no answer/.test(r.why) ? `<p class="bad">It didn't go: ${esc(r.why)}</p>` : r.status === "unsure" ? `<p class="bad">${esc(r.why)}</p>` : r.status === "failed" ? `<p class="bad">No reply it trusts (${esc(r.why)}). Write one or skip it.</p>` : ""}
-${r.chart ? `<img src="${X_PATH}/chart?id=${esc(r.id)}" alt="The picture that goes with it">` : ""}<div class="row">${r.status === "unsure" ? "" : form("send", "Send", { id: r.id, inner: `<textarea name="text" rows="5" maxlength="400" aria-label="Reply">${esc(r.reply || "")}</textarea>` })}${form("skip", r.status === "unsure" ? "Done" : "Skip", { id: r.id, cls: "quiet" })}</div></section>`).join("");
+${replacing(r) ? `<p class="context">In place of the reply on X now, which is deleted when you press Send (it can't be brought back): ${esc(replacing(r).text)}</p>` : ""}${r.chart ? `<img src="${X_PATH}/chart?id=${esc(r.id)}" alt="The picture that goes with it">` : ""}<div class="row">${r.status === "unsure" ? "" : form("send", replacing(r) ? "Send, and delete the old one" : "Send", { id: r.id, inner: `<textarea name="text" rows="5" maxlength="400" aria-label="Reply">${esc(r.reply || "")}</textarea>` })}${form("skip", r.status === "unsure" ? "Done" : replacing(r) ? "Keep the old one" : "Skip", { id: r.id, cls: "quiet" })}</div></section>`).join("");
   const some = await names(db);
   const people = mode === "auto" || !connected ? "" : `<h2>Answered by itself</h2>${some.length ? `<div class="row">${some.map((n) => form("ask", `@${esc(n)} ✕`, { cls: "quiet", inner: `<input type="hidden" name="who" value="${esc(n)}">` })).join("")}</div>` : '<p class="muted">Nobody: every reply waits for you.</p>'}
 <div class="row">${form("always", "Add", { inner: '<input name="who" placeholder="@someone" autocapitalize="none" autocorrect="off" aria-label="X username" required> ' })}</div>`;
-  const list = past.map((r) => `<li>${link(r)} · ${SAID[r.status] || esc(r.status)} · ${ago(r.at, now)}<br><span class="muted">${esc(bare(r.question).slice(0, 200))}</span>${r.status === "sent" ? `<br>${esc(r.reply)}${r.reply_id ? ` <a href="https://x.com/i/status/${esc(r.reply_id)}" rel="noreferrer">See it</a>` : ""}` : ""}</li>`).join("");
+  const list = past.map((r) => `<li>${link(r)} · ${SAID[r.status] || esc(r.status)} · ${ago(r.at, now)}<br><span class="muted">${esc(bare(r.question).slice(0, 200))}</span>${r.status === "sent" ? `<br>${esc(r.reply)}${r.reply_id ? ` <a href="https://x.com/i/status/${esc(r.reply_id)}" rel="noreferrer">See it</a>${connected ? form("again", "Answer again", { id: r.id, cls: "quiet small" }) : ""}` : ""}` : ""}</li>`).join("");
   return new Response(`<!doctype html><html lang="en-AU"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>@${ACCOUNT} replies (private)</title>
 <style>*{box-sizing:border-box}body{font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:0 auto;max-width:640px;padding:16px;background:#0f1113;color:#e8eaed}
 h1{font-size:20px;margin:0 0 8px}h2{font-size:17px;margin:28px 0 8px}a{color:#f2b544}p{margin:6px 0}.muted,.who,.context{color:#9aa0a6;font-size:14px}.q{font-size:17px}.bad{color:#ff8a80}.said{background:#1f3b2c;border-radius:8px;padding:10px}
 section{background:#1a1c1f;border-radius:10px;padding:12px;margin:12px 0}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:8px}.row form:has(textarea){flex:1 1 100%}
 textarea{display:block;width:100%;font:inherit;padding:10px;border-radius:8px;border:1px solid #3c4043;background:#0f1113;color:#e8eaed;margin-bottom:8px}
 input:not([type=hidden]){font:inherit;min-height:44px;padding:8px 10px;border-radius:8px;border:1px solid #3c4043;background:#0f1113;color:#e8eaed}
-button,.button{display:inline-block;font:inherit;font-weight:600;min-height:44px;padding:10px 18px;border-radius:8px;border:0;background:#f2b544;color:#111;text-decoration:none;cursor:pointer}.quiet{background:#2a2d31;color:#e8eaed}
+button,.button{display:inline-block;font:inherit;font-weight:600;min-height:44px;padding:10px 18px;border-radius:8px;border:0;background:#f2b544;color:#111;text-decoration:none;cursor:pointer}.quiet{background:#2a2d31;color:#e8eaed}.small{font-weight:500;font-size:15px;margin-top:8px}
 img{display:block;width:100%;height:auto;border-radius:8px;margin:8px 0}ul{list-style:none;padding:0;margin:0}li{padding:10px 0;border-bottom:1px solid #2a2d31;overflow-wrap:anywhere}</style></head><body>
 <h1>@${ACCOUNT} replies</h1>${said ? `<p class="said">${esc(said)}</p>` : ""}${status}
 <h2>Waiting for you: ${drafts.length}</h2>${cards || '<p class="muted">Nothing.</p>'}
@@ -542,8 +560,21 @@ export async function serveX(request, env, now = Date.now()) {
     // The page's own forms only: another site can't press these buttons.
     if (request.method !== "POST" || request.headers.get("Origin") !== url.origin) return plain(403, "Not from this page.");
     const f = await request.formData(), what = f.get("do"), id = String(f.get("id") || "");
-    if (what === "send") { const s = await send(env, id, f.get("text"), now); return back(s.ok ? "Sent." : s.unsure ? `Not sure it went. ${s.why}` : `Not sent. ${s.why}`); }
-    if (what === "skip") { await db.prepare(`UPDATE xbot_posts SET status = 'skipped', ${FORGET}, at = ?2 WHERE id = ?1 AND status IN ('draft', 'failed', 'unsure')`).bind(id, now).run(); return back("Skipped."); }
+    if (what === "send") { const s = await send(env, id, f.get("text"), now); return back(s.ok ? s.left ? `Sent. ${s.left}` : s.replaced ? "Sent, and the old reply is deleted." : "Sent." : s.unsure ? `Not sure it went. ${s.why}` : `Not sent. ${s.why}`); }
+    // A new reply in place of one that has gone: written now, for a person to send. Left alone, the old one stays as it is.
+    if (what === "again") {
+      const r = await db.prepare("SELECT reply, reply_id FROM xbot_posts WHERE id = ?1 AND status = 'sent' AND reply_id IS NOT NULL").bind(id).first();
+      if (!r || !changed(await db.prepare("UPDATE xbot_posts SET status = 'new', replaces = ?2, reply = NULL, reply_id = NULL, why = NULL, tries = 0, at = ?3 WHERE id = ?1 AND status = 'sent'").bind(id, JSON.stringify({ id: r.reply_id, text: r.reply }), now).run())) return back("That one can't be answered again.");
+      return back("A new reply is being written. It's here in two or three minutes, for you to check and send.");
+    }
+    if (what === "skip") {
+      const old = replacing((await db.prepare("SELECT replaces FROM xbot_posts WHERE id = ?1").bind(id).first()) || {});
+      if (old && (await db.prepare("SELECT status FROM xbot_posts WHERE id = ?1").bind(id).first("status")) === "unsure") {
+        await db.prepare(`UPDATE xbot_posts SET status = 'sent', why = NULL, replaces = NULL, ${FORGET}, at = ?2 WHERE id = ?1 AND status = 'unsure'`).bind(id, now).run();
+        return back(`Done. If both replies are on X, delete the old one there: https://x.com/${ACCOUNT}/status/${old.id}`);
+      }
+      if (old && changed(await db.prepare(`UPDATE xbot_posts SET status = 'sent', reply = ?2, reply_id = ?3, why = NULL, replaces = NULL, ${FORGET}, at = ?4 WHERE id = ?1 AND status IN ('draft', 'failed')`).bind(id, old.text, old.id, now).run())) return back("Kept the reply that's on X.");
+      await db.prepare(`UPDATE xbot_posts SET status = 'skipped', ${FORGET}, at = ?2 WHERE id = ?1 AND status IN ('draft', 'failed', 'unsure')`).bind(id, now).run(); return back("Skipped."); }
     if (what === "always" || what === "ask") {
       const who = String(f.get("who") || "").trim().replace(/^@/, "").toLowerCase();
       if (!/^\w{1,15}$/.test(who)) return back("That isn't an X username.");
