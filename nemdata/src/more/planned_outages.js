@@ -1,6 +1,7 @@
 // What generators have told AEMO about the months ahead: which units will be out or cut back, from when to when. One tool of the MCP
 // server (see index.js), from the file scripts/display/more/outages.py makes each morning (outages/planned.json).
 const NOTE = "This is what each generator has told AEMO it plans, as AEMO publishes it, not what has happened and not a forecast. Plans change. It shows what is available, not why.";
+const OFF_MW = 5;   // a unit that is off still reads a little either side of nothing
 const LIMIT = 40, MOST = 100, MONTHS_AHEAD = 3, MOST_DAYS = 186, TIMELINES = 12, CHANGES = 20, STALE_DAYS = 4;
 const FUELS = ["coal", "gas", "hydro", "wind", "solar", "battery", "other"];
 // AEMO's unit states, in plain words, from its MT PASA process description.
@@ -33,8 +34,28 @@ export default function add(kit) {
   const spansOf = (u, last) => u.spans.map(([from, mw, state, recall, kind], i) => ({ from, to: i + 1 < u.spans.length ? addDays(u.spans[i + 1][0], -1) : last, mw, state, recall, kind }));
   const runsOf = (list) => list.reduce((out, s) => { const run = out[out.length - 1]; if (s.kind && run && run.kind === s.kind && addDays(run.to, 1) === s.from) { run.to = s.to; run.spans.push(s); } else if (s.kind) out.push({ kind: s.kind, from: s.from, to: s.to, spans: [s] }); return out; }, []);
 
+  // Which coal units are making nothing right now, from the live readings, and since when (today's and yesterday's readings).
+  const coalNow = async (env, list, doc, seen, now) => {
+    if (!list.length) return null;
+    const today = nemToday(now), first = today > doc.first_day ? today : doc.first_day, days = [addDays(today, -1), today], files = {};
+    await Promise.all([...new Set(list.map(([, x]) => x.region))].flatMap((r) => days.map(async (d) => { files[`${r}/${d}`] = ((await read(env, `live/units/${r}/${d}.json`, seen)) || {}).units || {}; })));
+    const stamp = (i) => { const m = (i % 288) * 5 + 5, d = days[Math.floor(i / 288)]; return m === 1440 ? `${addDays(d, 1)} 00:00` : `${d} ${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
+    const off = []; let running = 0, mw = 0, newest = -1;
+    for (const [u, x] of list) {
+      const v = days.flatMap((d) => { const a = files[`${x.region}/${d}`][u]; return Array.from({ length: 288 }, (_, i) => (a && a[i] != null ? a[i] : null)); });
+      let i = v.length - 1; while (i >= 0 && v[i] == null) i -= 1;
+      if (i < 0) continue;
+      newest = Math.max(newest, i);
+      if (v[i] > OFF_MW) { running += 1; mw += v[i]; continue; }
+      let j = i; while (j > 0 && (v[j - 1] == null || v[j - 1] <= OFF_MW)) j -= 1;
+      const listed = runsOf(spansOf(x, doc.last_day)).find((r) => r.kind === "out" && r.from <= first && r.to >= first);
+      off.push({ unit: u, station: x.station, region: REGIONS[x.region], capacity_mw: r1(x.capacity_mw), ...(j > 0 ? { off_since: stamp(j) } : { off_since_before: stamp(0) }), expected_back: listed && x.spans.some((s) => s[0] === addDays(listed.to, 1) && s[1] > 0) ? addDays(listed.to, 1) : null });
+    }
+    return newest < 0 ? null : { as_of: stamp(newest), units_running: running, running_mw: r1(mw), units_off: off.sort((a, b) => b.capacity_mw - a.capacity_mw || (a.unit < b.unit ? -1 : 1)) };
+  };
+
   tool("planned_outages", "Planned outages",
-    "Which generating units are out or will be, and when each is due back: what every scheduled generator has told AEMO about each day ahead, for about three years (AEMO's MT PASA, updated here each morning). For the next "
+    "Which generating units are out or will be, and when each is due back; for coal, also which units are off right now. It holds what every scheduled generator has told AEMO about each day ahead, for about three years (AEMO's MT PASA, updated here each morning). For the next "
     + "scheduled outage of a fuel in a state, whether a unit is out in a given month, or how much coal is out next month. Gives units already out and those to come, the next first, with start, end, MW out, and whether AEMO has it as "
     + "planned, unplanned or mothballed; big partial reductions; the MW out by fuel over the period, by day or month on request; and which outages have moved in the last two weeks. Plans change. For closures use projects_and_closures; "
     + "for coal units that stopped suddenly, sudden_stops.",
@@ -48,8 +69,9 @@ export default function add(kit) {
       const asked = period(args, now), regs = regionList(args.region), fuel = fuelOf(args.fuel), st = String(args.station || "").trim().toLowerCase(), un = String(args.unit || "").trim().toUpperCase();
       const doc = await read(env, "outages/planned.json", seen);
       if (!doc || !doc.units) throw new AskError("Planned outages aren't on hand right now.");
-      if (asked.from > doc.last_day || asked.to < doc.first_day) throw new AskError(`What generators have told AEMO covers ${doc.first_day} to ${doc.last_day}.`);
-      const from = asked.from < doc.first_day ? doc.first_day : asked.from, to = asked.to > doc.last_day ? doc.last_day : asked.to;
+      if (asked.from > doc.last_day) throw new AskError(`What generators have told AEMO covers ${doc.first_day} to ${doc.last_day}.`);
+      // AEMO's file starts tomorrow, so a question about today alone gets its first day.
+      const from = asked.from < doc.first_day ? doc.first_day : asked.from, to = asked.to > doc.last_day ? doc.last_day : asked.to < doc.first_day ? doc.first_day : asked.to;
       const mine = Object.entries(doc.units).filter(([u, x]) => (!un || u === un) && (!st || String(x.station || "").toLowerCase().includes(st)) && regs.includes(x.region) && (!fuel || x.fuel === fuel));
       if (!mine.length) throw new AskError(un || st ? `No unit "${args.unit || args.station}" in what generators have told AEMO${args.region || args.fuel ? ", with that region and fuel" : ""}. Use search to find its code. Loads, and units not registered yet, aren't in it.` : "No units of that kind.");
       const kinds = args.kind === "outages" ? ["out"] : args.kind === "reductions" ? ["reduced"] : ["out", "reduced"], name = (u, x) => ({ unit: u, station: x.station, region: REGIONS[x.region], fuel: x.fuel });
@@ -71,6 +93,7 @@ export default function add(kit) {
       }
       const before = (r) => r.start < from || r.started_on_or_before, already = rows.filter(before).sort((a, b) => b.mw_out - a.mw_out || (a.unit < b.unit ? -1 : 1));
       const coming = rows.filter((r) => !before(r)).sort((a, b) => (a.start === b.start ? b.mw_out - a.mw_out || (a.unit < b.unit ? -1 : 1) : a.start < b.start ? -1 : 1));
+      const coal = asked.from <= nemToday(now) && args.kind !== "reductions" ? await coalNow(env, mine.filter(([, x]) => x.fuel === "coal" && x.spans[0][4] !== "retired"), doc, seen, now) : null;
       const limit = args.limit || LIMIT, fuels = FUELS.filter((f) => out[f]), all = Array.from({ length: days }, (_, i) => sum(fuels.map((f) => out[f][i])));
       const line = (v, a = 0, b = days) => { const x = v.slice(a, b), most = Math.max(...x); return { average_mw: r1(sum(x) / x.length), highest_mw: r1(most), highest_on: most > 0 ? addDays(from, a + x.indexOf(most)) : null }; };
       const each = (a, b) => ({ ...Object.fromEntries(fuels.map((f) => [f, line(out[f], a, b)])), total: line(all, a, b) });
@@ -84,12 +107,13 @@ export default function add(kit) {
       const old = daysBetween(doc.published.slice(0, 10), nemToday(now));
       return {
         answer: { from, to, regions: regs.map((r) => REGIONS[r]), ...(fuel ? { fuel } : {}), ...(args.station ? { station: args.station } : {}), ...(un ? { unit: un } : {}), published: doc.published, covers: { first_day: doc.first_day, last_day: doc.last_day },
-          units_covered: mine.length, ...(args.kind === "reductions" ? {} : { next_outage: coming.find((r) => r.what === "out") || null }), already_out_or_reduced: already.slice(0, limit), coming: coming.slice(0, limit), ...(already.length > limit || coming.length > limit ? { found: { already: already.length, coming: coming.length } } : {}),
+          units_covered: mine.length, ...(coal ? { coal_units_now: coal } : {}), ...(args.kind === "reductions" ? {} : { next_outage: coming.find((r) => r.what === "out") || null }), already_out_or_reduced: already.slice(0, limit), coming: coming.slice(0, limit), ...(already.length > limit || coming.length > limit ? { found: { already: already.length, coming: coming.length } } : {}),
           mw_out: each(0, days), ...(args.totals ? { [`by_${args.totals}`]: by } : {}), ...(retired.length ? { retired: retired.sort((a, b) => (a.from < b.from ? -1 : 1)).slice(0, limit) } : {}),
           ...((un || st) && mine.length <= TIMELINES ? { availability: mine.map(([u, x]) => ({ ...name(u, x), capacity_mw: r1(x.capacity_mw), days: spansOf(x, doc.last_day).filter((s) => s.to >= from && s.from <= to)
             .map((s) => ({ from: s.from < from ? from : s.from, to: s.to > to ? to : s.to, mw_available: r1(s.mw), state: stateWords(s.state), recall_days: s.recall })) })) } : {}),
           ...(changes.length ? { changes_since: doc.changes_since, changes: changes.slice(0, CHANGES).map((c) => ({ seen: c[0], ...name(c[1], units.get(c[1])), change: words(c), was: c[2] ? { start: c[2], end: c[3] } : null, now: c[4] ? { start: c[4], end: c[5] } : null })) } : {}) },
-        definitions: { what: `out: the generator has told AEMO the unit will have 0 MW available. reduced: at least ${doc.reduced_from_pct}% of its registered capacity won't be available, but some will. Smaller reductions, and lower hot-weather ratings, aren't listed or counted`,
+        definitions: { ...(coal ? { coal_units_now: "what is happening now, from AEMO's newest 5-minute readings; everything else here is what generators have told AEMO about the days ahead", as_of: "the time of those readings, NEM time", units_running: "coal units making power", running_mw: "their output together, MW", units_off: "coal units making nothing, the biggest first. expected_back for them comes from AEMO's list; null: the list doesn't have the unit out, or gives no day",
+          off_since: "when its output fell to nothing", off_since_before: "it was off already at this time, the first of the readings looked at" } : {}), what: `out: the generator has told AEMO the unit will have 0 MW available. reduced: at least ${doc.reduced_from_pct}% of its registered capacity won't be available, but some will. Smaller reductions, and lower hot-weather ratings, aren't listed or counted`,
           published: "when AEMO published the file these came from, NEM time", covers: "the days on hand. Where a generator has given nothing for a day, AEMO carries its last figure on", units_covered: "how many units matched, out or not",
           next_outage: "the first unit to go to 0 MW in the period, from its first day; null: none listed", already_out_or_reduced: "units out or cut back since before the period's first day, the most MW first", coming: "those that start in the period, the next first",
           start: "the first day it is out or cut back", started_on_or_before: "it was out already on the first day of the oldest file on hand, so it began then or earlier", end: `the last day, whether or not that is in the period; ${doc.last_day} is as far as AEMO's file goes`, expected_back: "the first day it is listed as available again; null: not in AEMO's file, or it retires", days: "from start to end",
