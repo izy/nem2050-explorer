@@ -13,6 +13,7 @@ export const STATS_CHART = { type: "function", function: { name: "chart_stats",
     against: { type: "object", description: "Optional: a second time to set beside the first, such as last December beside this one: {\"from\": \"2025-12\", \"to\": \"2025-12\"}. Goes with group_by hour, day_of_week, weekday_or_weekend, month, quarter or none, each time within one year.", properties: { from: { type: "string" }, to: { type: "string" } } },
     plot: { type: "string", description: "Optional: the figure to plot, as the rows name it, such as average_price, hours, share_of_time_pct, energy_mwh, average_daily_gap. Defaults to the average, or the share." },
     separate: { type: "boolean", description: "true only when the post asks for two measures on two charts, one above the other." },
+    mark_stops: { type: "string", description: "Puts a dot on the line at each sudden stop (trip) of a coal unit, from sudden_stops: whose, as qld, nsw, vic, sa or all, or part of a station's name. With group_by each_hour, day, week, month, quarter or year. It has coal units only: say so if the post asks about every generator." },
     years_apart: { type: "boolean", description: "true for each year as a line of its own, January to December along the bottom, to compare years: up to 20 of them, with group_by month, one measure and one state (or the NEM)." },
     title: { type: "string", description: "A plain title of up to 60 characters, without figures, such as: South Australia: hours below zero, by month." } } } } };
 
@@ -133,6 +134,19 @@ async function duration(args, inputs, call, now) {
 export const dataOf = (a) => (a.weather_credit ? "AEMO, Open-Meteo.com" : undefined);
 // A year or month as its first or last day; a date as it is.
 const wholeDate = (d, last) => { const m = /^(\d{4})(?:-(\d{2}))?$/.exec(d || ""); return !m ? d : !last ? `${m[1]}-${m[2] || "01"}-01` : m[2] ? new Date(Date.UTC(m[1], +m[2], 0)).toISOString().slice(0, 10) : `${m[1]}-12-31`; };
+// ---- Dots on a line for the coal units that stopped suddenly ----
+const STOP = "#ff5a52", MOST_STOPS = 200, DOT = 5, pad = (n) => String(n).padStart(2, "0"), dayOn = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+// The period of a chart that a time falls in (the end of a 5-minute interval: 14:00 is in the hour to it).
+const PERIODS = { year: (d) => d.slice(0, 4), quarter: (d) => `${d.slice(0, 4)} Q${Math.ceil(d.slice(5, 7) / 3)}`, month: (d) => d.slice(0, 7), week: (d) => `week from ${dayOn(d, -((new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7))}`, day: (d) => d,
+  each_hour: (d, t) => { const h = Math.floor((t.slice(0, 2) * 60 + Number(t.slice(3, 5)) - 1) / 60); return `${d} ${pad(h)}:00-${pad(h + 1)}:00`; } };
+async function stopsFor(whose, a, call) {
+  const by = PERIODS[a.group_by], w = String(whose).trim().toLowerCase(), states = w.split(",").map((x) => x.trim()), everywhere = /^(all|every|nem|the nem|coal|true)/.test(w);
+  if (!by) return { error: "mark_stops goes with group_by each_hour, day, week, month, quarter or year." };
+  const r = await call("sudden_stops", { from: String(a.from).slice(0, 10), to: String(a.to).slice(0, 10), sort: "newest", limit: MOST_STOPS, ...(everywhere ? {} : states.every((x) => /^(nsw|qld|vic|sa|tas|new south wales|queensland|victoria|south australia|tasmania)$/.test(x)) ? { region: states.join(",") } : { station: whose }) }), body = (r && r.structuredContent) || JSON.parse(r.content[0].text), got = body.answer;
+  if (body.error || !got) return { error: String(body.error || "No sudden stops on hand for that time.").slice(0, 300) };
+  if (got.stops > MOST_STOPS) return { error: `That is ${got.stops} stops; a chart holds ${MOST_STOPS} dots. Ask for a shorter time, one state or one station.` };
+  return { at: got.list.map((x) => by(x.last_reading_before.slice(0, 10), x.last_reading_before.slice(11, 16))), answer: { stops_marked: got.stops, stops_are: `${got.what}: coal units only`, ...(got.stops ? { stops_by_station: got.by_station.map((x) => ({ station: x.station, stops: x.stops })).slice(0, 10), newest_stop: got.list[0] } : {}), stops_not_counted: got.not_counted, stops_counted_to: got.to } };
+}
 // ---- A line for each year, with the months along the bottom ----
 // Up to five years have a colour each. More run from dim to bright, oldest to newest, with the newest in a colour of its own.
 const NEWEST = "#f5b841", mixed = (t) => `#${[[58, 74, 94], [170, 205, 255]].reduce((a, b) => a.map((v, i) => Math.round(v + (b[i] - v) * t))).map((v) => v.toString(16).padStart(2, "0")).join("")}`;
@@ -222,7 +236,18 @@ export async function chartStats(args, call, now = 0) {
   if (args.kind === "bars" && xs.length * most > 80) return { error: `That is ${xs.length * most} bars: use lines, or group by something longer.` };
   const two = (c, j) => (c.below && c.colours[j].down ? [c.colours[j].up, c.colours[j].down] : c.colours[j].up), asBars = (c) => args.kind === "bars" && !(sided && c === charts[1]), swatches = (c, j) => (asBars(c) && !Array.isArray(two(c, j)) ? [textured(two(c, j), c.colours[j].dash)] : [two(c, j)]);
   const dashOf = (c, j) => (asBars(c) ? 0 : c.colours[j].dash);
-  const marksOf = (c, y) => (asBars(c)
+  const stops = args.mark_stops ? await stopsFor(args.mark_stops, b.answer, call) : null;
+  if (stops && stops.error) return { error: stops.error };
+  if (stops && charts[0].names.length > 1) return { error: "Dots for sudden stops need one line to sit on: ask for one state and one measure (a second measure with another unit is fine)." };
+  // A dot for each stop, on the first measure's line; more than one in a period are stacked.
+  const dots = (c, y) => {
+    if (!stops || c !== charts[0]) return "";
+    const piles = new Map();
+    for (const p of stops.at) { const i = xs.indexOf(p); if (i >= 0 && c.at(c.names[0], p) !== null) piles.set(i, (piles.get(i) || 0) + 1); }
+    return [...piles].map(([i, n]) => { const at = y(c.at(c.names[0], xs[i])), step = 2 * DOT + 2, up = at - n * step - DOT > BOX.t ? -1 : 1; return Array.from({ length: n }, (_, m) => `<circle cx="${f1(mid(i))}" cy="${f1(at + up * (DOT + 4 + m * step))}" r="${DOT}" fill="${STOP}" stroke="${BACK}" stroke-width="1.5"/>`).join(""); }).join("");
+  };
+  const stopKey = stops && stops.at.length ? [[STOP, "Each dot: a coal unit stopping suddenly"]] : [];
+  const marksOf = (c, y) => shapesOf(c, y) + dots(c, y), shapesOf = (c, y) => (asBars(c)
     ? xs.map((p, i) => c.names.map((n, j) => { const v = c.at(n, p), each = (wide * 0.82) / c.names.length; if (v === null) return ""; const from = y(0), to = y(v), paint = c.each.get(p) || c.colours[j], fill = v < 0 && paint.down ? paint.down : paint.up, light = edgeOf(fill) && Math.abs(from - to) >= 4 && each >= 8; return `<rect x="${f1(BOX.l + i * wide + wide * 0.09 + j * each)}" y="${f1(Math.min(from, to))}" width="${f1(Math.max(1, each - 1))}" height="${f1(Math.abs(from - to))}" fill="${textured(fill, paint.dash)}"${light ? ` stroke="${edgeOf(fill)}" stroke-width="1.5"` : ""}/>`; }).join("")).join("")
     : c.names.map((n, j) => lineOf(xs.map((p, i) => ({ at: i, v: c.at(n, p) })), mid, y, two(c, j), c.colours[j].dash)).join(""));
   // Hours one after another are marked at each midnight, where there are a few days of them; anything else, as many as fit.
@@ -240,16 +265,16 @@ export async function chartStats(args, call, now = 0) {
     // A key for each line or bar; none for bars with a colour each, whose names are under them.
     const key = c.names.length > 1 ? c.names.map((n, i) => [...swatches(c, i), c.labels[i], dashOf(c, i)]) : many ? [] : c.below ? [...(c.any ? [[c.colours[0].up, c.below === "charging" ? "Discharging" : "Generating"]] : []), [c.colours[0].down, capital(c.below)]] : [[c.colours[0].up, named]];
     if (many) info.xs = xs.map((p, i) => [mid(i), wrap(c.under(p).replace(/ \([A-Z0-9_/#-]+\)$/, ""), 22, wide - 10, 2).join("\n"), "middle"]);
-    svg = frame({ ...info, unit: c.unit, ys, y, key, marks: { over: marksOf(c, y) }, dollars: c.dollars });
+    svg = frame({ ...info, unit: c.unit, ys, y, key: [...key, ...stopKey], marks: { over: marksOf(c, y) }, dollars: c.dollars });
   } else if (sided) {
     const scales = twoScales(...charts.map((c) => [c.lo, c.hi])), side = ["left", "right"], light = (c) => { const own = [two(c, 0)].flat()[0]; return c.names.length > 1 || edgeOf(own) || dim(own) ? GREY : own; };
     svg = twoSided({ ...info, sides: charts.map((c, i) => ({ ...scales[i], unit: c.unit, dollars: c.dollars, colour: light(c) })), marks: charts.map((c, i) => marksOf(c, scales[i].y)).join(""),
-      key: charts.flatMap((c, i) => c.names.map((n, j) => [...swatches(c, j), `${c.names.length > 1 ? c.labels[j] : c.name}, ${c.unit} (${side[i]})`, dashOf(c, j)])) });
+      key: charts.flatMap((c, i) => c.names.map((n, j) => [...swatches(c, j), `${c.names.length > 1 ? c.labels[j] : c.name}, ${c.unit} (${side[i]})`, dashOf(c, j)])).concat(stopKey) });
   } else {
     const key = new Map(charts.flatMap((c) => (c.names.length > 1 ? c.names.map((n, i) => [n, [...swatches(c, i), c.labels[i], dashOf(c, i)]]) : [])));
-    svg = pair({ ...info, key: [...key.values()], panels: charts.map((c, i) => { const r = room(i, c.lo, c.hi); return { ...r, name: c.name, unit: c.unit, dollars: c.dollars, colour: c.names.length > 1 ? null : two(c, 0), marks: marksOf(c, r.y) }; }) });
+    svg = pair({ ...info, key: [...key.values(), ...stopKey], panels: charts.map((c, i) => { const r = room(i, c.lo, c.hi); return { ...r, name: c.name, unit: c.unit, dollars: c.dollars, colour: c.names.length > 1 ? null : two(c, 0), marks: marksOf(c, r.y) }; }) });
   }
-  return { chart: { svg, alt: `${title}. ${sub}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}. ${sub}${sided ? `. One chart with two scales. Left: ${charts[0].name}. Right: ${charts[1].name}` : charts.length > 1 ? `. Two charts, one above the other: ${charts.map((c) => c.name).join("; ")}` : ""}`, plotted: fields.join(", "), ...(runsTo(b.answer, now) ? { figures_run_to: `${runsTo(b.answer, now)}: the rest of the day hasn't happened yet` } : {}), ...b.answer, ...(rows.length > 200 ? { rows: measures.filter((m) => fieldOf.has(m)).flatMap((m) => brief(rows.filter((x) => x.measure === m), fieldOf.get(m), b.answer.whole_period)) } : {}) } };
+  return { chart: { svg, alt: `${title}. ${sub}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}. ${sub}${sided ? `. One chart with two scales. Left: ${charts[0].name}. Right: ${charts[1].name}` : charts.length > 1 ? `. Two charts, one above the other: ${charts.map((c) => c.name).join("; ")}` : ""}`, plotted: fields.join(", "), ...(runsTo(b.answer, now) ? { figures_run_to: `${runsTo(b.answer, now)}: the rest of the day hasn't happened yet` } : {}), ...b.answer, ...(stops ? stops.answer : {}), ...(rows.length > 200 ? { rows: measures.filter((m) => fieldOf.has(m)).flatMap((m) => brief(rows.filter((x) => x.measure === m), fieldOf.get(m), b.answer.whole_period)) } : {}) } };
 }
 
 // ---- A scatter: a dot for each 5 minutes, hour or day, by two measures (up to a year of 5 minutes, which takes about 0.1 seconds) ----
