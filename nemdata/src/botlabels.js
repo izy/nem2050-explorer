@@ -43,7 +43,7 @@ export function plant(name) {
 }
 const SAID = { price: "Price", demand: "Demand", rooftop: "Rooftop solar", solar: "Solar farms", battery: "Batteries", net_imports: "Net imports", wind_and_solar: "Wind and solar farms", all_solar: "Solar farms and rooftop", coal_and_gas: "Coal and gas", wind_solar_and_rooftop: "Wind and all solar",
   underlying_demand: "Demand with rooftop added back", residual_demand: "Demand less wind and solar farms", generation: "All generation", price_above_300: "Price above $300", price_gap: "Price gap", price_gap_either_way: "Price gap, either way", emissions_intensity: "Emissions intensity", charging: "Charging and pumping", battery_charging: "Batteries charging", pumping: "Pumped hydro pumping" };
-export const words = (m) => SAID[m] || capital(String(m)).replace(/_/g, " ");
+export const words = (m) => SAID[m] || (/_available$/.test(m) ? `${words(m.replace(/_available$/, ""))} available (MAXAVAIL)` : "") || capital(String(m)).replace(/_/g, " ");
 
 // ---- Dates ----
 const hourOf = (h) => (h % 24 === 0 ? "midnight" : h === 12 ? "noon" : `${h % 12 || 12} ${h < 12 ? "am" : "pm"}`);
