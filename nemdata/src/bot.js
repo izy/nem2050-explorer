@@ -651,6 +651,8 @@ export function checkReply(reply, results, question, nem, longest = X_LIMIT, not
   return [...new Set([
     ...form(text, [...whole].length, longest, !results.length && reply.kind !== "not_in_data"),
     ...onlyOnce(text, numbers),
+    ...skippedFuel(text, numbers),
+    ...noneUsed(text, numbers),
     ...figures.flatMap((f) => (f.found.length ? scope(f, text, question) : f.problem ? [f.problem] : [])),
     ...dates.problems,
     ...unlisted(dates.left, figures.flatMap((f) => f.found), numbers, [...strings, ...refused].map(tidy).join("\n"), question, conditionsIn(results), notices),
@@ -661,6 +663,25 @@ export function checkReply(reply, results, question, nem, longest = X_LIMIT, not
 function onlyOnce(text, numbers) {
   const level = numbers.find((x) => x.path.at(-1) === "as_high_or_low_but_not_listed" && x.value > 0), more = numbers.find((x) => /^intervals_at_(highest|lowest)$/.test(x.path.at(-1)) && x.value > 1) || (level && { value: level.value + 1 });
   return more && /\b(?:(?:a|one|the) single|only one|just one|the only) (?:(?:5|five)[- ]minute )?(?:interval|period|time|reading)|\blasted (?:only|just) (?:that |the )?(?:one|a single|5|five)/i.test(text) ? [`That price was reached in ${more.value} five-minute intervals, not one: leave that out, or say how many.`] : [];
+}
+
+// Fuels put in order of size, with a bigger one left out: "coal led, then wind and rooftop solar" when solar farms made more than rooftop solar.
+const FUEL_WORDS = { coal: /\bcoal\b/i, gas: /\bgas\b/i, hydro: /\bhydro/i, wind: /\bwind\b/i, solar: /\bsolar (?:farm|plant)|(?:large|grid|utility)[- ]scale solar|(?<!rooftop )\bsolar\b/i, rooftop: /\brooftop\b/i, battery: /\bbatter/i };
+const FUEL_CALLED = { solar: "solar farms", rooftop: "rooftop solar", battery: "batteries" };
+function skippedFuel(text, numbers) {
+  if (!/\b(?:largest|biggest|main|led|leads|top|dominat\w+|followed by|then|next)\b/i.test(text) || /\b(?:smallest|least|lowest)\b/i.test(text)) return [];
+  const all = numbers.filter((x) => x.path.at(-1) in FUEL_WORDS && /^energy_mwh(?:_in_all)?$/.test(x.path.at(-2)) && !x.path.some((k) => ["first", "last"].includes(k))), of = all.map((x) => x.path.slice(0, -1).join("."));
+  if (all.length < 3 || new Set(of).size > 1) return [];   // one picture's totals, or it isn't known which are meant
+  const said = all.filter((x) => FUEL_WORDS[x.path.at(-1)].test(text)), name = (x) => FUEL_CALLED[x.path.at(-1)] || x.path.at(-1);
+  if (said.length < 2) return [];
+  const least = said.reduce((m, x) => (x.value < m.value ? x : m)), missed = all.filter((x) => !said.includes(x) && x.value > least.value).sort((m, n) => n.value - m.value);
+  return missed.length ? [`The reply leaves out ${missed.map(name).join(" and ")}, which made more than ${name(least)}: name the fuels from the biggest down with none skipped, or leave ${name(least)} out.`] : [];
+}
+
+// "Used no coal", said of a place that bought power from its neighbours: nobody knows what made that.
+function noneUsed(text, numbers) {
+  const said = /\b(?:us(?:e|es|ed|ing)|consum\w+|needs?|needed|ran on|runs on) (?:no|zero|hardly any) (coal|gas)\b|\b(coal|gas)[- ]free\b|\bno (coal|gas) (?:was |is )?(?:used|consumed)\b/i.exec(text);
+  return said && numbers.some((x) => x.path.at(-1) === "net_imports_mwh" && x.value > 0) ? [`Power came in from other states, and which fuels made it isn't known, so don't say no ${(said[1] || said[2] || said[3]).toLowerCase()} was used: say the state's own power stations made none, or leave it out.`] : [];
 }
 
 function form(text, long, longest, unused) {

@@ -314,6 +314,8 @@ class Pictures(unittest.TestCase):
         nem = self.out["byFuelNem"]["answer"]
         self.assertEqual((nem["energy_mwh"]["coal"], nem["of_which_mwh"]["black_coal"], nem["of_which_mwh"]["brown_coal"]), (360000, 216000, 144000))
         months = self.out["fuelMonthsNem"]["answer"]
+        made = {k: v for k, v in months["energy_mwh_in_all"].items() if k in ("coal", "gas", "hydro", "other", "battery", "wind", "solar", "rooftop") and v > 0}
+        self.assertEqual(months["biggest_first"].split(", "), [{"solar": "solar farms", "rooftop": "rooftop solar", "battery": "batteries"}.get(k, k) for k in sorted(made, key=made.get, reverse=True)])
         self.assertEqual(("charging" in months["energy_mwh_in_all"], months["energy_mwh_in_all"]["batteries_charging"], months["energy_mwh_in_all"]["pumped_hydro_pumping"]), (False, 11000000, 7000000))
         self.assertEqual(self.out["partsAsked"], [{"region": "nsw", "from": "2026-12-20", "to": "2026-12-20", "detail": "5min"}, {"region": "vic", "from": "2026-12-20", "to": "2026-12-20", "detail": "5min"}, {"region": "nsw,qld,sa,tas,vic", "from": "2026-12-20", "to": "2026-12-20", "detail": "5min"}])
 
