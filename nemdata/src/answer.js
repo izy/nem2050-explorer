@@ -51,8 +51,8 @@ export function sourced(figures, sources) {
 
 const statusOf = (r) => (r.why === "not_in_data" && r.text !== UNSURE_HELD ? "not_in_data" : r.ok ? "answered" : /^(?:failed|ran out|not_in_data)/.test(r.why || "") ? "unsure" : "declined");
 
-// The answer to a question, from the first writer that gives one. progress(line) hears of each step; signal: the caller has gone.
-export async function answer(env, q, { now = Date.now(), ctx = null, progress = () => {}, signal = null, id = newId(), call = (n, a) => runTool(env, n, a, now, ctx), fetcher } = {}) {
+// The answer to a question, from the first writer that gives one (writers: those to try, for a trial; else the setting's). progress(line) hears of each step; signal: the caller has gone.
+export async function answer(env, q, { now = Date.now(), ctx = null, progress = () => {}, signal = null, id = newId(), call = (n, a) => runTool(env, n, a, now, ctx), fetcher, writers = null } = {}) {
   const db = env.LOG, began = Date.now(), fallback = [], trace = [];
   let cost = 0, last = null, drafts = null;
   const ai = async (messages, tools, model) => {
@@ -64,8 +64,8 @@ export async function answer(env, q, { now = Date.now(), ctx = null, progress = 
     return out;
   };
   const before = { said: q.said || [], theirs: q.theirs || "", unseen: q.unseen === true, ...(q.asked ? { asked: q.asked } : {}) }, longest = q.longest || X_LIMIT, picture = q.chart !== false;
-  const out = (writer, r) => ({ id, status: statusOf(r), text: r.text || (statusOf(r) === "unsure" ? UNSURE : null), figures: r.ok ? sourced(r.figures, r.sources) : [], svg: r.chart ? r.chart.svg : null, alt: r.chart ? r.chart.alt : null, why: r.why, writer, reader: readerFor(writer), fallback, seconds: Math.round((Date.now() - began) / 100) / 10, usd: cost, trace: r.trace, drafts });
-  for (const writer of await writersFor(db)) {
+  const out = (writer, r) => ({ id, status: statusOf(r), text: r.text || (statusOf(r) === "unsure" ? UNSURE : null), figures: r.ok ? sourced(r.figures, r.sources) : [], svg: r.chart ? r.chart.svg : null, alt: r.chart ? r.chart.alt : null, why: r.why, writer, reader: readerFor(writer), fallback, seconds: Math.round((Date.now() - began) / 100) / 10, usd: cost, trace: r.trace, results: r.results, drafts });
+  for (const writer of writers || (await writersFor(db))) {
     progress({ type: "writer", writer });
     if (writer === DRAFTER) {
       const cfg = await setting(db, "draft_service"), day = dayOf(now), most = (cfg && cfg.a_day) ?? DRAFT.a_day;

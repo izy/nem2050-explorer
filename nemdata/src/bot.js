@@ -1171,6 +1171,25 @@ const json = (status, body, extra = {}) => new Response(JSON.stringify(body), { 
 const LONGEST_READ = 600000;
 export const TRY_LIMITS = { cap: 25, perAddress: Infinity, overall: Infinity };
 
+// One writer on its own, through what /v1/answer uses (answer.js), with its workings. A draft can take minutes, so spaces hold the line open.
+async function tryWriter(request, env, ctx, asked, now) {
+  const { DRAFTER, answer } = await import("./answer.js");
+  if (asked.writer !== DRAFTER && !BOT_MODELS[asked.writer]) return json(400, { error: "A writer on the list" });
+  const { readable, writable } = new TransformStream(), w = writable.getWriter(), enc = new TextEncoder(), put = (t) => w.write(enc.encode(t)).catch(() => {});
+  const beat = setInterval(() => put(" "), 15e3), steps = [], began = Date.now(), progress = (l) => steps.push({ ...l, at: Date.now() - began });
+  const work = answer(env, { question: asked.question, said: (Array.isArray(asked.said) ? asked.said : []).slice(0, 10).map((x) => clip(String(x), 400)), unseen: asked.unseen === true }, { now, ctx, progress, signal: request.signal, writers: [asked.writer] })
+    .then(async ({ svg, alt, ...r }) => ({ ...r, ok: r.status === "answered" || r.status === "not_in_data", steps, ms: Date.now() - began, ...(svg ? { chart: { alt, png: await pngText(svg) } } : {}) }), (e) => ({ error: clip(String((e && e.message) || e), 300) }))
+    .then((r) => put(JSON.stringify(r))).finally(() => { clearInterval(beat); return w.close().catch(() => {}); });
+  if (ctx && ctx.waitUntil) ctx.waitUntil(work);
+  return new Response(readable, { headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
+}
+async function pngText(svg) {
+  const png = await (await import("./botpng.js")).toPng(svg);
+  let s = "";
+  for (let i = 0; i < png.length; i += 8192) s += String.fromCharCode(...png.subarray(i, i + 8192));
+  return btoa(s);
+}
+
 export async function serveBotTry(request, env, ctx, now = Date.now()) {
   if (!isDev(env) || !request.headers.get("X-Nemdata-Test")) return new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   if (request.method !== "POST") return json(405, { error: "POST only" }, { Allow: "POST" });
@@ -1188,6 +1207,7 @@ export async function serveBotTry(request, env, ctx, now = Date.now()) {
   if (!asked || (!marking && !reads && typeof asked.question !== "string") || !BOT_MODELS[model] || !BOT_MODELS[reader]) return json(400, { error: "A question, and a model on the list" });
   if (!env.AI) return json(503, { error: "No AI here" });
   const started = Date.now();
+  if (!marking && !reads && typeof asked.writer === "string") return tryWriter(request, env, ctx, asked, now);
   const ai = async (messages, tools, using) => {
     const purse = budget("bot-trial", { ...TRY_LIMITS, prices: BOT_MODELS, model: using });
     const ok = await purse.allow(env, now);
@@ -1211,7 +1231,7 @@ export async function serveBotTry(request, env, ctx, now = Date.now()) {
     }
     const before = { said: (Array.isArray(asked.said) ? asked.said : []).slice(0, 10).map((x) => clip(String(x), 400)), unseen: asked.unseen === true };
     const r = await answerQuestion(asked.question, { ai, now, model, reader, before, call: (name, args) => runTool(env, name, args, now, ctx) });
-    if (r.chart) { const png = await (await import("./botpng.js")).toPng(r.chart.svg); let s = ""; for (let i = 0; i < png.length; i += 8192) s += String.fromCharCode(...png.subarray(i, i + 8192)); r.chart = { alt: r.chart.alt, png: btoa(s) }; }
+    if (r.chart) r.chart = { alt: r.chart.alt, png: await pngText(r.chart.svg) };
     return json(200, { model, reader, ...r, usd: r.usage.reduce((a, u) => a + usd(u), 0), ms: Date.now() - started });
   } catch (e) {
     return json(e && e.message === "budget" ? 429 : 502, { model, error: e && e.message === "budget" ? "The trial's budget is used" : `The model failed: ${clip(String((e && e.message) || e), 300)}`, ms: Date.now() - started });
