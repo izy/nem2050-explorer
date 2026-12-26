@@ -25,8 +25,8 @@ export const CHART_TOOL = { type: "function", function: { name: "draw_chart",
     what: { type: "string", enum: ["generation", "price", "demand", "price_and_demand", "bid_stack"], description: "bid_stack: what was on offer at one moment, by price and fuel, in one state: give the day in from, and at." },
     regions: { type: "array", items: { type: "string", enum: Object.keys(REGIONS) }, description: "One for generation; one to five for the others. nem is all five added up (not for price)." },
     imports: { type: "boolean", description: "For one state's generation: true when the post asks where its power came from, or for its consumption or supply by source. Adds what it bought from other states on top, and what it sent them below zero." },
-    period: { type: "string", enum: ["trading_day", "today", "last_24_hours", "dates"], description: "trading_day: the market day so far, from 4 am. today: from midnight. dates: use from and to." },
-    from: { type: "string", description: "First day, YYYY-MM-DD, when period is dates." },
+    period: { type: "string", enum: ["trading_day", "today", "last_24_hours", "dates"], description: "trading_day: the market day so far, from 4 am, or an earlier one, 4 am to 4 am, with its date in from. today: from midnight. dates: use from and to." },
+    from: { type: "string", description: "First day, YYYY-MM-DD, when period is dates; or an earlier trading_day's date." },
     to: { type: "string", description: "Last day, YYYY-MM-DD, when period is dates." },
     at: { type: "string", description: "Only for bid_stack: the time, HH:MM (NEM time). Defaults to 18:00." } } } } };
 
@@ -252,7 +252,10 @@ export async function drawChart(args, call, now) {
     start = ms(args.from); end = Math.min(ms(args.to || args.from) + DAY, today + DAY);
     if (!(end > start) || start < ms("2009-07-01")) return { error: "The dates run from 1 July 2009 (generation and demand by day from November 2010) to today, first to last." };
   } else if (period === "last_24_hours") { end = Math.floor(nem / 3e5) * 3e5; start = end - DAY; }
-  else if (period === "trading_day") { trading = true; start = today + 4 * 3600e3; if (nem < start + 6 * 60e3) start -= DAY; end = start + DAY; }
+  else if (period === "trading_day") {   // the one so far, or an earlier one by its date
+    const old = /^\d{4}-\d{2}-\d{2}$/.test(args.from || "") && ms(args.from) >= ms("2009-07-01") && ms(args.from) + 4 * 3600e3 < nem ? ms(args.from) : null;
+    trading = true; start = (old ?? today) + 4 * 3600e3; if (old === null && nem < start + 6 * 60e3) start -= DAY; end = start + DAY;
+  }
   else { start = today; end = today + DAY; }
   const place = regions.length === 1 ? REGIONS[regions[0]].replace("the NEM", "The NEM") : regions.length === 5 && !regions.includes("nem") ? "All five regions" : regions.map((r) => r.toUpperCase().replace("TAS", "Tas").replace("VIC", "Vic").replace("QLD", "Qld")).join(", ");
   const net = what === "generation" && args.imports === true && regions[0] !== "nem";
