@@ -238,6 +238,11 @@ async function adapted(name, args, call) {
     const sum = (list) => Math.round(10 * list.reduce((s, v) => s + (v || 0), 0)) / 10, states = a.pages === 1 && Array.isArray(a.units) ? [...new Set(a.units.map((u) => u.region))].sort() : [];
     return { structuredContent: { ...body, answer: { ...a, ...(PLANTS[a.kind] || a.kind === "battery" ? { fuel: a.kind } : {}), by_year: Object.entries(a.mw_added_by_year).map(([year, k]) => ({ year, capacity_added_mw: sum(Object.values(k)) })), ...(states.length > 1 ? { by_state: states.map((region) => { const l = a.units.filter((u) => u.region === region); return { region, capacity_added_mw: sum(l.map((u) => u.added_mw)), units: l.length }; }) } : {}) } } };
   }
+  // Demand and renewables with rooftop solar in them, which most published shares use, so that a model needn't add them up.
+  if (name === "day_on_the_grid" && a && Array.isArray(a.intervals)) {
+    const r1 = (v) => Math.round(v * 10) / 10, all = (x, keys) => keys.every((k) => typeof x[k] === "number"), withRoof = a.intervals.map((x) => ({ ...x, ...(all(x, ["demand", "rooftop"]) ? { demand_and_rooftop: r1(x.demand + x.rooftop) } : {}), ...(all(x, ["hydro", "wind", "solar", "rooftop"]) ? { renewables_and_rooftop: r1(x.hydro + x.wind + x.solar + x.rooftop) } : {}) }));
+    return { structuredContent: { ...body, answer: { ...a, intervals: withRoof }, definitions: { ...(body.definitions || {}), demand_and_rooftop: "demand plus what rooftop solar supplied: total use, which most published renewable shares are a share of", renewables_and_rooftop: "hydro, wind, solar farms and rooftop solar added up" } } };
+  }
   if (name !== "who_set_the_price" || !a || !a.unit_info || !Array.isArray(a.rows) || !a.rows.some((x) => x.units)) return r;
   const { unit_info: info, ...rest } = a, top = (counts, of, named) => Object.entries(counts || {}).sort((x, y) => y[1] - x[1]).slice(0, MOST_OFTEN).map(([k, n]) => ({ ...named(k), intervals: n, share_of_time_pct: Math.round((1000 * n) / of) / 10 }));
   const rows = a.rows.map(({ units, companies, share_by_hour_pct: hours, ...x }) => ({ ...x, ...(a.rows.length < 7 && hours ? { share_by_hour_pct: hours } : {}),
@@ -649,7 +654,7 @@ const significant = (v) => String(Math.abs(v)).replace(".", "").replace(/^0+|0+$
 export function checkReply(reply, results, question, nem, longest = X_LIMIT, notes = [], refusals = []) {
   const whole = tidy(reply && reply.text);
   if (!whole) return ["The text is empty."];
-  const { numbers, strings } = gather(results), text = withoutCodes(whole, strings), refused = refusals.map((x) => x.said), notices = noticesIn(results), figures = listed(reply, numbers, notices);
+  const { numbers, strings } = gather(results), text = withoutCodes(whole, strings), refused = refusals.map((x) => x.said), notices = noticesIn(results), figures = listed(reply, numbers, notices, question);
   const dates = takeDates(withoutNames(text, strings), knownDates([...strings, ...notes, ...refused], question, nem, { text, results, numbers }));
   return [...new Set([
     ...form(text, [...whole].length, longest, !results.length && reply.kind !== "not_in_data"),
@@ -687,7 +692,7 @@ function rightOtherWay(text, question, results) {
   if (!/\bdemand\b/i.test(question)) return [];
   const near = closeCalls(text, question);
   if (near.length || !WRONG.test(text)) return near;
-  const claimed = [...question.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(MW|GW)\b/gi)].map((m) => ({ said: m[0], mw: Number(m[1].replace(/,/g, "")) * (/gw/i.test(m[2]) ? 1000 : 1) })).filter((x) => x.mw >= 100), pairs = [];
+  const claimed = [...question.matchAll(/\bdemand\b[^\d,.;]{0,25}?(\d[\d,]*(?:\.\d+)?)\s*(MW|GW)\b/gi), ...question.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(MW|GW) (?:of )?(?:state |total |grid )?demand\b/gi)].map((m) => ({ said: `${m[1]} ${m[2]}`, mw: Number(m[1].replace(/,/g, "")) * (/gw/i.test(m[2]) ? 1000 : 1) })).filter((x) => x.mw >= 100), pairs = [];
   const add = (d, r) => { if (typeof d === "number" && typeof r === "number" && r > 0) pairs.push({ grid: d, all: d + r }); };
   const walk = (v) => {
     if (Array.isArray(v)) return v.forEach(walk);
@@ -741,7 +746,8 @@ function form(text, long, longest, unused) {
 }
 
 // Each figure the reply lists, with where it is in the tools' answers (found), or what's wrong with it (problem).
-function listed(reply, numbers, notices = "") {
+function listed(reply, numbers, notices = "", question = "") {
+  const theirs = new Set([...question.matchAll(/\d[\d,]*(?:\.\d+)?/g)].map((m) => Number(m[0].replace(/,/g, ""))));   // the post's own figures, which a reply may quote
   return (Array.isArray(reply.figures) ? reply.figures : []).map((f) => {
     const shown = String((f && f.shown) || ""), value = Number(f && f.value), words = String((f && f.field) || "").toLowerCase().split(/[^a-z0-9_]+/).filter(Boolean);
     if (!/\d/.test(shown)) return { shown, found: [] };            // "none", "nil"
@@ -752,6 +758,7 @@ function listed(reply, numbers, notices = "") {
     // A fall or a flow the other way, given without its minus sign: which way it went is for the second reading.
     if (!same.length && value > 0) same = numbers.filter((x) => x.value < 0 && Math.abs(x.value + value) <= Math.max(1e-9 * value, 0.051));
     // The field has to be the one named, unless the number is long enough to be known by itself.
+    if (!same.length && theirs.has(value)) return { shown, found: [] };
     const there = same.filter((x) => under(x) || (sum(x) && x.path[x.path.length - 1] === "result"));
     const found = there.length ? there : significant(value) >= 3 ? same : [];
     return { shown, found, problem: found.length || /\b(am|pm)\b|:\d\d|\b\d{4}\b/i.test(shown) || inNotice((/\d[\d,]*(?:\.\d+)?/.exec(shown) || [""])[0], shown.replace(/^\D*[\d,.]+/, ""), notices) ? null
