@@ -136,7 +136,7 @@ export function systemPrompt(tools = botTools(), all = false) {
     "For what's happening right now in a state (price, demand, each fuel, rooftop solar, emissions intensity), use right_now, interconnectors' flows and limits too; for a line over a day, power_flows (say its newest_in_words). For a station between two times on a day, or against another day, interval_stats takes times (output Callide C, from 2021-05-25 14:00, to 2021-05-26 00:00). For what a station or a battery really made, sent out or took in, use interval_stats' output, sold and charged, which are measured; unit_history follows AEMO's targets. Prices adjusted for inflation are in the dollars the answer names: say which quarter. From the other tools, ask for the least that answers the question: detail daily or monthly, one region, few days. Use 5-minute detail only for a short stretch of one day.",
     "Rounding is fine, but never add up, average or do other arithmetic yourself: if the answer needs a total, a difference, a change in per cent or a share the tools don't give, use calculate, on their numbers.",
     "Renewables here are wind, solar farms, rooftop solar and hydro. If one of them isn't in the figures yet, say which.",
-    "Say what happened, never why. Give no view on any person, party, company, policy or technology; if the post only wants one, its kind is opinion. A claim about the market's figures can be checked: say whether they bear it out, without judging whoever made it. If the post answers someone else's claim, make plain which of the two you mean.",
+    "Say what happened, never why. Give no view on any person, party, company, policy or technology; if the post only wants one, its kind is opinion. A claim about the market's figures can be checked: say whether they bear it out, without judging whoever made it. Before calling a figure for demand, or a share of it, wrong, try demand with rooftop solar added too (interval_stats' underlying_demand, which most published shares use), and say which fits. Within about 3% is a match, and so is \"around\" a figure near it. Say what holds up first, then what doesn't; leave out records nobody asked about. If the post answers someone else's claim, make plain which of the two you mean.",
     "Never tell anyone what to buy, sign, switch to, charge, trade, bid or switch off, or what prices will do. If a figure would help them decide, the kind is answer: say it isn't advice in a few words, and give the figure. AEMO's own forecasts may be given as AEMO's.",
     "If the question has a wrong date or fact in it, say so and answer with the right one.",
     "Many who ask work in the market: \"pumping\" or \"cranking\" of a plant or of rooftop solar means generating (answer that; don't correct the word); rn is right now; DI is a dispatch interval (5 minutes), px or RRP the price, EI emissions intensity, CF capacity factor, DWA what a fuel was paid (weighted_by), TWA the plain average, CPT the cumulative price threshold (cum price: sum_of_prices over 7 days), caps the $300 ones (price_above_300; no payout is a donut), TB2 a day's 2 dearest hours less its 2 cheapest (daily_hours 2), LOR a lack of reserve, VWAP the volume-weighted price. The market day or trading day runs 4 am to 4 am: use trading_day_prices, or start and end times, and say so. Otherwise days, today too, run from midnight.",
@@ -237,6 +237,11 @@ async function adapted(name, args, call) {
   if (name === "whats_been_built" && a && a.mw_added_by_year) {
     const sum = (list) => Math.round(10 * list.reduce((s, v) => s + (v || 0), 0)) / 10, states = a.pages === 1 && Array.isArray(a.units) ? [...new Set(a.units.map((u) => u.region))].sort() : [];
     return { structuredContent: { ...body, answer: { ...a, ...(PLANTS[a.kind] || a.kind === "battery" ? { fuel: a.kind } : {}), by_year: Object.entries(a.mw_added_by_year).map(([year, k]) => ({ year, capacity_added_mw: sum(Object.values(k)) })), ...(states.length > 1 ? { by_state: states.map((region) => { const l = a.units.filter((u) => u.region === region); return { region, capacity_added_mw: sum(l.map((u) => u.added_mw)), units: l.length }; }) } : {}) } } };
+  }
+  // Demand and renewables with rooftop solar in them, which most published shares use, so that a model needn't add them up.
+  if (name === "day_on_the_grid" && a && Array.isArray(a.intervals)) {
+    const r1 = (v) => Math.round(v * 10) / 10, all = (x, keys) => keys.every((k) => typeof x[k] === "number"), withRoof = a.intervals.map((x) => ({ ...x, ...(all(x, ["demand", "rooftop"]) ? { demand_and_rooftop: r1(x.demand + x.rooftop) } : {}), ...(all(x, ["hydro", "wind", "solar", "rooftop"]) ? { renewables_and_rooftop: r1(x.hydro + x.wind + x.solar + x.rooftop) } : {}) }));
+    return { structuredContent: { ...body, answer: { ...a, intervals: withRoof }, definitions: { ...(body.definitions || {}), demand_and_rooftop: "demand plus what rooftop solar supplied: total use, which most published renewable shares are a share of", renewables_and_rooftop: "hydro, wind, solar farms and rooftop solar added up" } } };
   }
   if (name !== "who_set_the_price" || !a || !a.unit_info || !Array.isArray(a.rows) || !a.rows.some((x) => x.units)) return r;
   const { unit_info: info, ...rest } = a, top = (counts, of, named) => Object.entries(counts || {}).sort((x, y) => y[1] - x[1]).slice(0, MOST_OFTEN).map(([k, n]) => ({ ...named(k), intervals: n, share_of_time_pct: Math.round((1000 * n) / of) / 10 }));
@@ -649,12 +654,14 @@ const significant = (v) => String(Math.abs(v)).replace(".", "").replace(/^0+|0+$
 export function checkReply(reply, results, question, nem, longest = X_LIMIT, notes = [], refusals = []) {
   const whole = tidy(reply && reply.text);
   if (!whole) return ["The text is empty."];
-  const { numbers, strings } = gather(results), text = withoutCodes(whole, strings), refused = refusals.map((x) => x.said), notices = noticesIn(results), figures = listed(reply, numbers, notices);
+  const { numbers, strings } = gather(results), text = withoutCodes(whole, strings), refused = refusals.map((x) => x.said), notices = noticesIn(results), figures = listed(reply, numbers, notices, question);
   const dates = takeDates(withoutNames(text, strings), knownDates([...strings, ...notes, ...refused], question, nem, { text, results, numbers }));
   return [...new Set([
     ...form(text, [...whole].length, longest, !results.length && reply.kind !== "not_in_data"),
     ...onlyOnce(text, numbers),
     ...stopsNotUnits(text, numbers),
+    ...rightOtherWay(text, question, results),
+    ...otherRecord(text, question),
     ...skippedFuel(text, numbers),
     ...noneUsed(text, numbers),
     ...figures.flatMap((f) => (f.found.length ? scope(f, text, question) : f.problem ? [f.problem] : [])),
@@ -667,6 +674,47 @@ export function checkReply(reply, results, question, nem, longest = X_LIMIT, not
 function onlyOnce(text, numbers) {
   const level = numbers.find((x) => x.path.at(-1) === "as_high_or_low_but_not_listed" && x.value > 0), more = numbers.find((x) => /^intervals_at_(highest|lowest)$/.test(x.path.at(-1)) && x.value > 1) || (level && { value: level.value + 1 });
   return more && /\b(?:(?:a|one|the) single|only one|just one|the only) (?:(?:5|five)[- ]minute )?(?:interval|period|time|reading)|\blasted (?:only|just) (?:that |the )?(?:one|a single|5|five)/i.test(text) ? [`That price was reached in ${more.value} five-minute intervals, not one: leave that out, or say how many.`] : [];
+}
+
+// A record for a share (renewables as a percentage of demand) denied by a record in MW, which says nothing about it.
+function otherRecord(text, question) {
+  const shareRecord = /\brecord\b/i.test(question) && /\b(?:renewables?|share|wind and solar)\b/i.test(question) && /\d\s*(?:%|per ?cent|pct)/i.test(question);
+  return shareRecord && /\b(?:not|isn['\u2019]?t|wasn['\u2019]?t|never) (?:actually )?(?:a|the|any)?\s*(?:new |all-time )?record\b|\bno (?:new )?record\b|\bshows? no (?:[^.]|\.\d){0,40}\brecord\b/i.test(text) && !/\b(?:confirm|verify|check|test|tell)\b/i.test(text) ? ["The post's record is for a share of demand, and the data has no record of that for a single moment: how much wind has made in MW doesn't show it wrong. Say you can't confirm whether it's a record, or leave the record out."] : [];
+}
+// "904 MW, not 925 MW": figures that far apart come from when and how each was read, or how rooftop solar is estimated.
+const CLOSE = 0.03;
+function closeCalls(text, question) {
+  const num = (x) => Number(String(x).replace(/,/g, "")), asked = new Set([...question.matchAll(/\d[\d,]*(?:\.\d+)?/g)].map((m) => num(m[0]))), near = (ours, theirs) => asked.has(theirs) && theirs >= 20 && ours !== theirs && Math.abs(ours - theirs) <= CLOSE * theirs;
+  const say = (ours, unit, theirs) => `${ours} ${unit} and the post's ${theirs} are within 3% of each other: that's a match, not an error. Say it's about right, and give yours if there's room.`;
+  // "904 MW, not 925", and "demand of 1,503 MW doesn't fit" with 1,536 MW given beside it.
+  const against = [...text.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(MW|%)[^.;\d]{0,40}\bnot (?:the post's |about |around )?(\d[\d,]*(?:\.\d+)?)/g)].filter((m) => near(num(m[1]), num(m[3]))).map((m) => say(m[1], m[2], m[3]));
+  const refused = [...text.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(MW|%)[^.;\d]{0,30}\b(?:(?:doesn|don|isn|wasn|didn)['\u2019]?t\b|(?:is|was|looks?) (?:wrong|off|too (?:high|low)|incorrect))/g)].flatMap((m) => [...text.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(MW|%)/g)].filter((o) => o[2] === m[2] && near(num(o[1]), num(m[1]))).slice(0, 1).map((o) => say(o[1], o[2], m[1])));
+  // "1,519 MW with rooftop solar, or 1,186 MW scheduled, not 1,503 MW": any figure in the reply can be the one it's near.
+  const denied = [...text.matchAll(/\bnot (?:the post's |about |around )?(\d[\d,]*(?:\.\d+)?)\s*(MW|%)/g)].flatMap((m) => [...text.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(MW|%)/g)].filter((o) => o[2] === m[2] && near(num(o[1]), num(m[1]))).slice(0, 1).map((o) => say(o[1], o[2], m[1])));
+  return [...new Set([...against, ...refused, ...denied])];
+}
+// Someone's figure for demand called wrong when it's demand with rooftop solar added, at a time the answers have both for: two usual ways to count
+// it, not an error. AEMO's demand leaves rooftop solar out; most published shares of demand have it in.
+const WRONG = /\b(?:errors?|wrong|incorrect|inaccurate|overstate[sd]?|understate[sd]?|mistaken)\b|\bnot (?:the post's|the figure|right|correct|accurate|\d)|\b(?:doesn|don|isn|wasn|aren|weren)['\u2019]?t (?:match|right|correct|accurate)|\bbut (?:scheduled |grid )?demand\b/i;
+function rightOtherWay(text, question, results) {
+  if (!/\bdemand\b/i.test(question)) return [];
+  const near = closeCalls(text, question);
+  if (near.length || !WRONG.test(text)) return near;
+  const claimed = [...question.matchAll(/\bdemand\b[^\d,.;]{0,25}?(\d[\d,]*(?:\.\d+)?)\s*(MW|GW)\b/gi), ...question.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(MW|GW) (?:of )?(?:state |total |grid )?demand\b/gi)].map((m) => ({ said: `${m[1]} ${m[2]}`, mw: Number(m[1].replace(/,/g, "")) * (/gw/i.test(m[2]) ? 1000 : 1) })).filter((x) => x.mw >= 100), pairs = [];
+  const add = (d, r) => { if (typeof d === "number" && typeof r === "number" && r > 0) pairs.push({ grid: d, all: d + r }); };
+  const walk = (v) => {
+    if (Array.isArray(v)) return v.forEach(walk);
+    if (!v || typeof v !== "object") return;
+    const pick = (names) => names.map((k) => (v[k] && typeof v[k] === "object" ? null : v[k])).find((x) => typeof x === "number"), columns = Object.entries(v).find(([k, c]) => /columns$/.test(k) && Array.isArray(c) && c.includes("demand") && c.includes("rooftop"));
+    add(pick(["demand", "demand_mw"]), pick(["rooftop", "rooftop_mw", "rooftop_solar_mw"]));
+    if (columns) for (const rows of Object.values(v)) if (Array.isArray(rows)) for (const row of rows) if (Array.isArray(row) && row.length === columns[1].length) add(row[columns[1].indexOf("demand")], row[columns[1].indexOf("rooftop")]);
+    Object.values(v).forEach(walk);
+  };
+  walk(results);
+  // A reply that has the figure with rooftop solar in it says which way fits, whatever else it finds wrong.
+  const given = [...text.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*MW\b/g)].map((m) => Number(m[1].replace(/,/g, "")));
+  for (const c of claimed) { const fit = pairs.find((x) => Math.abs(x.all - c.mw) <= 0.03 * x.all && Math.abs(x.grid - c.mw) > 0.03 * x.grid); if (fit && !(/rooftop/i.test(text) && given.some((g) => Math.abs(g - fit.all) <= 0.01 * fit.all))) return [`The post's ${c.said} of demand matches the data once rooftop solar is added (${Math.round(fit.all).toLocaleString("en-AU")} MW; ${Math.round(fit.grid).toLocaleString("en-AU")} MW is demand without it), so it isn't an error, and nor is a share worked out from it. Say its demand holds up, counting rooftop solar.`]; }
+  return [];
 }
 
 // "33 coal units stopped", when 33 is how many times one did.
@@ -701,12 +749,14 @@ function form(text, long, longest, unused) {
     /https?:|www\.|\b[\w-]+\.(com|au|org|net)\b/i.test(text) && "The text has a link.",
     /[@#]\w/.test(text) && "The text has a tag or a hashtag.",
     unused && "No tool was used.",
+    /\?\s+(?:No|Yes|Wait|Hmm|Actually)\b\s*[:,.]|(?:^|[.!?]\s+)(?:Wait|Hmm|Let me)\b/.test(text) && "The text has your own working in it: give only the answer.",
     /\d\.\d{4,}/.test(text) && "Round the figures: a decimal place or two at most.",
   ].filter(Boolean);
 }
 
 // Each figure the reply lists, with where it is in the tools' answers (found), or what's wrong with it (problem).
-function listed(reply, numbers, notices = "") {
+function listed(reply, numbers, notices = "", question = "") {
+  const theirs = new Set([...question.matchAll(/\d[\d,]*(?:\.\d+)?/g)].map((m) => Number(m[0].replace(/,/g, ""))));   // the post's own figures, which a reply may quote
   return (Array.isArray(reply.figures) ? reply.figures : []).map((f) => {
     const shown = String((f && f.shown) || ""), value = Number(f && f.value), words = String((f && f.field) || "").toLowerCase().split(/[^a-z0-9_]+/).filter(Boolean);
     if (!/\d/.test(shown)) return { shown, found: [] };            // "none", "nil"
@@ -717,6 +767,7 @@ function listed(reply, numbers, notices = "") {
     // A fall or a flow the other way, given without its minus sign: which way it went is for the second reading.
     if (!same.length && value > 0) same = numbers.filter((x) => x.value < 0 && Math.abs(x.value + value) <= Math.max(1e-9 * value, 0.051));
     // The field has to be the one named, unless the number is long enough to be known by itself.
+    if (!same.length && theirs.has(value)) return { shown, found: [] };
     const there = same.filter((x) => under(x) || (sum(x) && x.path[x.path.length - 1] === "result"));
     const found = there.length ? there : significant(value) >= 3 ? same : [];
     return { shown, found, problem: found.length || /\b(am|pm)\b|:\d\d|\b\d{4}\b/i.test(shown) || inNotice((/\d[\d,]*(?:\.\d+)?/.exec(shown) || [""])[0], shown.replace(/^\D*[\d,.]+/, ""), notices) ? null
