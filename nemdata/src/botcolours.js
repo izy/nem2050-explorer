@@ -7,7 +7,8 @@ export const BACK = "#0f1113";      // every picture's background
 export const LOAD = "#06C2C2";      // demand
 // The bands of a stack of generation, from the bottom up: name, words, colour. Gas and biomass share an orange, so biomass is striped.
 export const BANDS = [["brown_coal", "Brown coal", "#8B4513"], ["black_coal", "Black coal", "#666666"], ["gas", "Gas", "#FFA500"], ["biomass", "Biomass", "#FFA500"], ["diesel", "Diesel and kerosene", "#FF6600"], ["hydro", "Hydro", "#4682B4"],
-  ["pumped_hydro", "Pumped hydro", "#473593"], ["other", "Other", "#8a8f93"], ["battery", "Batteries", "#00FFFF"], ["wind", "Wind", "#008000"], ["solar", "Solar farms", "#FFFF00"], ["rooftop", "Rooftop solar", "#FFF799"]];
+  ["pumped_hydro", "Pumped hydro", "#473593"], ["other", "Other", "#8a8f93"], ["battery", "Batteries", "#00FFFF"], ["wind", "Wind", "#008000"], ["solar", "Solar farms", "#FFFF00"], ["rooftop", "Rooftop solar", "#FFF799"],
+  ["rooftop_forecast", "Rooftop solar, AEMO's forecast", "#FFF799"]];   // striped too: for the last part of today, before AEMO has an estimate
 // And below zero, from the top down.
 export const USED = [["battery_charging", "Batteries charging", "#009999"], ["pumping", "Pumped hydro pumping", "#66C2C2"], ["loads", "Other loads", LOAD]];   // other loads: only in a stack of bids
 const COLOUR = Object.fromEntries([...BANDS, ...USED].map(([k, , c]) => [k, c]));
@@ -40,7 +41,7 @@ export const apart = (a, b) => { const [p, q] = [a, b].map(parts); return Math.h
 
 // Two things of one colour in a picture are told apart by stripes, then dots (dashes, then dots, for lines).
 export const textured = (hex, style = 0) => (style ? `url(#p${style}${hex.slice(1).toLowerCase()})` : hex);
-export const fillOf = (band) => textured(COLOUR[band], band === "biomass" ? 1 : 0);
+export const fillOf = (band) => textured(COLOUR[band], ["biomass", "rooftop_forecast"].includes(band) ? 1 : 0);
 // A line that is one colour above zero and another below it: y is where zero is.
 export const twoTone = (up, down, y) => `url(#z${up.slice(1)}${down.slice(1)}y${Math.round(y)})`;
 export function patternsIn(svg) {

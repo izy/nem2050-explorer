@@ -25,14 +25,22 @@ export default function add({ inside, read, REGIONS, regionList, newestDay, nemT
     // A day's readings: AEMO's records, or as first published.
     const dayOf = async (r, d) => (d < today ? await read(env, `units/output/${r}/${d}.json`, seen) : null) || read(env, `live/units/${r}/${d}.json`, seen);
     const unitsIn = (doc) => Object.entries(doc.about || {}).flatMap(([code, u]) => (partOf(code, u) && doc.units[code] ? [[partOf(code, u), doc.units[code]]] : []));
+    // AEMO's forecast of rooftop solar for a day's 5-minute intervals, for the last part of today, which its estimate comes too late for. Half
+    // hours already begun keep the last forecast made for them (src/forecast.js). Null where there is none.
+    const forecastOf = async (r, date) => {
+      const f = date >= addDays(today, -1) && await read(env, `live/forecast/${r}.json`, seen).catch(() => null), roof = f && f.rooftop_solar;
+      if (!roof) return {};
+      const first = (Date.parse(`${date}T00:30:00Z`) - Date.parse(`${roof.first_interval_end}:00Z`)) / 18e5, mw = Array.from({ length: PER_DAY }, (_, i) => roof.mw[first + Math.floor(i / 6)] ?? null);
+      return mw.some((v) => v !== null) ? { rooftop_forecast: mw } : {};
+    };
     if (detail === "5min") {
       const to = args.to || args.from, days = [];
       for (let d = args.from; d <= to && d <= today && days.length < 4; d = addDays(d, 1)) days.push(d);
       const rows = await Promise.all(days.flatMap((date) => regs.map(async (r) => {
-        const doc = await dayOf(r, date), out = Object.fromEntries(PARTS.map((k) => [k, new Array(PER_DAY).fill(0)]));
+        const [doc, forecast] = await Promise.all([dayOf(r, date), forecastOf(r, date)]), out = Object.fromEntries(PARTS.map((k) => [k, new Array(PER_DAY).fill(0)]));
         if (!doc) return null;
         for (const [k, mw] of unitsIn(doc)) for (let i = 0; i < PER_DAY; i++) out[k][i] += Math.max(0, mw[i] || 0);
-        return { region: REGIONS[r], date, ...out };
+        return { region: REGIONS[r], date, ...out, ...forecast };
       })));
       return { answer: { rows: rows.filter(Boolean), split: PARTS } };
     }

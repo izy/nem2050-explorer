@@ -259,7 +259,7 @@ out.far = [lim(-406.4, -200, -416.8), lim(-416.5, -200, -416.8), lim(-200, -200,
     cents: [tell("Queensland averaged $104.72/MWh, about 10.5c/kWh.", paid, [{ answer: { rows: [{ region: "Queensland", average_price: 104.72 }] } }]), tell("Queensland averaged $104.72/MWh, about 10.5 cents a kWh.", paid, dear.map(() => ({ answer: { rows: [{ region: "Queensland", average_price: 104.72 }] } }))), tell("Queensland averaged $104.72/MWh, about 105c/kWh.", paid, dear), tell("Queensland averaged $104.72/kWh.", paid, dear)],
     notice: [tell("A solar farm was off its targets (81 MW).", [["81 MW", 81, "text"]], note), tell("A solar farm was off its targets (81 MW).", [], note), tell("A solar farm was off its targets (82 MW).", [["82 MW", 82, "text"]], note), tell("A solar farm was off its targets (905 MW).", [["905 MW", 905, "text"]], note)],
     clocks: [tell("New South Wales was $96.99/MWh at 2:30 am NEM time: Sydney's clocks went from 2 am to 3 am.", cold, jump), tell("New South Wales was $96.99/MWh at 3 am.", cold, jump)] };
-  out.placed = ["The table is drawn above.", "The chart above shows it.", "It went above $300, as the table below shows.", "Prices were above and demand below average.", "The table is attached."].map(b.placed);
+  out.placed = ["The table is drawn above.", "The chart above shows it.", "It went above $300, as the table below shows.", "Prices were above and demand below average.", "The table is attached.", "Coal 53.7%. Pie chart attached."].map(b.placed);
   { // A picture asked for and not drawn: told once, and only once.
     const go = async (post, steps) => { let n = 0; const told = []; const r = await b.answerQuestion(post, { now, tools, model: "anthropic/claude-haiku-5.5", ai: async (m, offered) => { if (offered[0].function.name === "verdict") return yes; told.push(m.at(-1).content); return steps[Math.min(n++, steps.length - 1)]; }, call: async () => ({ structuredContent: { answer: DATA[0].answer } }) }); return [r.ok, told.filter((x) => /none was drawn/.test(x)).length]; };
     out.undrawn = [await go("table of qld prices yesterday?", [get, right]), await go("qld price yesterday?", [get, right]), await go("chart of qld prices?", [say("draw_chart", { what: "price", regions: ["nem"] }), get, right]), await go("any new coal on the table in qld yesterday?", [get, right])]; }
@@ -407,7 +407,7 @@ class Bot(unittest.TestCase):
 
     def test_a_picture_asked_for_is_drawn_and_attached(self):
         self.assertEqual(self.out["undrawn"], [[True, 1], [True, 0], [True, 0], [True, 0]])
-        self.assertEqual(self.out["placed"], ["The table is attached.", "The attached chart shows it.", "It went above $300, as the attached table shows.", "Prices were above and demand below average.", "The table is attached."])
+        self.assertEqual(self.out["placed"], ["The table is attached.", "The attached chart shows it.", "It went above $300, as the attached table shows.", "Prices were above and demand below average.", "The table is attached.", "Coal 53.7%. Chart attached."])
 
     def test_each_price_has_its_time(self):
         day, said, many = self.out["timed"]
