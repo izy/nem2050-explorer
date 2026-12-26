@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from datetime import date, datetime, timezone
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -531,6 +532,37 @@ class FuelOverride(unittest.TestCase):
 
 
 class RooftopNote(unittest.TestCase):
+    def test_clearing_a_rehearsal(self):
+        """Only the development store's files, only those written since the time given, and only when there are as many as expected."""
+        at = lambda h: datetime(2026, 12, 26, h, 10, tzinfo=timezone.utc)  # noqa: E731
+
+        class Store:
+            bucket = build.DEV_SITE_BUCKET
+
+            def __init__(self):
+                self.files = {"fives/a.json": at(1), "index.json": at(11), "day/nsw/2026-12-25.json": at(11)}
+
+            def written(self):
+                return dict(self.files)
+
+            def delete(self, keys):
+                for k in keys:
+                    del self.files[k]
+
+        store = Store()
+        with self.assertRaises(SystemExit):
+            build.clear_rehearsal("2026-12-26T1104", 2, store)   # a production build
+        with mock.patch.dict(os.environ, {"NEMDATA_TARGET": "development"}):
+            with self.assertRaisesRegex(SystemExit, "2 files were written since 2026-12-26T1104 UTC, not 3: nothing deleted"):
+                build.clear_rehearsal("2026-12-26T1104", 3, store)
+            self.assertEqual(len(store.files), 3)
+            store.bucket = build.SITE_BUCKET
+            with self.assertRaises(SystemExit):
+                build.clear_rehearsal("2026-12-26T1104", 2, store)
+            store.bucket = build.DEV_SITE_BUCKET
+            self.assertEqual(build.clear_rehearsal("2026-12-26T1104", 2, store), ["day/nsw/2026-12-25.json", "index.json"])
+        self.assertEqual(list(store.files), ["fives/a.json"])
+
     def test_why_a_day_has_no_rooftop_solar(self):
         from datetime import datetime as dt
         built = "2026-12-19T09:35:44+00:00"
