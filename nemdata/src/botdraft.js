@@ -6,6 +6,8 @@
 // Worker begin with: ..._CLIENT_ID and ..._CLIENT_SECRET (a Cloudflare Access service token) and ..._HMAC_SECRET (each request is signed with it).
 import { OWN_TOOLS, READER_DATA, botTools, draftPrompt, workOn } from "./bot.js";
 
+// How hard its model thinks, and how long it may take over it, seconds: low unless a writer's name says otherwise (draft:high).
+export const EFFORTS = { low: 110, medium: 240, high: 420, xhigh: 600 };
 export const DRAFT = { wait: 120, a_day: 100, at_once: 2, more: 1.5, mcp: "https://nemdata-dev.gencost2050.au/mcp" };   // more: how far past the wait the fix may take the two together
 const enc = new TextEncoder(), hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 export async function signed(secret, stamp, body) {
@@ -82,8 +84,10 @@ export function sameAnswer(mine, theirs) {
 }
 
 // Has the service draft a reply. { r } is a finished answer, as answerQuestion() gives it; { fallback } says why there's none.
-export async function draftAnswer(post, { env, cfg: given, id, ai, call, now, reader, before = {}, longest, picture = true, progress = () => {}, signal = null, fetcher }) {
-  const cfg = { ...DRAFT, ...given }, began = Date.now(), tools = botTools(), log = { drafts: 0, calls: 0, differ: 0, unsure: 0, differed: [], service_seconds: 0, plan_usd: 0 };
+export async function draftAnswer(post, { env, cfg: given, effort = null, id, ai, call, now, reader, before = {}, longest, picture = true, progress = () => {}, signal = null, fetcher }) {
+  // An effort asked for by name is given its own time, on top of the wait for a place.
+  const cfg = { ...DRAFT, ...given }, long = effort ? EFFORTS[effort] : 0, began = Date.now(), tools = botTools();
+  const log = { drafts: 0, calls: 0, differ: 0, unsure: 0, differed: [], service_seconds: 0, plan_usd: 0, ...(effort ? { effort, reasoning_tokens: 0 } : {}) };
   let raw = null;
   // A plain tool's answer before it's cut down for a model, to hold against what the service was given.
   const watched = async (n, a) => { const r = await call(n, a); if (raw && raw.name === n && !raw.got) raw.got = r; return r; };
@@ -101,9 +105,9 @@ export async function draftAnswer(post, { env, cfg: given, id, ai, call, now, re
     }
     ran = calls.length;
   };
-  const take = (end) => { log.drafts++; log.service_seconds += Number(end.seconds) || 0; log.plan_usd = Number(end.grok_cost_usd) || log.plan_usd; };
+  const take = (end) => { log.drafts++; log.service_seconds += Number(end.seconds) || 0; log.plan_usd = Number(end.grok_cost_usd) || log.plan_usd; if (effort) { log.effort = end.effort || effort; log.reasoning_tokens += Number(end.reasoning_tokens) || 0; } };
   const seen = (l) => { if (["queued", "started", "tool"].includes(l.type)) progress(l); };
-  let end = await follow(env, cfg, "/draft", { id, question: job.put, said_before: job.earlier, now: job.clock, prompt: draftPrompt(tools, longest), mcp_url: cfg.mcp }, { seconds: cfg.wait, onLine: seen, signal, fetcher });
+  let end = await follow(env, cfg, "/draft", { id, question: job.put, said_before: job.earlier, now: job.clock, prompt: draftPrompt(tools, longest), mcp_url: cfg.mcp, ...(effort ? { effort, job_seconds: long } : {}) }, { seconds: cfg.wait + long, onLine: seen, signal, fetcher });
   if (!end.ok) return back(end.error.code, end.error.message);
   for (let go = 0; ; go++) {
     take(end);
@@ -113,7 +117,7 @@ export async function draftAnswer(post, { env, cfg: given, id, ai, call, now, re
     if (r.end) return r.end.ok || r.end.text || !/^failed/.test(r.end.why) ? { r: r.end, log } : back(r.end.why);
     if (go) return back("failed the check", r.answer.not_sent.join(" | ").slice(0, 400));
     progress({ type: "fixing" });
-    const seconds = cfg.wait * cfg.more - (Date.now() - began) / 1000;
+    const seconds = effort ? cfg.wait + long : cfg.wait * cfg.more - (Date.now() - began) / 1000;
     if (seconds < 10) return back("slow", "No time left to put it right");
     end = await follow(env, cfg, `/draft/${id}/fix`, { problems: r.answer.not_sent, next: r.answer.next }, { seconds, onLine: seen, signal, fetcher });
     if (!end.ok) return back(end.error.code, end.error.message);

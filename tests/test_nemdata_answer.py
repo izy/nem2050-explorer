@@ -60,6 +60,9 @@ out.queue = (await run(service([{ type: "queued", position: 8, median_seconds: 3
 out.short = (await run(service([{ type: "queued", position: 2, median_seconds: 30 }, { type: "started" }, good()]))).writer;
 out.slow = (await run(service([{ type: "started" }, 3000, good()]), { cfg: { wait: 0.2 } })).fallback; out.slowLeft = sent.at(-1).left;
 const gone = new AbortController(); setTimeout(() => gone.abort(), 60); out.left = await run(service([{ type: "started" }, 3000, good()]), { signal: gone.signal }); out.leftThere = sent.at(-1).left;
+// An effort named: sent with the draft, not with its fix, and given its own time.
+out.effort = await run(service([{ ...wrong, effort: "high", reasoning_tokens: 900 }], [{ ...good(), effort: "high", reasoning_tokens: 300 }]), { writers: ["draft:high", "anthropic/claude-haiku-5.5"], cfg: { wait: 0.05 } });
+out.effortSent = sent.slice(-2).map((s) => [s.body.effort ?? null, s.body.job_seconds ?? null, s.url.endsWith("/fix")]); out.effortBad = (await run(service([good()]), { writers: ["draft:most", "draft"] })).writer;
 // The day's allowance, and no service at all.
 db.prepare("DELETE FROM draft_use").run(); const calls = sent.length; out.allowed = [(await run(service([good()]), { cfg: { a_day: 1 } })).writer, (await run(service([good()]), { cfg: { a_day: 1 } })).fallback]; out.allowedSent = sent.length - calls;
 out.unset = (await run(service([good()]), { cfg: { url: "" } })).fallback; out.alone = await run(null, { writers: [] });
@@ -175,6 +178,13 @@ class Answer(unittest.TestCase):
         self.assertIn("71.2", next(x[4] for x in t["heard"] if x[1] == "fix"), "the other one's figure isn't in its data")
         self.assertEqual(len({x[3] for x in t["heard"]}), 3, "each request has a signature of its own")
         self.assertEqual(t["kept"], {"a": {"text": t["a"]["text"], "tools": ["qld"]}, "b": {"text": t["b"]["text"], "tools": ["vic"]}})
+
+    def test_an_effort_by_name(self):
+        r = self.out["effort"]
+        self.assertEqual((r["status"], r["writer"], r["reader"], r["drafts"]["effort"], r["drafts"]["reasoning_tokens"]), ("answered", "draft:high", "openai/gpt-6-luna", "high", 1200))
+        self.assertEqual(self.out["effortSent"], [["high", 420, False], [None, None, True]], "the fix keeps its draft's")
+        self.assertEqual(self.out["effortBad"], "draft", "one that doesn't exist is passed over")
+        self.assertNotIn("effort", self.out["request"]["keys"], "left out, the service's own")
 
     def test_the_days_allowance(self):
         first, second = self.out["allowed"]

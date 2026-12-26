@@ -1173,8 +1173,8 @@ export const TRY_LIMITS = { cap: 25, perAddress: Infinity, overall: Infinity };
 
 // One writer on its own, through what /v1/answer uses (answer.js), with its workings. A draft can take minutes, so spaces hold the line open.
 async function tryWriter(request, env, ctx, asked, now) {
-  const { DRAFTER, answer } = await import("./answer.js");
-  if (asked.writer !== DRAFTER && !BOT_MODELS[asked.writer]) return json(400, { error: "A writer on the list" });
+  const { answer, isDraft } = await import("./answer.js");
+  if (!isDraft(asked.writer) && !BOT_MODELS[asked.writer]) return json(400, { error: "A writer on the list" });
   const { readable, writable } = new TransformStream(), w = writable.getWriter(), enc = new TextEncoder(), put = (t) => w.write(enc.encode(t)).catch(() => {});
   const beat = setInterval(() => put(" "), 15e3), steps = [], began = Date.now(), progress = (l) => steps.push({ ...l, at: Date.now() - began });
   const work = answer(env, { question: asked.question, said: (Array.isArray(asked.said) ? asked.said : []).slice(0, 10).map((x) => clip(String(x), 400)), unseen: asked.unseen === true }, { now, ctx, progress, signal: request.signal, writers: [asked.writer] })

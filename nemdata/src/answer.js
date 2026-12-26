@@ -13,14 +13,16 @@
 // settings (the private database): answer_writers, a list tried in order, the first that works ("draft" is the draft service, botdraft.js; the
 // rest are models in bot.js); draft_service; answer_keys, { SHA-256 of the key: { name, a_day } }. A key itself is never stored.
 import { BOT_MODEL, BOT_MODELS, READER_MODEL, UNSURE, UNSURE_HELD, X_LIMIT, answerQuestion, billed, gather, modelInput, readUsage, usd } from "./bot.js";
-import { DRAFT, draftAnswer, health, ready } from "./botdraft.js";
+import { DRAFT, EFFORTS, draftAnswer, health, ready } from "./botdraft.js";
 import { budget } from "./budget.js";
 import { runTool } from "./mcp.js";
 
 export const ANSWER_PATH = "/v1/answer";
 export const ANSWER = { a_day: 300, body: 16384, question: 1000, said: 10, line: 400, shortest: 120, longest: 2000, keep: 30 * 864e5, beat: 15e3, late: 6 * 60e3 };
 export const DRAFTER = "draft", READERS = [READER_MODEL, BOT_MODEL];
-const maker = (m) => (m === DRAFTER ? "xai" : m.split("/")[0]);
+// "draft" as the service has it, or with its effort named: draft:medium.
+export const isDraft = (w) => w === DRAFTER || (typeof w === "string" && w.startsWith(`${DRAFTER}:`) && Object.hasOwn(EFFORTS, w.slice(DRAFTER.length + 1)));
+const maker = (m) => (isDraft(m) ? "xai" : m.split("/")[0]);
 export const readerFor = (writer) => READERS.find((r) => maker(r) !== maker(writer));
 
 let made = false;
@@ -34,7 +36,7 @@ async function table(db) {
 }
 const setting = async (db, key) => { try { return JSON.parse((await db.prepare("SELECT value FROM settings WHERE key = ?1").bind(key).first("value")) || "null"); } catch { return null; } };
 export async function writersFor(db) {
-  const list = db ? await setting(db, "answer_writers") : null, known = (Array.isArray(list) ? list : []).filter((w) => w === DRAFTER || BOT_MODELS[w]);
+  const list = db ? await setting(db, "answer_writers") : null, known = (Array.isArray(list) ? list : []).filter((w) => isDraft(w) || BOT_MODELS[w]);
   return known.length ? known : [BOT_MODEL];
 }
 const dayOf = (now) => new Date(now + 10 * 3600e3).toISOString().slice(0, 10);
@@ -67,13 +69,13 @@ export async function answer(env, q, { now = Date.now(), ctx = null, progress = 
   const out = (writer, r) => ({ id, status: statusOf(r), text: r.text || (statusOf(r) === "unsure" ? UNSURE : null), figures: r.ok ? sourced(r.figures, r.sources) : [], svg: r.chart ? r.chart.svg : null, alt: r.chart ? r.chart.alt : null, why: r.why, writer, reader: readerFor(writer), fallback, seconds: Math.round((Date.now() - began) / 100) / 10, usd: cost, trace: r.trace, results: r.results, drafts });
   for (const writer of writers || (await writersFor(db))) {
     progress({ type: "writer", writer });
-    if (writer === DRAFTER) {
+    if (isDraft(writer)) {
       const cfg = await setting(db, "draft_service"), day = dayOf(now), most = (cfg && cfg.a_day) ?? DRAFT.a_day;
       const skip = (why) => { fallback.push({ writer, why }); progress({ type: "fallback", writer, why }); };
       if (!ready(env, cfg)) { skip("not set up"); continue; }
       const n = await db.prepare("INSERT INTO draft_use (day, n) VALUES (?1, 1) ON CONFLICT (day) DO UPDATE SET n = n + 1 RETURNING n").bind(day).first("n");
       if (n > most) { skip("the day's allowance is used"); continue; }
-      const d = await draftAnswer(q.question, { env, cfg, id, ai, call, now, reader: readerFor(writer), before, longest, picture, progress, signal, ...(fetcher ? { fetcher } : {}) }).catch((e) => ({ fallback: "a fault", message: String((e && e.message) || e).slice(0, 200), r: { trace: [] }, log: null }));
+      const d = await draftAnswer(q.question, { env, cfg, effort: writer.split(":")[1] || null, id, ai, call, now, reader: readerFor(writer), before, longest, picture, progress, signal, ...(fetcher ? { fetcher } : {}) }).catch((e) => ({ fallback: "a fault", message: String((e && e.message) || e).slice(0, 200), r: { trace: [] }, log: null }));
       drafts = d.log; trace.push({ writer, ...(d.fallback ? { fallback: d.fallback, message: d.message } : {}), steps: d.r.trace });
       if (d.fallback) { skip(d.fallback); if (d.fallback === "left") return { ...out(writer, d.r), status: "failed", trace }; continue; }
       return { ...out(writer, d.r), trace };

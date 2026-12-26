@@ -628,7 +628,8 @@ def clear_rehearsal(since: str, expect: int, bucket=None) -> list[str]:
     if len(keys) != expect:
         raise SystemExit(f"{len(keys)} files were written since {since} UTC, not {expect}: nothing deleted")
     bucket.delete(keys)
-    left = [k for k in keys if k in bucket.written()]
+    now = bucket.written()   # the whole list takes half a minute, so once
+    left = [k for k in keys if k in now]
     print(f"deleted {len(keys) - len(left)} files from {DEV_SITE_BUCKET}, written since {since} UTC: {', '.join(keys)}", flush=True)
     if left:
         raise SystemExit(f"{len(left)} are still there")
