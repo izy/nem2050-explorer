@@ -6,6 +6,7 @@
 # The dev branch's code may write the live files only in a folder the live site doesn't have yet (scripts/display_guard.py). The
 # log shows counts, months and sizes, never AEMO's figures, because this repository is public.
 name: display-more
+run-name: display-more ${{ inputs.module }} ${{ inputs.target }}     # scripts/monitor.py finds the morning's run by this
 
 on:
   workflow_dispatch:

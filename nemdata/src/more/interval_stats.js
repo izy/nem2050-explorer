@@ -9,8 +9,8 @@ import { yearFigures } from "../yearfigures.js";
 const PER = 288, FIRST = "2010-11-01", ROOFTOP_FROM = "2016-08-01";
 const FIVE_MINUTE_SETTLEMENT = "2021-10-01";
 export const MOST_FILES = 110, MOST_ROWS = 200, MOST_LISTED = 25;
-// The most work in one answer, in days of one 5-minute series read (a year's file is 365): a Worker has 3 seconds of processing and 128 MB
-// for everything, and this much takes well under both. KEEP: up to this much, what a ranking read is kept for its second time through.
+// The most work in one answer, in days of one 5-minute series read (a year's file is 365): a Worker has 15 seconds of processing (wrangler.jsonc) and 128 MB
+// for everything, and the heaviest questions take about 4 seconds. KEEP: up to this much, what a ranking read is kept for its second time through.
 const MOST_WORK = 75000, KEEP = 15000;
 const STATES = ["nsw", "qld", "sa", "tas", "vic"];
 const PLANT = ["output", "sold", "charged"], LINE = ["flow", "at_limit"];   // of a power station, and of an interconnector
