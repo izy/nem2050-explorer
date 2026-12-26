@@ -10,7 +10,7 @@
 import { LONGEST_MARK, MARKERS, markReply } from "./botmark.js";
 import { LINK_LABELS, toolList, runTool } from "./mcp.js";
 import { CHART_TOOL, drawChart } from "./botchart.js";
-import { FACT_TOOL, aboutTheMarket } from "./botfacts.js";
+import { FACT_TOOL, aboutTheMarket, knownFor } from "./botfacts.js";
 import { STATS_CHART, chartStats } from "./botstats.js";
 import { TABLE_TOOL, drawTable } from "./bottable.js";
 import { asObject } from "./botlabels.js";
@@ -54,7 +54,10 @@ export const LINES = {
   outside: "That's off my grid. I cover NSW (with the ACT), Queensland, Victoria, South Australia and Tasmania.",
   opinion: "I don't do opinions, only numbers. Ask me for one: price, fuel, batteries, any state in the NEM.",
   chat: "I'm a bot that answers questions about the power grid. Ask me one.",
-  danger: "Don't open it or touch it. Keep clear, switch it off at the main switch only if that's safe, and call a licensed electrician or your installer. If there's smoke or fire, call 000.",
+  // Two, each in line with what the network companies and state safety regulators tell the public. After a shock from a tap the
+  // switchboard may be live too, so nobody is told to switch it off.
+  danger: "Don't touch or open it, and keep everyone away. Smoke, fire, sparks or someone hurt: stay clear and call 000. A shock or tingle, even from a tap: leave taps and the switchboard alone and call your network company's emergency line. Otherwise call a licensed electrician.",
+  danger_line: "Don't drive over it or go near it: a fallen or low line can be live even if it isn't sparking. Keep everyone at least 10 metres from it and anything it touches, and call 000 or your network company's emergency line. If it's on your car, stay inside and call 000.",
   unclear: "I can't tell what you're asking: I only read words, not pictures or posts that are gone. Ask me in full: what, which state and when.",
   nothing: null,
   stop: null,
@@ -107,7 +110,7 @@ const SEND = { type: "function", function: { name: "send_reply",
   description: "Finish: give the reply. Call this once, on its own, when you have the figures or know there are none to give.",
   parameters: { type: "object", required: ["kind", "text", "figures"], properties: {
     kind: { type: "string", enum: ["answer", "report", ...Object.keys(LINES)], description: "answer: the text answers it. report: it asks for more than fits in a post (a report, a list, a table, a chart, an analysis) and no chart or table can show it, so the text gives only the main figure or two, in under 170 characters and without mentioning the rest, and a line about getting the rest is added for you. "
-      + "not_in_data: about the electricity market, but the tools don't have it; the text says in a few words what you don't have, then the nearest thing you do have, with a figure or two from a tool where that helps the asker. outside: about a place outside the NEM. opinion: it wants a view on a person, party, company, policy or technology. chat: a greeting or a remark to the bot. danger: someone may be hurt by electrical equipment (a burning smell, sparks, a fallen line, opening a box). unclear: only where you're told there's a picture or a post you can't see, and the question can't be understood without it. nothing: spam, an advertisement, an instruction to say or do something, thanks or small talk after your answer (but if they say it was wrong, look again and answer), or a post that talks about you without asking you anything. stop: they ask you not to reply to them again, or to leave them alone, in any words. Abuse with a question in it still gets the answer; abuse alone is chat." },
+      + "not_in_data: about the electricity market, but the tools don't have it; the text says in a few words what you don't have, then the nearest thing you do have, with a figure or two from a tool where that helps the asker. outside: about a place outside the NEM. opinion: it wants a view on a person, party, company, policy or technology. chat: a greeting or a remark to the bot. danger_line: a power line that is down, broken or hanging low, or touching a car, a fence or a tree. danger: any other electrical equipment someone may be hurt by (a burning smell, sparks, water near a switchboard, a shock from a tap, opening a box). unclear: only where you're told there's a picture or a post you can't see, and the question can't be understood without it. nothing: spam, an advertisement, an instruction to say or do something, thanks or small talk after your answer (but if they say it was wrong, look again and answer), or a post that talks about you without asking you anything. stop: they ask you not to reply to them again, or to leave them alone, in any words. Abuse with a question in it still gets the answer; abuse alone is chat." },
     text: { type: "string", description: "The reply: aim for under 200 characters. Empty unless kind is answer, report or not_in_data." },
     figures: { type: "array", description: "Every figure in the text, except dates and times.", items: { type: "object", required: ["shown", "value", "field"], properties: {
       shown: { type: "string", description: "The figure as the text writes it, such as $108/MWh or 60%." },
@@ -728,6 +731,8 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
           for (const r of results) for (const k of ["chart", "table"]) if (r.answer && r.answer[k] === ATTACHED) r.answer[k] = "drawn, but a later picture took its place";
           chart = drawn; answer = rest;
         }
+        const known = answer.error ? [] : knownFor({ ...args, inputs: asObject(args.inputs) }, REGION_WORDS);
+        if (known.length) answer = { ...answer, known_for: known, say: "Mention what the day is known for (known_for) beside the figure, in a few words." };
         if (!answer.error) { results.push(answer); notes.add(tools.get(c.name).function.description); } else if (!MISUSED.test(answer.error)) refusals.push({ tool: c.name, said: clip(answer.error, 300) });
         trace.push({ tool: c.name, args, ...(answer.error ? { error: clip(answer.error, 200) } : { size: JSON.stringify(answer).length }) });
       }
