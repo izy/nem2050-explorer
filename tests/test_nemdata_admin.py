@@ -146,7 +146,7 @@ class Admin(unittest.TestCase):
         self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", p["body"])
         for title in ("Last 24 hours", "real visitors", "AI services, last 24 hours", "Daily summaries", "Who it came from", "Calls by day", "Calls by hour of day",
                       "Pages", "Data files", "AI connection tools", "Make a chart questions", "Countries", "Networks", "Busiest addresses",
-                      "Errors and refusals", "AI connection clients by user agent", "Our own traffic", "US$10 cap"):
+                      "Errors and refusals", "AI connection clients by user agent", "Our own traffic", " cap ("):
             self.assertIn(title, p["body"], title)
         # AI services are named instead of a city; real visitors keep their place.
         self.assertIn("<td>via Claude</td>", p["body"])
