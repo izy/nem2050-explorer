@@ -97,8 +97,8 @@ export const RELEASES = [
   ["1.31.0", "2026-12-24", "prices gives the whole NEM when all five regions are asked, at daily and monthly detail; fuel_mix gives today so far at daily and monthly detail; search takes several regions, and says when an offset is past the last match; a unit's kind is given in small letters everywhere (generator, load, bidirectional); rebids takes start and end for the time of day, as the other tools do (from and to still work); prices are said to be before GST; similar tools point to each other; first answers are quicker"],
   ["1.32.0", "2026-12-24", "Every answer names both versions: mcp_server_version (this server and its tools) and data_files_version (the files behind it), with a line on what each counts. data_version stays as it was"],
   ["1.32.1", "2026-12-24", "A whole year works wherever a tool takes months: from 2024 to 2025 is January 2024 to December 2025."],
-  ["1.33.0", "2026-12-30", "One new tool. frequency_earnings: what batteries, power stations and demand response earned from the ten frequency services, estimated from the MW each was enabled for and the prices, by month, year or day, for a unit, a station, a region, a kind of unit or the whole NEM, with rankings, from July 2009. batteries: frequency_income beside net_revenue, by day and month, and as a way to rank. unit_output: just after midnight, before the day's first reading is in, it gives the last ones from the day before. model_2050: another weather year now works with a carbon price up to $517 a tonne (it stopped at $150), with or without the first nuclear plants, when the other settings are CSIRO's; with others moved, or a limit on new wind, it still stops at $150"],
-  ["1.34.0", "2026-12-30", "Four new tools. interval_stats: averages, totals, highs, lows, counts and shares worked out from every 5-minute interval, for any hours of the day, weekdays or weekends, or only the times a condition held (price below zero, coal above 70% of generation, flow one way), grouped by hour, day, month, quarter, season or year; the highest or lowest intervals; the gap between each day's dearest and cheapest hours; and what a fuel or station was paid on average. From November 2010; AEMO's operational demand from August 2024. sudden_stops: coal units that went from a good output to nothing within ten minutes, from November 2010. loss_factors: each unit's marginal and distribution loss factors by financial year, from 2009-10. planned_outages: which units are out or will be, and when each is due back, as generators have told AEMO (its MT PASA), for about three years ahead, and which coal units are off right now, with the MW out by fuel and what has moved in the last two weeks. network_limits: how often each limit bound over whole months (from, to and region). curtailment: one farm's, by day or month (unit or station), and how much of it was while the price was below zero"],
+  ["1.33.0", "2026-12-26", "One new tool. frequency_earnings: what batteries, power stations and demand response earned from the ten frequency services, estimated from the MW each was enabled for and the prices, by month, year or day, for a unit, a station, a region, a kind of unit or the whole NEM, with rankings, from July 2009. batteries: frequency_income beside net_revenue, by day and month, and as a way to rank. unit_output: just after midnight, before the day's first reading is in, it gives the last ones from the day before. model_2050: another weather year now works with a carbon price up to $517 a tonne (it stopped at $150), with or without the first nuclear plants, when the other settings are CSIRO's; with others moved, or a limit on new wind, it still stops at $150"],
+  ["1.34.0", "2026-12-26", "Four new tools. interval_stats: averages, totals, highs, lows, counts and shares worked out from every 5-minute interval, for any hours of the day, weekdays or weekends, months of the year, or only the times a condition held (price below zero, coal above 70% of generation, flow one way), of prices, demand, each fuel, a unit or station, flow between two states, the frequency services' prices, emissions and temperature, grouped by hour, day, month, quarter, season or year; the highest or lowest intervals; the gap between each day's dearest and cheapest hours; and what a fuel or station was paid on average. From November 2010; AEMO's operational demand from August 2024. sudden_stops: coal units that went from a good output to nothing within ten minutes, from November 2010. loss_factors: each unit's marginal and distribution loss factors by financial year, from 2009-10. planned_outages: which units are out or will be, and when each is due back, as generators have told AEMO (its MT PASA), for about three years ahead, and which coal units are off right now, with the MW out by fuel and what has moved in the last two weeks. network_limits: how often each limit bound over whole months (from, to and region). curtailment: one farm's, by day or month (unit or station), and how much of it was while the price was below zero"],
 ];
 export const SERVER = { name: "nemdata", title: "NEM 2050 explorer: AEMO data", version: RELEASES[RELEASES.length - 1][0] };
 export const MODERN = ["2026-07-28"];
@@ -570,8 +570,8 @@ tool("prices", "Wholesale prices",
   + "ending 24:00, NEM time), a day for each region at a time, paged (the first page in full, how many pages there are, and the page "
   + "to ask for next), with AEMO's half-hourly trading price as well before 1 October 2021. detail: daily or monthly gives a row for each day "
   + "or month and region, and each region's whole period: the price weighted by native demand (as the AER and AEMO weight it), the plain "
-  + "average of 5-minute prices, the highest and lowest 5-minute price, and how often the price was below $0, with the whole NEM too when all five are asked. Before GST. From July 2009 to the newest "
-  + "complete day; a period that includes today adds today so far from the live figures. start and end keep only part of each day, with that part's average, highest and lowest price.",
+  + "average of 5-minute prices, the highest and lowest 5-minute price, and how often the price was below $0, with the whole NEM too when all five are asked. Before GST. From July 2009 to now. "
+  + "start and end keep part of each day, each day apart; for one average over chosen hours, weekdays or times something else was true, use interval_stats.",
   { region: { type: "string", description: "Optional: nsw, qld, sa, tas or vic (names such as Victoria work too), several separated by commas, or all. Defaults to all." },
     from: { type: "string", description: "First day (YYYY-MM-DD) or month (YYYY-MM)." },
     to: { type: "string", description: "Optional: last day (YYYY-MM-DD) or month (YYYY-MM). Defaults to the same as from." },
@@ -2170,8 +2170,8 @@ tool("network_limits", "Binding network limits",
   "The limits that were binding in AEMO's dispatch in each 5-minute interval of a day, from July 2009 to a few minutes ago: on lines, interconnectors, groups of "
   + "units and frequency services. Each has its marginal value (how much the cost of dispatch would change with one more MW of the limit), "
   + "the limit, what was dispatched against it and how far it was broken, with AEMO's own words for it. A day at a time; today so far by "
-  + "default. Paged. detail: constraints gives one row a constraint for the day instead: how often it bound and its marginal values. For which limits "
-  + "bound most over months, give from (and to) as YYYY-MM: one row a constraint, up to 24 months, for one state if you name it.",
+  + "default. Paged. detail: constraints gives one row a constraint for the day instead: how often it bound and its marginal values. For the limits "
+  + "that bound most over up to 24 months, give from and to as YYYY-MM, for one state if you name it. For how often an interconnector was at its limit, use interconnector_flows.",
   { date: { type: "string", description: "Optional: the day, YYYY-MM-DD (NEM time), from 2009-07-01. Defaults to today so far." },
     start: { type: "string", description: "Optional: from this time, HH:MM NEM time." }, end: { type: "string", description: "Optional: to this time, HH:MM NEM time." },
     constraint: { type: "string", description: "Optional: only constraints with this in their code or AEMO's description, for example Heywood, V-SA or a station." },
@@ -2256,7 +2256,7 @@ tool("price_forecast", "AEMO's price forecast",
 export const NOTICES_PAGE_BYTES = 45000;   // the words of the notices a page holds, about
 tool("market_notices", "AEMO's market notices",
   "The notices AEMO issues to the market, in its own words, a few minutes after each is made: low reserve, directions to generators, units "
-  + "and lines out, constraint changes, prices under review, market suspensions and so on. Newest first, in full. From 22 December 2026; "
+  + "and lines out (for units' outages ahead, planned_outages), constraint changes, prices under review, market suspensions and so on. Newest first, in full. From 22 December 2026; "
   + "today and yesterday by default.",
   { from: { type: "string", description: "Optional: the first day, YYYY-MM-DD (NEM time). Defaults to yesterday, or to the same day as to if only to is given." },
     to: { type: "string", description: "Optional: the last day, YYYY-MM-DD. Defaults to today, or to the same day as from if that is earlier than yesterday." },
@@ -3190,7 +3190,8 @@ export async function serveMcp(request, env, now = Date.now(), note = {}, ctx = 
   let msg;
   try { msg = JSON.parse(text); } catch { return rpcError(400, null, -32700, "Parse error"); }
   if (Array.isArray(msg)) { note.what = "batch"; return rpcError(400, null, -32600, "Batches aren't supported: send one JSON-RPC message per request."); }
-  const id = msg && typeof msg === "object" ? msg.id : undefined;
+  if (!msg || typeof msg !== "object") return rpcError(400, null, -32600, "Invalid request");
+  const id = msg.id;
 
   // Which era of the protocol, and whether its version is one this server supports.
   const hv = request.headers.get("MCP-Protocol-Version");

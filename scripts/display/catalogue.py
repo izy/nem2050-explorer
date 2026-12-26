@@ -45,7 +45,7 @@ CHANGELOG = [
     ("2026-12-23", "1.20.0", "/data/live/forecast/<region>.json gained rooftop_solar: AEMO's forecast of rooftop solar for each half hour, with the time AEMO made it."),
     ("2026-12-23", "1.21.0", "Added /data/units/output/<region>/<date>.json and /data/units/output/month/<region>/<month>.json: every unit's measured output from November 2010; and /data/frequency/<region>/<month>.json and <year>.json: the prices of the ten frequency services from July 2009. /data/constraints/<day>.json now covers every day from July 2009."),
     ("2026-12-24", "1.22.0", "Added /data/summary/used/<year>.json: estimated emissions of the power each state used, power from other states counted, each day from December 2010."),
-    ("2026-12-30", "1.23.0", "Added /data/services/<year>.json and /data/services/days/<region>/<year>.json: what each unit was enabled for in each of the ten frequency services and about what it earned, from July 2009."),
+    ("2026-12-26", "1.23.0", "Added /data/services/<year>.json and /data/services/days/<region>/<year>.json: what each unit was enabled for in each of the ten frequency services and about what it earned, from July 2009."),
 ]
 DAILY = "Daily, by about 5:30 am NEM time (this month and last)"
 LIVE = "Every 5 minutes"

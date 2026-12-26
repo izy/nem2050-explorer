@@ -67,7 +67,7 @@ export const REPORT_LINE = "For the full report, your own AI can use this same d
 const LEFT_OUT = new Set(["model_2050"]);
 
 // ---- What the model is told ----
-const clip = (s, n) => (typeof s === "string" && s.length > n ? `${s.slice(0, n - 3)}...` : s);
+const clip = (s, n) => (typeof s === "string" && s.length > n ? `${s.slice(0, n - 3)}...`.replace(/\p{Cs}/gu, "") : s);
 
 // The server's tools in the shape the models take: plain types, without the nulls.
 export function botTools(list = toolList()) {
@@ -149,8 +149,8 @@ export function nemNow(now) {
   return { date: iso.slice(0, 10), time: iso.slice(11, 16), weekday: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][d.getUTCDay()] };
 }
 
-// A text that's too long loses its middle: a long post mostly asks at its start or its end.
-export const cutMiddle = (text, most) => (text.length <= most ? text : `${text.slice(0, Math.floor(most * 0.4)).trim()} ... ${text.slice(text.length - Math.floor(most * 0.6) + 5).trim()}`);
+// A text that's too long loses its middle: a long post mostly asks at its start or its end. An emoji cut in two goes: a model's maker refuses half of one.
+export const cutMiddle = (text, most) => (text.length <= most ? text : `${text.slice(0, Math.floor(most * 0.4)).trim()} ... ${text.slice(text.length - Math.floor(most * 0.6) + 5).trim()}`.replace(/\p{Cs}/gu, ""));
 
 // The post as the model gets it: no tags or links, one line, not too long. The account's own name stays where it's part of
 // a sentence ("ask @NEMdata about it"), which makes no sense without it.
@@ -627,6 +627,9 @@ export function readUsage(out) {
   return { prompt_tokens: u.prompt_tokens || 0, seen_tokens: d.cached_tokens || 0, first_tokens: d.cache_write_tokens || 0, completion_tokens: u.completion_tokens || 0 };
 }
 
+// The same for budget(), at what it costs: the part of the prompt the model has just seen has its own price.
+export const billed = (model, out) => { const u = readUsage(out), p = BOT_MODELS[model]; return out && out.usage && { prompt_tokens: reading(u, p) / p.in, completion_tokens: u.completion_tokens }; };
+
 const ATTACHED = "drawn, and attached to the reply";
 // A tool saying it was asked wrongly, not that it doesn't have something.
 const MISUSED = /^(Unknown argument|That tool failed|That answer is too long|Say which|Give |from and to|start and end)|takes:|must be|needs a|name it in/i;
@@ -739,7 +742,7 @@ const json = (status, body, extra = {}) => new Response(JSON.stringify(body), { 
   "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex", ...extra } });
 
 // Its spending counts under the same monthly cap as Make a chart's, and it stops short of it, so it can't use that up.
-export const TRY_LIMITS = { cap: 11.5, perAddress: 20000, overall: 20000 };
+export const TRY_LIMITS = { cap: 14, perAddress: Infinity, overall: Infinity };
 
 export async function serveBotTry(request, env, ctx, now = Date.now()) {
   if (!isDev(env) || !request.headers.get("X-Nemdata-Test")) return new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
@@ -760,9 +763,7 @@ export async function serveBotTry(request, env, ctx, now = Date.now()) {
     const ok = await purse.allow(env, now);
     if (!ok.ok) throw new Error("budget");
     const out = await env.AI.run(using, ...modelInput(using, messages, tools));
-    // Counted at what it costs: the part of the prompt the model has just seen has its own price.
-    const u = readUsage(out), p = BOT_MODELS[using];
-    await purse.spend(env, now, out && out.usage && { prompt_tokens: reading(u, p) / p.in, completion_tokens: u.completion_tokens });
+    await purse.spend(env, now, billed(using, out));
     return out;
   };
   try {

@@ -52,7 +52,7 @@ TITLES = {
     "daily_update": "The daily data update failed",
     "ai_spend": "The AI spending has passed half this month's cap",
     "ai_credit": "The X bot's prepaid AI credit is running low",
-    "x_bot": "The X bot has stopped looking for questions",
+    "x_bot": "The X bot isn't answering questions as it should",
     "exceptions": "The data site's code failed (an uncaught error)",
     "cut_off": "Cloudflare cut off answers or timer runs on the data site",
     "live_data": "The data site's live readings have stopped or are out of date",
