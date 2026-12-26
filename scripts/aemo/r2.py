@@ -131,6 +131,11 @@ class R2Bucket:
                 out[o["Key"]] = o["Size"]
         return out
 
+    def written(self) -> dict:
+        """When each file was last written."""
+        pages = self.client.get_paginator("list_objects_v2").paginate(Bucket=self.bucket)
+        return {o["Key"]: o["LastModified"] for page in pages for o in page.get("Contents", [])}
+
     def download(self, key: str, path: str) -> None:
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         tmp = path + ".part"

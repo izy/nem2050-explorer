@@ -611,6 +611,30 @@ class Overlay:
         self.dev.delete([k for k in keys if k in self.dev.list(k)])
 
 
+def clear_rehearsal(since: str, expect: int, bucket=None) -> list[str]:
+    """Development only: deletes the files written to nemdata-site-dev since a time (UTC, YYYY-MM-DDTHHMM), so the development site
+    reads production's again. A rehearsal's copies would otherwise stand in front of each new day's. Refuses unless there are
+    exactly as many as expected. It uses the development store alone, so it can't touch production's."""
+    if target() != "development":
+        raise SystemExit("--clear is for the development store only")
+    if bucket is None:
+        from aemo import r2
+        (key, secret), _ = development_keys()
+        bucket = r2.R2Bucket(key, secret, bucket=DEV_SITE_BUCKET)
+    if bucket.bucket != DEV_SITE_BUCKET:
+        raise SystemExit(f"--clear is for {DEV_SITE_BUCKET} only")
+    start = datetime.strptime(since, "%Y-%m-%dT%H%M").replace(tzinfo=timezone.utc)
+    keys = sorted(k for k, at in bucket.written().items() if at >= start)
+    if len(keys) != expect:
+        raise SystemExit(f"{len(keys)} files were written since {since} UTC, not {expect}: nothing deleted")
+    bucket.delete(keys)
+    left = [k for k in keys if k in bucket.written()]
+    print(f"deleted {len(keys) - len(left)} files from {DEV_SITE_BUCKET}, written since {since} UTC: {', '.join(keys)}", flush=True)
+    if left:
+        raise SystemExit(f"{len(left)} are still there")
+    return keys
+
+
 def counting(bucket):
     """Wrap a bucket so that what a run writes moves the data generation on (see site_bucket)."""
     import atexit
@@ -1331,9 +1355,16 @@ def main(argv=None) -> int:
     p.add_argument("--only", choices=("prices",), help="rebuild the price files alone")
     p.add_argument("--days", help="only what these days change (YYYY-MM-DD, several separated by commas, or new: the days the store has more of than the site shows), quickly")
     p.add_argument("--readings", type=int, help="development builds only: try a new day's 5-minute readings (whole_units) with this many intervals held, not all 288")
+    p.add_argument("--clear", metavar="YYYY-MM-DDTHHMM", help="development only: delete the files a rehearsal wrote since this time (UTC); needs --expect")
+    p.add_argument("--expect", type=int, help="with --clear: how many there should be")
     p.add_argument("--store", required=True)
     p.add_argument("--out", required=True)
     a = p.parse_args(argv)
+    if a.clear:
+        if a.expect is None:
+            raise SystemExit("--clear needs --expect: how many files there should be")
+        clear_rehearsal(a.clear, a.expect)
+        return 0
     if a.readings is not None:
         if target() != "development":
             raise SystemExit("--readings is for development builds")
