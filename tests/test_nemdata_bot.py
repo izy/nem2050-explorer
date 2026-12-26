@@ -111,6 +111,23 @@ out.lines = b.LINES;
   out.chartErrors = [await go({ what: "generation", regions: ["nsw", "qld"] }), await go({ what: "price", regions: ["nem"] }), await go({ what: "bids", regions: ["nsw"] }), await go({ what: "price", regions: ["nsw"], from: "yesterday" })].map((x) => !!x.error);
   out.chartAsked = asked.slice(0, 5);
 }
+{ // A day known for something: said beside the figures, only where the state and the day are named.
+  const k = await import(process.argv[1].replace("bot.js", "botfacts.js")), words = Object.fromEntries([["New South Wales", /NSW/i], ["Queensland", /Qld|Queensland/i], ["Victoria", /Vic/i], ["South Australia", /\bSA1?\b|South Australia/i], ["Tasmania", /Tas/i]]), n = (a) => k.knownFor(a, words).length;
+  out.days = { sa: n({ region: "sa", from: "2016-09-28" }), name: n({ region: "South Australia", date: "2016-09-28" }), later: n({ region: "SA1", from: "2016-10-02", to: "2016-10-05" }), vicThen: n({ region: "vic", from: "2016-09-28" }), all: n({ region: "all", from: "2016-09-28" }), none: n({ from: "2016-09-28" }),
+    week: n({ region: "sa", from: "2016-09-22", to: "2016-09-28" }), eight: n({ region: "sa", from: "2016-09-21", to: "2016-09-28" }), month: n({ region: "sa", from: "2016-09" }), toMonth: n({ region: "sa", from: "2016-09-28", to: "2016-10" }), dayAfter: n({ region: "qld", from: "2021-05-26" }), day: n({ region: "qld", trading_day: "2021-05-25" }),
+    timed: n({ station: "Callide C", from: "2021-05-25 14:00", to: "2021-05-26 00:00" }), otherPlant: n({ station: "Bayswater", from: "2021-05-25" }), suspended: n({ regions: ["tas"], from: "2022-06-20", to: "2022-06-20" }), storm: n({ inputs: { region: "vic", from: "2024-02-13" } }), clock: n({ region: "vic", date: "2024-02-13", from: "10:00", to: "12:00" }), nothing: n({}) };
+  out.dayRows = k.DAYS.map((d) => [d.from <= d.to, d.text.length]);
+  const seen = []; let i = 0; const steps = [say("prices", { region: "sa", from: "2016-09-28", detail: "daily" }), reply("SA averaged $108/MWh.", [])];
+  await b.answerQuestion("@NEMdata sa price 28 September 2016?", { now, tools, model: "anthropic/claude-haiku-5.5", ai: async (m, offered) => { if (offered[0].function.name === "verdict") return yes; seen.push(m[m.length - 1].content); return steps[Math.min(i++, 1)]; }, call: async () => ({ structuredContent: { answer: DATA[0].answer } }) });
+  out.dayTold = seen[1];
+  out.facts = k.FACTS;
+  // What the facts and the days say can be said back: their times, dates and figures pass the check.
+  const fact = async (topics, text, figures = []) => b.checkReply({ text, figures }, [await k.aboutTheMarket({ topics })], "how?", nem);
+  out.saidBack = [await fact("free_midday_power", "It's free 11 am to 2 pm in NSW and 12 pm to 3 pm in SA, up to 24 kWh a day, since 1 July 2026.", [f("24 kWh", 24, "free_kwh_a_day")]),
+    await fact("how_big_is_the_nem", "It made 217 TWh in 2024; China used over 9,500 TWh in 2025.", [f("217 TWh", 217e6, "nem_generation_in_2024_mwh"), f("9,500 TWh", 9500e6, "china_used_in_2025_mwh")]),
+    await fact("sa_blackout_2016", "South Australia lost power at 4:18 pm NEM time on 28 September 2016."),
+    ...k.DAYS.map((d) => b.checkReply({ text: d.text, figures: [] }, [{ known_for: [d.text] }], "how?", nem))];
+}
 out.lacking = await run([reply("I don't have planned outages. I do have what each unit is putting out.", [], "not_in_data")]);
 out.lackingRefused = await run([reply("I don't have prices.", [], "not_in_data")], [no]);
 { // The trading day: 4 am to 4 am, weighted by demand, from two calendar days.
@@ -359,6 +376,38 @@ class Bot(unittest.TestCase):
             self.assertEqual([self.out["kinds"][kind]["ok"], self.out["kinds"][kind]["text"]], [False, line], kind)
             self.assertLessEqual(len(line or ""), 280)
         self.assertIsNone(self.out["lines"]["nothing"])
+
+    def test_danger_has_a_line_for_equipment_and_one_for_a_power_line_that_is_down(self):
+        box, line = self.out["lines"]["danger"], self.out["lines"]["danger_line"]
+        for text in (box, line):
+            self.assertLessEqual(len(text), 270)
+            self.assertIn("call 000", text)
+            self.assertIn("network company's emergency line", text)
+        for words in ("Don't drive over it", "even if it isn't sparking", "at least 10 metres", "stay inside"):
+            self.assertIn(words, line)
+        self.assertNotIn("electrician", line, "a line that is down is the network company's")
+        for words in ("Don't touch or open it", "leave taps and the switchboard alone", "licensed electrician"):
+            self.assertIn(words, box)
+        self.assertNotIn("main switch", box, "after a shock from a tap the switchboard may be live")
+        self.assertIn("danger_line: a power line that is down", (ROOT / "nemdata" / "src" / "bot.js").read_text(encoding="utf-8"), "the writer is told which is which")
+
+    def test_a_day_known_for_something_is_said_beside_its_figures(self):
+        d = self.out["days"]
+        self.assertEqual([d["sa"], d["name"], d["later"], d["all"], d["none"], d["week"]], [2, 2, 1, 2, 2, 2], "the blackout and the suspension after it")
+        self.assertEqual([d["vicThen"], d["eight"], d["month"], d["toMonth"], d["dayAfter"], d["otherPlant"], d["nothing"]], [0] * 7, "not another state, day or plant, nor in more than a week")
+        self.assertEqual([d["day"], d["timed"], d["suspended"], d["storm"], d["clock"]], [1] * 5)
+        self.assertTrue(all(right and length < 230 for right, length in self.out["dayRows"]))
+        self.assertIn("blacked out across the state on 28 September 2016", self.out["dayTold"])
+
+    def test_the_facts_are_short_sourced_and_the_topics_they_point_to_are_there(self):
+        facts = self.out["facts"]
+        for name, fact in facts.items():
+            self.assertLessEqual(len(fact["text"]), 700, name)
+            self.assertTrue(fact["from"], name)
+        for name in ("free_midday_power", "what_battery_figures_cover", "paid_when_held_back", "settlement_residues", "how_big_is_the_nem", "why_home_solar_cuts_back", "flat_and_time_of_use_plans", "sudden_price_jumps", "rooftop_control"):
+            self.assertIn(name, facts)
+        self.assertIn("24 kWh", facts["free_midday_power"]["text"])
+        self.assertEqual([p for p in self.out["saidBack"] if p], [])
 
     def test_each_makers_shape(self):
         body, options = self.out["claude"]
