@@ -679,7 +679,7 @@ function onlyOnce(text, numbers) {
 // A record for a share (renewables as a percentage of demand) denied by a record in MW, which says nothing about it.
 function otherRecord(text, question) {
   const shareRecord = /\brecord\b/i.test(question) && /\b(?:renewables?|share|wind and solar)\b/i.test(question) && /\d\s*(?:%|per ?cent|pct)/i.test(question);
-  return shareRecord && /\b(?:not|isn['\u2019]?t|wasn['\u2019]?t|never) (?:actually )?(?:a|the|any)?\s*(?:new |all-time )?record\b|\bno (?:new )?record\b/i.test(text) ? ["The post's record is for a share of demand, and the data has no record of that for a single moment: how much wind has made in MW doesn't show it wrong. Say you can't confirm whether it's a record, or leave the record out."] : [];
+  return shareRecord && /\b(?:not|isn['\u2019]?t|wasn['\u2019]?t|never) (?:actually )?(?:a|the|any)?\s*(?:new |all-time )?record\b|\bno (?:new )?record\b|\bshows? no (?:[^.]|\.\d){0,40}\brecord\b/i.test(text) && !/\b(?:confirm|verify|check|test|tell)\b/i.test(text) ? ["The post's record is for a share of demand, and the data has no record of that for a single moment: how much wind has made in MW doesn't show it wrong. Say you can't confirm whether it's a record, or leave the record out."] : [];
 }
 // "904 MW, not 925 MW": figures that far apart come from when and how each was read, or how rooftop solar is estimated.
 const CLOSE = 0.03;
@@ -749,6 +749,7 @@ function form(text, long, longest, unused) {
     /https?:|www\.|\b[\w-]+\.(com|au|org|net)\b/i.test(text) && "The text has a link.",
     /[@#]\w/.test(text) && "The text has a tag or a hashtag.",
     unused && "No tool was used.",
+    /\?\s+(?:No|Yes|Wait|Hmm|Actually)\b\s*[:,.]|(?:^|[.!?]\s+)(?:Wait|Hmm|Let me)\b/.test(text) && "The text has your own working in it: give only the answer.",
     /\d\.\d{4,}/.test(text) && "Round the figures: a decimal place or two at most.",
   ].filter(Boolean);
 }
