@@ -138,6 +138,7 @@ out.lackingRefused = await run([reply("I don't have prices.", [], "not_in_data")
   out.afterMidnight = await b.tradingDay({ region: "nsw" }, call, at("2026-12-25T16:00:00Z"));
   
   const units = async (name, a) => { seen.push(a); const m = a.from.slice(5); return { structuredContent: { answer: { rows: [{ unit: "A", station: "Alpha", capacity_mw: 100, energy_mwh: 86400, months_counted: 3, capacity_factor_pct: 40 }, { unit: "B", station: "Beta", capacity_mw: 100, energy_mwh: 21600, months_counted: 3, capacity_factor_pct: 10 }], next_page: null } } }; };
+  out.fleetDrawn = await b.fleetPicture({ fuel: "wind", region: "vic", from: "2026-01", chart: true }, units, at("2026-12-25T10:00:00Z")); out.fleetPlain = await b.fleetPicture({ fuel: "wind", region: "vic", from: "2026-01" }, units, at("2026-12-25T10:00:00Z"));
   out.fleet = await b.fleetCapacityFactor({ fuel: "wind", region: "vic", from: "2026-01" }, units, at("2026-12-25T10:00:00Z")); out.fleetAsked = seen.at(-1);
   out.fleetBad = [await b.fleetCapacityFactor({ fuel: "nuclear", from: "2026-01" }, units, 0), await b.fleetCapacityFactor({ fuel: "wind", from: "2026" }, units, 0), await b.fleetCapacityFactor({ fuel: "wind", from: "2020-01", by: "month" }, units, at("2026-12-25T10:00:00Z"))];
   out.dayBad = [await b.tradingDay({ trading_day: "2027-01-01" }, call, at("2026-12-25T10:00:00Z")), await b.tradingDay({ region: "wa" }, call, at("2026-12-25T10:00:00Z"))];
@@ -428,6 +429,13 @@ class Bot(unittest.TestCase):
         self.assertEqual(self.out["summer"], [False, True, True, False, True, False])
         self.assertIn("clocks in NSW, the ACT, Victoria and Tasmania are an hour ahead of it (6 pm there is 17:00)", self.out["localTold"][0])
         self.assertIn("check_the_hours", self.out["localTold"][1])
+
+    def test_a_fleets_capacity_factor_as_a_chart(self):
+        r = self.out["fleetDrawn"]
+        for name in ("Fleet average", "Highest wind farm", "Lowest wind farm"):
+            self.assertIn(f">{name}<", r["chart"]["svg"])
+        self.assertEqual(r["answer"]["periods"], self.out["fleet"]["answer"]["periods"], "the figures are the same ones")
+        self.assertEqual(self.out["fleetPlain"], self.out["fleet"], "no chart unless it's asked for")
 
     def test_right_now(self):
         r = self.out["rightNow"][0]

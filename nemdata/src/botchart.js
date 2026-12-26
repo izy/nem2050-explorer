@@ -12,7 +12,9 @@ export const DAY = 864e5, W = 1200, H = 675, BOX = { l: 104, r: 36, t: 136, b: 1
 const ms = (date) => Date.parse(`${date}T00:00:00Z`);
 const iso = (t) => new Date(t).toISOString().slice(0, 10);
 const words = (date) => { const [y, m, d] = date.split("-").map(Number); return `${d} ${MONTHS[m - 1]} ${y}`; };
-const esc = (s) => inFont(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+// Words in a picture. One with a piece missing (undefined, NaN, an object where a figure should be) is never drawn.
+const esc = (s) => { if (/\[object |\bundefined\b|\bNaN\b/.test(s)) throw new Error("part of the picture had no figure"); return plain(s); };
+const plain = (s) => inFont(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 export const f1 = (v) => (Math.round(v * 10) / 10).toString();
 export const round = (v, n = 2) => Math.round(v * 10 ** n) / 10 ** n;
 

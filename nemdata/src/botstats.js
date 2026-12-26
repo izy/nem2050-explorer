@@ -74,12 +74,12 @@ export const unitsSaid = (x) => (x.station || x.units ? `${plant(x.station || x.
 export const inOrder = (list) => (list.every((p) => /^(\d{4}|financial year|week from)/.test(p)) ? [...list].sort() : list.every((p) => /^\d\d:/.test(p)) ? [...list].sort() : list);
 
 // Too many rows to read: each line's highest, lowest and average.
-const brief = (rows, field) => {
+const brief = (rows, field, whole) => {
   const by = new Map();
   for (const x of rows) { const k = [x.region, x.station, x.units && x.units.join(" "), x.measure].filter(Boolean).join(", "); by.set(k, [...(by.get(k) || []), x]); }
   return [...by.values()].map((l) => {
     const n = l.filter((x) => typeof x[field] === "number"), hi = n.reduce((a, x) => (x[field] > a[field] ? x : a)), lo = n.reduce((a, x) => (x[field] < a[field] ? x : a));
-    return { ...(l[0].region ? { region: l[0].region } : {}), ...(l[0].station ? { station: l[0].station, units: l[0].units } : {}), measure: l[0].measure, [`average_of_${field}`]: Math.round((100 * n.reduce((a, x) => a + x[field], 0)) / n.length) / 100, highest: hi[field], highest_in: hi.period, lowest: lo[field], lowest_in: lo.period, points: n.length };
+    return { ...(l[0].region ? { region: l[0].region } : {}), ...(l[0].station ? { station: l[0].station, units: l[0].units } : {}), measure: l[0].measure, ...(whole ? {} : { [`average_of_${field}`]: Math.round((100 * n.reduce((a, x) => a + x[field], 0)) / n.length) / 100 }), highest: hi[field], highest_in: hi.period, lowest: lo[field], lowest_in: lo.period, points: n.length };
   });
 };
 
@@ -100,7 +100,8 @@ export async function chartStats(args, call, now = 0) {
     const at = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10), monday = (d) => at(d, -((new Date(`${d}T00:00:00Z`).getUTCDay() + 6) % 7));
     if ((Date.parse(ends[1]) - Date.parse(ends[0])) / 864e5 / piece > 12) return { error: `That's too many ${{ each_hour: "hours", day: "days", week: "weeks" }[inputs.group_by]} for one chart: group by ${{ each_hour: "day", day: "week", week: "month" }[inputs.group_by]}.` };
     for (let d = ends[0], next; d <= ends[1]; d = next) { next = at(per === 7 ? monday(d) : d, piece); const x = await get({ ...inputs, from: d, to: [at(next, -1), ends[1]].sort()[0] }); if (x.error || !x.answer) { b = b || x; continue; } if (!b || !b.answer) b = x; else { b.answer.rows.push(...x.answer.rows); b.answer.to = x.answer.to; } }
-    if (b.answer) delete b.answer.whole_period;
+    // The figures for the whole time are asked for by themselves: an average of the pieces' averages would count part of a week as a whole one.
+    if (b.answer) { const all = await get({ ...inputs, group_by: "none" }); if (all.answer) b.answer.whole_period = all.answer.rows; else delete b.answer.whole_period; }
   } else b = await get(inputs);
   if (b.error || !b.answer) return { error: String(b.error || "no figures").slice(0, 400) };
   b = { ...b, answer: await apartCharging(b.answer, inputs, get) };
@@ -164,7 +165,7 @@ export async function chartStats(args, call, now = 0) {
     const key = new Map(charts.flatMap((c) => (c.names.length > 1 ? c.names.map((n, i) => [n, [...swatches(c, i), c.labels[i], dashOf(c, i)]]) : [])));
     svg = pair({ ...info, key: [...key.values()], panels: charts.map((c, i) => { const r = room(i, c.lo, c.hi); return { ...r, name: c.name, unit: c.unit, dollars: c.dollars, colour: c.names.length > 1 ? null : two(c, 0), marks: marksOf(c, r.y) }; }) });
   }
-  return { chart: { svg, alt: `${title}. ${sub}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}. ${sub}${charts.length > 1 ? `. Two charts, one above the other: ${charts.map((c) => c.name).join("; ")}` : ""}`, plotted: fields.join(", "), ...(runsTo(b.answer, now) ? { figures_run_to: `${runsTo(b.answer, now)}: the rest of the day hasn't happened yet` } : {}), ...b.answer, ...(rows.length > 200 ? { rows: measures.filter((m) => fieldOf.has(m)).flatMap((m) => brief(rows.filter((x) => x.measure === m), fieldOf.get(m))) } : {}) } };
+  return { chart: { svg, alt: `${title}. ${sub}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}. ${sub}${charts.length > 1 ? `. Two charts, one above the other: ${charts.map((c) => c.name).join("; ")}` : ""}`, plotted: fields.join(", "), ...(runsTo(b.answer, now) ? { figures_run_to: `${runsTo(b.answer, now)}: the rest of the day hasn't happened yet` } : {}), ...b.answer, ...(rows.length > 200 ? { rows: measures.filter((m) => fieldOf.has(m)).flatMap((m) => brief(rows.filter((x) => x.measure === m), fieldOf.get(m), b.answer.whole_period)) } : {}) } };
 }
 
 // ---- A scatter: a dot for each 5 minutes, hour or day, by two measures (up to a year of 5 minutes, which takes about 0.1 seconds) ----

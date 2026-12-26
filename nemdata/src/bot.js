@@ -447,6 +447,16 @@ export async function fleetCapacityFactor(args, call, now) {
   if (!periods.length) return { error: "Nothing on hand for that." };
   return { answer: { fuel: args.fuel, region: args.region || "the NEM", from: args.from, to, periods }, note: "Capacity factor: energy sent out over what the units on record would have made at full registered capacity all the time. A farm still being built or commissioned counts at its full registered capacity, which pulls the fleet's figure down. The month under way isn't counted." };
 }
+// The same with a chart of it: a bar for the fleet, its best unit and its worst, for each month or quarter.
+const PLANTS = { wind: "wind farm", solar: "solar farm", coal: "coal unit", gas: "gas unit", hydro: "hydro unit" };
+export async function fleetPicture(args, call, now) {
+  const r = await fleetCapacityFactor(args, call, now);
+  if (!args.chart || r.error) return r;
+  const { answer: a, note } = r, kind = PLANTS[a.fuel], place = (REGIONS.find(([k]) => k === a.region) || [, "The NEM"])[1], share = (x) => (x ? x.capacity_factor_pct : null);
+  const rows = a.periods.flatMap((p) => [["fleet_average", p.fleet_capacity_factor_pct], [`highest_${kind}`, share(p.highest)], [`lowest_${kind}`, share(p.lowest)]].map(([measure, v]) => ({ region: place, period: p.period, measure, capacity_factor_pct: v })));
+  const drawn = await chartStats({ kind: "bars", plot: "capacity_factor_pct", inputs: {}, title: `${place}: ${kind}s' capacity factors` }, async () => ({ structuredContent: { answer: { from: a.from, to: a.to, group_by: args.by || "quarter", rows } } }), now);
+  return drawn.error ? r : { chart: drawn.chart, answer: { chart: drawn.answer.chart, shows: drawn.answer.shows, ...a }, note };
+}
 // A table is filled from any tool that gives rows, the server's or one of these.
 async function tableOf(args, call, now) {
   const known = toolList().map((t) => t.name).filter((n) => !LEFT_OUT.has(n)), own = ["right_now", "trading_day_prices", "fleet_capacity_factor"];
@@ -454,9 +464,9 @@ async function tableOf(args, call, now) {
   const r = await drawTable(args, (name, a) => (own.includes(name) ? OWN_TOOLS.get(name).run(a, call, now) : call(name, a)));
   return r.error ? r : { chart: r.chart, ...forModel({ structuredContent: { answer: r.answer, definitions: r.definitions } }) };
 }
-export const OWN_TOOLS = new Map([["fleet_capacity_factor", { run: fleetCapacityFactor, tool: { type: "function", function: { name: "fleet_capacity_factor",
-  description: "The capacity factor of a whole fleet (all the wind farms, solar farms, coal, gas or hydro units in a region or the NEM), by month, by quarter or over the whole time, with the highest and lowest unit in each. Use this instead of adding up units from rank_units.",
-  parameters: { type: "object", required: ["fuel", "from"], properties: { fuel: { type: "string", enum: FLEETS }, region: { type: "string", enum: REGIONS.map(([k]) => k), description: "Leave out for the NEM." }, from: { type: "string", description: "First month, YYYY-MM." }, to: { type: "string", description: "Last month, YYYY-MM. Leave out for the newest whole month." }, by: { type: "string", enum: ["month", "quarter", "whole"] } } } } } }], ["draw_chart", { run: drawChart, tool: CHART_TOOL }], ["chart_stats", { run: chartStats, tool: STATS_CHART }], ["draw_table", { run: tableOf, tool: TABLE_TOOL }], ["about_the_market", { run: aboutTheMarket, tool: FACT_TOOL }], ["right_now", { run: rightNow, tool: NOW_TOOL }], ["trading_day_prices", { run: tradingDay, tool: { type: "function", function: { name: "trading_day_prices",
+export const OWN_TOOLS = new Map([["fleet_capacity_factor", { run: fleetPicture, tool: { type: "function", function: { name: "fleet_capacity_factor",
+  description: "The capacity factor of a whole fleet (all the wind farms, solar farms, coal, gas or hydro units in a region or the NEM), by month, by quarter or over the whole time, with the highest and lowest unit in each; and, with chart true, a chart of all three attached to your reply. Use this instead of adding up units from rank_units.",
+  parameters: { type: "object", required: ["fuel", "from"], properties: { fuel: { type: "string", enum: FLEETS }, region: { type: "string", enum: REGIONS.map(([k]) => k), description: "Leave out for the NEM." }, from: { type: "string", description: "First month, YYYY-MM." }, to: { type: "string", description: "Last month, YYYY-MM. Leave out for the newest whole month." }, by: { type: "string", enum: ["month", "quarter", "whole"] }, chart: { type: "boolean", description: "true when the post asks for a chart or graph of it." } } } } } }], ["draw_chart", { run: drawChart, tool: CHART_TOOL }], ["chart_stats", { run: chartStats, tool: STATS_CHART }], ["draw_table", { run: tableOf, tool: TABLE_TOOL }], ["about_the_market", { run: aboutTheMarket, tool: FACT_TOOL }], ["right_now", { run: rightNow, tool: NOW_TOOL }], ["trading_day_prices", { run: tradingDay, tool: { type: "function", function: { name: "trading_day_prices",
   description: "Only for a volume-weighted price (VWAP), or when someone says trading day or market day, which runs 4 am to 4 am: that day so far, or an earlier one, with each region's volume-weighted price, plain average, highest and lowest 5-minute price and demand, and the NEM's volume-weighted price. It leaves out midnight to 4 am, so never use it for \"today\" or \"today so far\": for that, interval_stats with measure price and from today's date gives the plain average, the highest and the lowest since midnight, with their times. A reply with a figure from here has to say \"since 4 am\" or \"trading day\".",
   parameters: { type: "object", required: [], properties: { region: { type: "string", enum: REGIONS.map(([k]) => k), description: "Leave out for all five and the NEM." }, trading_day: { type: "string", description: "The date it starts, YYYY-MM-DD. Leave out for the current one." } } } } } }]]);
 
@@ -976,7 +986,7 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
       } else {
         const args = unwrapped(withoutNulls(c.args), tools.get(c.name));
         const own = OWN_TOOLS.get(c.name);
-        drew = drew || ["draw_table", "draw_chart", "chart_stats"].includes(c.name);
+        drew = drew || ["draw_table", "draw_chart", "chart_stats"].includes(c.name) || args.chart === true;
         try { answer = own ? await own.run(args, call, now) : await measuredBattery(c.name, await serverTool(c.name, args, call), call); } catch { answer = { error: "That tool failed just now. Try once more, or another way." }; }
         if (answer.chart) {   // the last picture drawn is the one that goes: an earlier one is no longer attached
           const { chart: drawn, ...rest } = answer;
