@@ -277,6 +277,12 @@ out.rightNow = (await b.rightNow({ region: "sa" }, nowCall, Date.parse("2026-12-
 // Who set the price over a month: the ten that did most often, named, in place of a count for hundreds.
 const many = Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`UNIT${i}`, 300 - i])), setters = async () => ({ structuredContent: { answer: { region: "Queensland", rows: [{ month: "2026-11", region: "Queensland", intervals: 1000, share_pct: { coal: 60 }, units: many, companies: { Alpha: 20, Bravo: 640 } }], unit_info: Object.fromEntries(Object.keys(many).map((k) => [k, { station: `Station of ${k} with a long name`, company: "Bravo", fuel: "coal" }])) } } });
 out.setters = await b.serverTool("who_set_the_price", {}, setters);
+// What's been built, by state and by year.
+out.built = (await b.serverTool("whats_been_built", { kind: "battery" }, async () => ({ structuredContent: { answer: { region: "the NEM", kind: "battery", mw_added_by_year: { 2025: { battery: 100 }, 2026: { battery: 60.5 } }, pages: 1, units: [{ unit: "A", region: "Victoria", added_mw: 100 }, { unit: "B", region: "Queensland", added_mw: 40.5 }, { unit: "C", region: "Queensland", added_mw: 20 }] } } }))).answer;
+out.oneOfTwo = (await b.serverTool("interconnector_flows", { link: "QNI" }, async () => ({ structuredContent: { answer: { rows: [] } } }))).one_of_two;
+// Numbers that aren't figures, and a highest price that came twice.
+const twice = [{ answer: { rows: [{ region: "South Australia", highest_price: 23200, highest_at: "2026-12-15 06:35", intervals_at_highest: 2, unit: "GSTONE2" }] } }], says = (text) => b.checkReply({ kind: "answer", text, figures: [{ shown: "$23,200/MWh", value: 23200, from: "highest_price" }] }, twice, "SA's highest price?", at26);
+out.plainNumbers = [says("South Australia's highest was $23,200/MWh at 6:35 am on 15 December, in a single interval."), says("South Australia's highest was $23,200/MWh at 6:35 am on 15 December."), says("1) South Australia, $23,200/MWh, at 6:35 am on 15 December."), says("South Australia's highest was $23,200/MWh, set by Gladstone unit 2.")];
 // A post answered long after it was written: "current" is from then. One answered within minutes isn't told.
 out.late = []; for (const ago of [14 * 3600e3, 5 * 60e3]) { const now = Date.parse("2026-12-26T03:00:00Z"); await b.answerQuestion("price for the current market day?", { now, tools, model: "anthropic/claude-haiku-5.5", before: { asked: now - ago }, ai: async (m) => { out.late.push(JSON.stringify(m)); return reply("", [], "stop"); }, call: async () => ({ structuredContent: {} }) }); }
 // Rooftop solar up to now: AEMO's estimate runs to 00:30, its forecast stands in for the last 5 minutes. All five states alike.
@@ -445,6 +451,18 @@ class Bot(unittest.TestCase):
     def test_right_now(self):
         r = self.out["rightNow"][0]
         self.assertEqual((r["region"], r["interval_ending"], r["price"], r["batteries_charging_mw"], r["rooftop_solar_mw"], r["rooftop_solar_as_of"]), ("South Australia", "2026-12-26 06:00", 12, 3, 90, "2026-12-26 05:55"))
+
+    def test_whats_been_built_by_state_and_year(self):
+        built = self.out["built"]
+        self.assertEqual(built["by_state"], [{"region": "Queensland", "capacity_added_mw": 60.5, "units": 2}, {"region": "Victoria", "capacity_added_mw": 100, "units": 1}])
+        self.assertEqual(built["by_year"], [{"year": "2025", "capacity_added_mw": 100}, {"year": "2026", "capacity_added_mw": 60.5}])
+        self.assertIn("flow between qld and nsw", self.out["oneOfTwo"])
+
+    def test_numbers_that_arent_figures_and_a_price_reached_twice(self):
+        single, fine, numbered, unit = self.out["plainNumbers"]
+        self.assertEqual(len(single), 1)
+        self.assertIn("2 five-minute intervals, not one", single[0])
+        self.assertEqual([fine, numbered, unit], [[], [], []])
 
     def test_who_set_the_price_most_often(self):
         row = self.out["setters"]["answer"]["rows"][0]
