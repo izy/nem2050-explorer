@@ -249,7 +249,7 @@ class Pictures(unittest.TestCase):
 
     def test_the_colours_are_the_ones_in_common_use(self):
         self.assertEqual(self.out["colours"]["bands"], {"brown_coal": "#8B4513", "black_coal": "#666666", "gas": "#FFA500", "biomass": "#FFA500", "diesel": "#FF6600", "hydro": "#4682B4", "pumped_hydro": "#473593", "other": "#8a8f93",
-            "battery": "#00FFFF", "wind": "#008000", "solar": "#FFFF00", "rooftop": "#FFF799", "rooftop_forecast": "#FFF799", "battery_charging": "#009999", "pumping": "#66C2C2", "loads": "#06C2C2"})
+            "battery": "#00FFFF", "wind": "#008000", "solar": "#FFFF00", "rooftop": "#FFF799", "battery_charging": "#009999", "pumping": "#66C2C2", "loads": "#06C2C2"})
         self.assertEqual(self.out["colours"]["links"], {"Terranora": "#ff69b4", "QNI": "#9f339f", "Basslink": "#600060", "Murraylink": "#dd99dd", "Heywood": "#A050A0", "VNI": "#C080C0", "EnergyConnect": "#E6D6E6"})
         self.assertEqual(self.out["colours"]["load"], "#06C2C2")
         self.assertEqual(self.out["colours"]["edged"], ["#8B4513", "#666666", "#473593", "#600060"], "the dark ones get a light edge")
@@ -355,19 +355,19 @@ class Pictures(unittest.TestCase):
 
     def test_the_last_part_of_today_has_aemos_forecast_of_rooftop_solar(self):
         svg, a, t = self.out["today"]["svg"], self.out["today"]["answer"], self.texts("today")
-        self.assertIn("Rooftop solar, AEMO's forecast", t)
-        self.assertIn("rooftop solar to 11 am, then AEMO's forecast of it", " ".join(t))
-        self.assertEqual(len(re.findall(r'<path fill="url\(#p1fff799\)"', svg)), 1, "striped, so it can't be taken for the estimate")
-        self.assertEqual(a["energy_mwh"]["rooftop"], round(1000 * 132 / 12), "in no total")
-        self.assertEqual(a["energy_mwh"], self.out["todayNone"]["answer"]["energy_mwh"])
-        self.assertEqual(a["most_generation"], self.out["todayNone"]["answer"]["most_generation"])
-        self.assertIn("is a forecast, not what the panels made, and isn't in any figure here", a["rooftop_solar"])
+        self.assertIn("Rooftop solar (includes AEMO's forecast from 11 am)", t)
+        self.assertNotIn("Rooftop solar", t)
+        self.assertNotIn("url(#p1fff799)", svg, "one colour: the key says it")
+        rest = self.out["todayNone"]["answer"]["energy_mwh"]
+        self.assertEqual((a["energy_mwh"]["rooftop"], rest["rooftop"]), (round((1000 * 132 + 1100 * 10) / 12), 1000 * 11), "the figures are the picture's: to 11:50, and to 11:00 without a forecast")
+        self.assertEqual({k: v for k, v in a["energy_mwh"].items() if k != "rooftop"}, {k: v for k, v in rest.items() if k != "rooftop"})
+        self.assertIn('says "including AEMO\'s forecast from 11 am"', a["rooftop_solar"])
         for name in ("todayNone", "todayDark", "todayNemLacks", "byFuel"):
-            self.assertNotIn("Rooftop solar, AEMO's forecast", self.texts(name), name)
+            self.assertNotIn("forecast", " ".join(self.texts(name)), name)
             self.assertNotIn("forecast", json.dumps(self.out[name]["answer"]), name)
         self.assertIn("rooftop solar to 11 am", " ".join(self.texts("todayNone")))
-        self.assertIn("Rooftop solar, AEMO's forecast", self.texts("todayNem"))
-        self.assertEqual(self.out["todayNem"]["answer"]["energy_mwh"]["rooftop"], 5 * 1000 * 11)
+        self.assertIn("Rooftop solar (includes AEMO's forecast from 11 am)", self.texts("todayNem"))
+        self.assertEqual(self.out["todayNem"]["answer"]["energy_mwh"]["rooftop"], round(5 * (1000 * 132 + 1100 * 10) / 12))
 
     def test_the_forecast_goes_with_the_right_half_hours(self):
         # The half hours that end at 7:30 pm, 8 pm and 8:30 pm are intervals 228 to 245, counted from 0.
