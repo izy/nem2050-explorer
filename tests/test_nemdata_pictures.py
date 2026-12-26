@@ -95,7 +95,23 @@ const files = { SITE_ENV: "dev", SITE: { get: async (k) => (FILES[k] ? { text: a
 out.partsByDay = (await parts({ region: "nsw", from: "2026-11-01", to: "2026-11-03", detail: "daily" })).answer.rows; out.partsByMonth = (await parts({ region: "nsw,vic", from: "2026-11-01", to: "2026-11-02", detail: "monthly" })).answer.rows;
 FILES["units/output/month/sa/2026-11.json"] = { dates: ["2026-11-01"], days_held: ["2026-11-01"], units: { ANGAST1: unit("other", "generator", [44], [0]) } };
 out.partsOfOne = (await parts({ region: "sa", from: "2026-11-01", to: "2026-11-01", detail: "monthly" })).answer; out.partsOfAll = (await parts({ region: "nsw,sa", from: "2026-11-01", to: "2026-11-01", detail: "monthly" })).answer;
+FILES["units/output/nsw/2026-12-24.json"] = { about: {}, units: {} };
+out.forecasts = await (async () => { const f = { ...files, SITE: { ...files.SITE, get: async (k) => (k === "_collect/forecast/latest.json" ? { text: async () => JSON.stringify({ made_at: "2026-12-25T20:01", ends: ["2026-12-25T20:30"], regions: { nsw: { price: [1], demand: [1], net_imports: [1], wind: [1], solar: [1] } } }) } : k === "_collect/forecast/rooftop.json" ? { text: async () => JSON.stringify({ made_at: "2026-12-25T19:30", ends: ["2026-12-24T19:30", "2026-12-24T20:00", "2026-12-24T20:30"], regions: { nsw: [30, 20, 10] } }) } : files.SITE.get(k)) } };
+  const at = async (from) => { const r = (await runTool(f, "fuel_parts", { region: "nsw", from, detail: "5min" }, now, null)).structuredContent.answer.rows[0]; return r && r.rooftop_forecast ? r.rooftop_forecast.flatMap((v, i) => (v === null ? [] : [[i, v]])) : null; }; return { yesterday: await at("2026-12-24"), past: await at("2026-11-20") }; })();
 const fives = (await parts({ region: "nsw", from: "2026-11-20", detail: "5min" })).answer.rows[0]; out.partsByFive = Object.fromEntries(Object.entries(fives).map(([k, v]) => [k, Array.isArray(v) ? [v.length, v[0], v[1]] : v]));
+
+// ---- Today so far: 11:50 am, with AEMO's rooftop solar estimate to 11 am and its forecast from there ----
+const noon = Date.parse("2026-12-20T01:52:00Z"), soFar = (lacks = [], forecast = 1100) => async (name, a) => {
+  if (name === "fuel_parts") { const r = (await grid(true)(name, a)).structuredContent.answer.rows; return { structuredContent: { answer: { rows: r.map((x) => (forecast === null || lacks.includes(x.region) ? x : { ...x, rooftop_forecast: many(288, (i) => (i >= 126 ? forecast : null)) })) } } }; }
+  const r = (await grid(true)(name, a)).structuredContent.answer.intervals;
+  return { structuredContent: { answer: { intervals: a.date === "2026-12-20" ? r.slice(0, 142).map((x, i) => (i >= 132 ? { ...x, rooftop: null } : x)) : r } } };
+};
+const nowOn = { what: "generation", regions: ["nsw"], period: "today" };
+keep("today", await drawChart(nowOn, soFar(), noon)); keep("todayNone", await drawChart(nowOn, soFar([], null), noon)); keep("todayDark", await drawChart(nowOn, soFar([], 0), noon));
+keep("todayNem", await drawChart({ ...nowOn, regions: ["nem"] }, soFar(), noon)); keep("todayNemLacks", await drawChart({ ...nowOn, regions: ["nem"] }, soFar(["Tasmania"]), noon));
+keep("marketDay", await drawChart({ ...nowOn, period: "trading_day" }, soFar(), noon)); keep("todayPrice", await drawChart({ what: "price_and_demand", regions: ["qld"], period: "today" }, soFar(), noon));
+const early = async (name, a) => { const r = await grid(true)(name, a); if (r.structuredContent.answer.intervals) r.structuredContent.answer.intervals.length = 20; return r; };
+keep("earlyPrice", await drawChart({ what: "price", regions: ["qld"], period: "today" }, early, Date.parse("2026-12-19T15:42:00Z")));
 
 // ---- What was on offer at a time ----
 const offered = async (name, a) => { asked.push([name, a]); return { structuredContent: { answer: { region: "Queensland", date: a.date || "2026-12-24", units: { "W/HOE#1": { fuel: "hydro" }, "BARRON-1": { fuel: "hydro" }, CPP_3: { fuel: "coal" }, MSTUART1: { fuel: "other" }, WDBESS1: { fuel: "battery" }, PUMP1: { fuel: "hydro" }, DR1: { fuel: "other" } },
@@ -233,7 +249,7 @@ class Pictures(unittest.TestCase):
 
     def test_the_colours_are_the_ones_in_common_use(self):
         self.assertEqual(self.out["colours"]["bands"], {"brown_coal": "#8B4513", "black_coal": "#666666", "gas": "#FFA500", "biomass": "#FFA500", "diesel": "#FF6600", "hydro": "#4682B4", "pumped_hydro": "#473593", "other": "#8a8f93",
-            "battery": "#00FFFF", "wind": "#008000", "solar": "#FFFF00", "rooftop": "#FFF799", "battery_charging": "#009999", "pumping": "#66C2C2", "loads": "#06C2C2"})
+            "battery": "#00FFFF", "wind": "#008000", "solar": "#FFFF00", "rooftop": "#FFF799", "rooftop_forecast": "#FFF799", "battery_charging": "#009999", "pumping": "#66C2C2", "loads": "#06C2C2"})
         self.assertEqual(self.out["colours"]["links"], {"Terranora": "#ff69b4", "QNI": "#9f339f", "Basslink": "#600060", "Murraylink": "#dd99dd", "Heywood": "#A050A0", "VNI": "#C080C0", "EnergyConnect": "#E6D6E6"})
         self.assertEqual(self.out["colours"]["load"], "#06C2C2")
         self.assertEqual(self.out["colours"]["edged"], ["#8B4513", "#666666", "#473593", "#600060"], "the dark ones get a light edge")
@@ -336,6 +352,33 @@ class Pictures(unittest.TestCase):
         self.assertNotIn("Batteries", t, "none of it was available")
         self.assertIn("The price was $76/MWh", " ".join(t))
         self.assertEqual(self.out["bidErrors"], ["A bid stack is one state's: name it.", "at is a time of day, HH:MM, such as 18:00.", "The final bids aren't all in yet."])
+
+    def test_the_last_part_of_today_has_aemos_forecast_of_rooftop_solar(self):
+        svg, a, t = self.out["today"]["svg"], self.out["today"]["answer"], self.texts("today")
+        self.assertIn("Rooftop solar, AEMO's forecast", t)
+        self.assertIn("rooftop solar to 11 am, then AEMO's forecast of it", " ".join(t))
+        self.assertEqual(len(re.findall(r'<path fill="url\(#p1fff799\)"', svg)), 1, "striped, so it can't be taken for the estimate")
+        self.assertEqual(a["energy_mwh"]["rooftop"], round(1000 * 132 / 12), "in no total")
+        self.assertEqual(a["energy_mwh"], self.out["todayNone"]["answer"]["energy_mwh"])
+        self.assertEqual(a["most_generation"], self.out["todayNone"]["answer"]["most_generation"])
+        self.assertIn("is a forecast, not what the panels made, and isn't in any figure here", a["rooftop_solar"])
+        for name in ("todayNone", "todayDark", "todayNemLacks", "byFuel"):
+            self.assertNotIn("Rooftop solar, AEMO's forecast", self.texts(name), name)
+            self.assertNotIn("forecast", json.dumps(self.out[name]["answer"]), name)
+        self.assertIn("rooftop solar to 11 am", " ".join(self.texts("todayNone")))
+        self.assertIn("Rooftop solar, AEMO's forecast", self.texts("todayNem"))
+        self.assertEqual(self.out["todayNem"]["answer"]["energy_mwh"]["rooftop"], 5 * 1000 * 11)
+
+    def test_the_forecast_goes_with_the_right_half_hours(self):
+        # The half hours that end at 7:30 pm, 8 pm and 8:30 pm are intervals 228 to 245, counted from 0.
+        self.assertEqual(self.out["forecasts"], {"yesterday": [[i, 30 - 10 * ((i - 228) // 6)] for i in range(228, 246)], "past": None})
+
+    def test_a_day_so_far_ends_at_the_next_hour(self):
+        self.assertEqual([x for x in self.texts("today") if re.fullmatch(r"\d+ [ap]m", x)], ["12 am", "2 am", "4 am", "6 am", "8 am", "10 am", "12 pm"])
+        self.assertEqual([x for x in self.texts("marketDay") if re.fullmatch(r"\d+ [ap]m", x)], ["4 am", "6 am", "8 am", "10 am", "12 pm"])
+        self.assertEqual([x for x in self.texts("todayPrice") if re.fullmatch(r"\d+ [ap]m", x)][-1], "12 pm")
+        self.assertEqual([x for x in self.texts("earlyPrice") if re.fullmatch(r"\d+ [ap]m", x)], ["12 am", "1 am", "2 am", "3 am", "4 am", "5 am", "6 am"], "six hours at the least")
+        self.assertEqual([x for x in self.texts("byFuel") if re.fullmatch(r"\d+ [ap]m", x)][-1], "12 am", "a whole day is as it was")
 
 
 if __name__ == "__main__":

@@ -262,6 +262,7 @@ export async function drawChart(args, call, now) {
       }
       if (regions.some((r) => !got[r].length)) return { error: "Nothing on hand for that time." };
       const last = Math.min(...regions.map((r) => got[r][got[r].length - 1].t)), cut = last < end;
+      if (cut && end > nem && period !== "last_24_hours") end = Math.min(end, Math.max(start + 6 * 3600e3, Math.ceil(last / 3600e3) * 3600e3));   // a day so far ends at the next hour, not in a blank
       const when = (t) => clock(Math.round(((t % DAY) + DAY) % DAY / 60e3)), one = iso(start) === iso(last - 1), both = `${when(start)}${one ? "" : `, ${words(iso(start))},`} to ${when(last)}`;
       const said = trading ? `Market day of ${words(iso(start))}, ${when(start)} to ${when(last)}${cut ? " so far" : ""}` : one ? `${words(iso(start))}, ${last - start >= DAY ? "midnight to midnight" : both.replace("12 am", "midnight")}${cut && period !== "last_24_hours" ? " so far" : ""}` : (last - start) % DAY === 0 && start % DAY === 0 ? `${words(iso(start))} to ${words(iso(last - 1))}` : `${both}, ${words(iso(last - 1))}`;
       if (what === "generation") {
@@ -269,16 +270,21 @@ export async function drawChart(args, call, now) {
         const states = regions[0] === "nem" ? FIVE : regions, parts = await partsOf(call, states, iso(start), dayOf(stop), "5min");
         const pts = got[regions[0]].map((p) => ({ t: p.t, each: p.each || [p] })).filter((p) => p.each.every(ran)).map(({ t, each }) => {
           const at = Math.round((t - ms(dayOf(t))) / 3e5) - 1, q = states.map((r) => { const x = parts.get(`${REGION_SAID[r]}|${dayOf(t)}`); return x ? Object.fromEntries(Object.entries(x).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, v[at]])) : null; });
-          return { t, ...Object.fromEntries(FUELS.map((k) => [k, k === "rooftop" ? sumOf(each, k) : each.reduce((s, x) => s + (x[k] || 0), 0)])), charging: each.reduce((s, x) => s + (x.charging || 0), 0), split: states.every((r, i) => !hasPumps(r) || q[i]), bands: sumBands(each.map((x, i) => bandsOf(states[i], x, q[i]))) };
+          return { t, ...Object.fromEntries(FUELS.map((k) => [k, k === "rooftop" ? sumOf(each, k) : each.reduce((s, x) => s + (x[k] || 0), 0)])), charging: each.reduce((s, x) => s + (x.charging || 0), 0), forecast: sumOf(each.map((x, i) => ({ mw: x.rooftop ?? (q[i] || {}).rooftop_forecast })), "mw"), split: states.every((r, i) => !hasPumps(r) || q[i]), bands: sumBands(each.map((x, i) => bandsOf(states[i], x, q[i]))) };
         });
         if (!pts.length) return { error: "No output by fuel on hand for that time." };
+        // AEMO's estimate of rooftop solar is half an hour or more behind the rest. From its end, today's picture has AEMO's forecast of it, striped, where
+        // every state has one. It's in no total.
+        const lastRoof = [...pts].reverse().find((p) => typeof p.rooftop === "number"), ahead = pts.filter((p) => (!lastRoof || p.t > lastRoof.t) && p.forecast !== null);
+        for (const p of ahead) { p.bands.rooftop = 0; p.bands.rooftop_forecast = p.forecast; }
+        const guessed = ahead.some((p) => p.forecast > 0);
         // Today's newest prices can be ahead of its output: as the tools do, the time since the last reading counts as that reading.
         const newest = pts[pts.length - 1], counted = cut ? [...pts, ...got[regions[0]].filter((p) => p.t > newest.t).map((p) => ({ ...newest, rooftop: sumOf(p.each || [p], "rooftop") }))] : pts;
-        const mwh = Object.fromEntries([...FUELS, "charging"].map((k) => [k, Math.round(counted.reduce((s, p) => s + (p[k] || 0), 0) / 12)])), whole = pts.every((p) => p.split), { used, ...of } = inParts(counted.map((p) => p.bands), 12, whole, states), lastRoof = [...pts].reverse().find((p) => typeof p.rooftop === "number");
-        const roof = !lastRoof ? `no rooftop solar estimate${cut ? " yet" : ""}` : lastRoof.t < last ? `rooftop solar to ${when(lastRoof.t)}` : "";
+        const mwh = Object.fromEntries([...FUELS, "charging"].map((k) => [k, Math.round(counted.reduce((s, p) => s + (p[k] || 0), 0) / 12)])), whole = pts.every((p) => p.split), { used, ...of } = inParts(counted.map((p) => p.bands), 12, whole, states);
+        const roof = !lastRoof ? `no rooftop solar estimate${cut ? " yet" : ""}${guessed ? ", so AEMO's forecast of it" : ""}` : lastRoof.t < last ? `rooftop solar to ${when(lastRoof.t)}${guessed ? ", then AEMO's forecast of it" : ""}` : "";
         const peak = pts.reduce((m, p) => { const v = FUELS.reduce((s, k) => s + (p[k] || 0), 0); return v > m.v ? { v, t: p.t } : m; }, { v: 0 });
         const svg = areas(pts, start, end, { title, sub: `${said}. NEM time, every 5 minutes${roof ? `; ${roof}` : ""}${tumut(states, used)}` }, whole ? {} : TOGETHER);
-        return { chart: { svg, alt: `${title}. ${said}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}. ${said}`, energy_mwh: totals(mwh, used), ...of, most_generation: { mw: Math.round(peak.v), at: new Date(peak.t).toISOString().slice(0, 16) }, ...(roof ? { rooftop_solar: roof } : {}) } };
+        return { chart: { svg, alt: `${title}. ${said}.` }, answer: { chart: "drawn, and attached to the reply", shows: `${title}. ${said}`, energy_mwh: totals(mwh, used), ...of, most_generation: { mw: Math.round(peak.v), at: new Date(peak.t).toISOString().slice(0, 16) }, ...(roof ? { rooftop_solar: `${roof}${guessed ? ". The striped last part of the picture is a forecast, not what the panels made, and isn't in any figure here" : ""}` } : {}) } };
       }
       const x = (t) => BOX.l + ((t - start) / (end - start)) * (W - BOX.l - BOX.r), k = what;
       const setOf = (f) => regions.map((r) => ({ name: REGIONS[r].replace("the NEM", "The NEM"), colour: LINES[r], points: got[r].flatMap((p, i) => [...(i && p.t - got[r][i - 1].t > 3e5 ? [{ at: p.t - 3e5, v: null }] : []), { at: p.t, v: p[f] }]) }));

@@ -829,7 +829,7 @@ export const billed = (model, out) => { const u = readUsage(out), p = BOT_MODELS
 const ATTACHED = "drawn, and attached to the reply";
 // A post that asks for a picture, and a text that says where one is: on X it's under the words, and "attached" is right anywhere.
 const WANTS = /(?<!\b(?:on|off|under|to|at) (?:the )?)\b(table|chart|graph|plot|histogram|pie)\b(?!s? of contents)/i;
-export const placed = (text) => String(text || "").replace(/\b(?:drawn|shown|pictured|attached|given|listed) (?:above|below)\b/gi, "attached").replace(/\b(the|this) (table|chart|graph|picture|image) (?:above|below)(?=\s*(?:[.,;:)]|$|shows|has|gives|is|ranks))/gi, "$1 attached $2").replace(/\b(see|in) (?:above|below)(?=\s*[.)]|$)/gi, "attached");
+export const placed = (text) => String(text || "").replace(/\b(p)ie (chart|graph)(?= (?:is )?attached)/gi, (a, p, c) => (p === "P" ? c[0].toUpperCase() + c.slice(1) : c)).replace(/\b(?:drawn|shown|pictured|attached|given|listed) (?:above|below)\b/gi, "attached").replace(/\b(the|this) (table|chart|graph|picture|image) (?:above|below)(?=\s*(?:[.,;:)]|$|shows|has|gives|is|ranks))/gi, "$1 attached $2").replace(/\b(see|in) (?:above|below)(?=\s*[.)]|$)/gi, "attached");
 // A tool saying it was asked wrongly, not that it doesn't have something.
 const MISUSED = /^(Unknown argument|That tool failed|That answer is too long|Say which|Give |from and to|start and end)|takes:|must be|needs a|name it in/i;
 const withoutNulls = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v !== null && v !== ""));
