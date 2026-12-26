@@ -53,7 +53,7 @@ export const LINES = {
   not_in_data: "That isn't in the data I have. What is: link in bio.",
   outside: "That's off my grid. I cover NSW (with the ACT), Queensland, Victoria, South Australia and Tasmania.",
   opinion: "I don't do opinions, only numbers. Ask me for one: price, fuel, batteries, any state in the NEM.",
-  chat: "I was built to answer questions about the power grid. Ask me one.",
+  chat: "I'm a bot that answers questions about the power grid. Ask me one.",
   danger: "Don't open it or touch it. Keep clear, switch it off at the main switch only if that's safe, and call a licensed electrician or your installer. If there's smoke or fire, call 000.",
   unclear: "I can't tell what you're asking: I only read words, not pictures or posts that are gone. Ask me in full: what, which state and when.",
   nothing: null,
@@ -591,7 +591,7 @@ export function modelInput(model, messages, tools) {
     for (const m of messages.filter((x) => x.role !== "system")) {
       const role = m.role === "assistant" ? "assistant" : "user";
       const parts = m.role === "tool" ? [{ type: "tool_result", tool_use_id: m.tool_call_id, content: m.content }]
-        : [...(m.content ? [{ type: "text", text: m.content }] : []), ...(m.tool_calls || []).map((c) => ({ type: "tool_use", id: c.id, name: c.function.name, input: JSON.parse(c.function.arguments) }))];
+        : [...(m.content && m.content.trim() ? [{ type: "text", text: m.content }] : []), ...(m.tool_calls || []).map((c) => ({ type: "tool_use", id: c.id, name: c.function.name, input: asObject(c.function.arguments) || {} }))];   // text that is only spaces, or inputs that aren't an object, are refused
       if (turns.length && turns[turns.length - 1].role === role) turns[turns.length - 1].content.push(...parts); else turns.push({ role, content: parts });
     }
     const last = turns[turns.length - 1].content;
@@ -674,7 +674,7 @@ export async function answerQuestion(post, { ai, call, now, model = BOT_MODEL, r
     for (const [n, c] of calls.entries()) {
       let answer;
       if (n >= 5) answer = { error: "Up to five at a time." };
-      else if (!c.args) { answer = { error: "The arguments weren't valid JSON. Try again." }; trace.push({ tool: c.name, error: answer.error }); }
+      else if (!asObject(c.args)) { answer = { error: "The arguments weren't valid JSON. Try again." }; trace.push({ tool: c.name, error: answer.error }); }
       else if (c.name === "send_reply") {
         const kind = c.args.kind;
         const lacking = kind === "not_in_data" && tidy(c.args.text) !== "";
