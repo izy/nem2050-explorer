@@ -8,7 +8,7 @@ import { yearFigures } from "../yearfigures.js";
 
 const PER = 288, FIRST = "2010-11-01", ROOFTOP_FROM = "2016-08-01";
 const FIVE_MINUTE_SETTLEMENT = "2021-10-01";
-export const MOST_FILES = 110, MOST_ROWS = 200, MOST_LISTED = 25;
+export const MOST_FILES = 110, MOST_ROWS = 200, MOST_LISTED = 25, TIES = 40;
 // The most work in one answer, in days of one 5-minute series read (a year's file is 365): a Worker has 15 seconds of processing (wrangler.jsonc) and 128 MB
 // for everything, and the heaviest questions take about 4 seconds. KEEP: up to this much, what a ranking read is kept for its second time through.
 const MOST_WORK = 75000, KEEP = 15000;
@@ -522,23 +522,23 @@ export default function add(kit) {
   }
   // The names of a change's figures, by what changed.
   const CHANGED = { price: ["price_", ""], service: ["price_", ""], price_gap: ["gap_", ""], share: ["", "_pct_points"], intensity: ["", "_tonnes_per_mwh"], temperature: ["temperature_", ""] }, changed = (s) => CHANGED[s.was] || ["", "_mw"];
-  const newGroup = () => ({ zero: 0, least: Infinity, open: false, n: 0, first: 0, last: 0, sum: 0, sq: 0, top: 0, under: 0, hi: -Infinity, lo: Infinity, hiAt: 0, loAt: 0, pos: 0, neg: 0, up: 0, down: 0, w: 0, ws: 0, could: 0, days: 0, most: 0, mostDay: null, enough: 0, x: 0, xx: 0, xy: 0, y: 0, yy: 0, m: 0,
+  const newGroup = () => ({ zero: 0, least: Infinity, open: false, n: 0, first: 0, last: 0, sum: 0, sq: 0, top: 0, under: 0, hi: -Infinity, lo: Infinity, hiAt: 0, loAt: 0, hiN: 0, loN: 0, pos: 0, neg: 0, up: 0, down: 0, w: 0, ws: 0, could: 0, days: 0, most: 0, mostDay: null, enough: 0, x: 0, xx: 0, xy: 0, y: 0, yy: 0, m: 0,
     gaps: 0, gapHi: 0, gapLo: 0, wide: null, narrow: null, gapDays: 0, gone: 0, later: 0, d0: -1, d1: -1, p0: -1, p1: -1, pairs: null });
   const groupIn = (groups, k) => { let g = groups.get(k); if (!g) groups.set(k, g = newGroup()); return g; };
   // Adds intervals idx[a] to idx[b - 1] to a group, in order. at: where the piece starts in the time asked.
   function take(g, x, idx, a, b, at) {
     const { v, top, under, raw } = x.s;
-    let { sum, sq, hi, lo, hiAt, loAt, pos, neg, up, down } = g;
+    let { sum, sq, hi, lo, hiAt, loAt, hiN, loN, pos, neg, up, down } = g;
     for (let j = a; j < b; j++) {
       const k = idx[j], z = v[k];
       sum += z; sq += z * z;
-      if (z > hi) { hi = z; hiAt = at + k; }
-      if (z < lo) { lo = z; loAt = at + k; }
+      if (z > hi) { hi = z; hiAt = at + k; hiN = 1; } else if (z === hi) hiN++;
+      if (z < lo) { lo = z; loAt = at + k; loN = 1; } else if (z === lo) loN++;
       if (raw) { if (raw[k] === 1) pos++; else if (raw[k] === -1) neg++; } else if (z > 0) { pos += z; up++; } else if (z < 0) { neg -= z; down++; }
     }
     if (!g.n) g.first = at + idx[a];
     g.last = at + idx[b - 1];
-    Object.assign(g, { sum, sq, hi, lo, hiAt, loAt, pos, neg, up, down }); g.n += b - a;
+    Object.assign(g, { sum, sq, hi, lo, hiAt, loAt, hiN, loN, pos, neg, up, down }); g.n += b - a;
     if (top) { let t = g.top, u = g.under, least = g.least; for (let j = a; j < b; j++) { const y = under[idx[j]]; t += top[idx[j]]; u += y; if (y < least) least = y; } g.top = t; g.under = u; g.least = least; }
     if (x.weight) for (let j = a; j < b; j++) { const k = idx[j], w = x.weight[k]; if (w > 0) { g.w += w; g.ws += w * x.paid[k]; } }
     if (x.match) for (let j = a; j < b; j++) { const k = idx[j], y = x.match[k], z = v[k]; if (!Number.isNaN(y)) { g.m++; g.x += z; g.xx += z * z; g.y += y; g.yy += y * y; g.xy += z * y; } }
@@ -629,7 +629,7 @@ export default function add(kit) {
     // A figure that comes each half hour or hour is ranked by those: by 5 minutes, one hot hour would fill the list twelve times over.
     const step = q.top && !q.top.t.of ? (q.top.t.measure === "temperature" ? 12 : HALF_HOURLY.has(q.top.t.measure) ? 6 : 1) : 1, own = q.change && (q.change / 5) % step ? 1 : step;
     const size = q.top ? Math.max(own, { "5min": 1, "30min": 6, hour: 12, day: PER, one_a_day: 1 }[args.top_by || "5min"]) : 0, inHours = (i) => q.hours.some((h) => !h || h.inside(i));
-    const blocks = q.top ? q.regs.map(() => ranking(q.top.n, q.top.high)) : null;
+    const blocks = q.top ? q.regs.map(() => ranking(q.top.n + TIES, q.top.high)) : null, ties = [];   // a few more than asked, to see which are as high as the last of them
     if (q.top) {
       const hourly = Array.from({ length: PER }, (_, i) => inHours(i)), high = q.top.high;
       await through(async (k) => { const st = storeAt(k); return Promise.all(q.regs.map(async (row) => ({ on: (await masks(st, pieces[k], row)).on, x: await st.get(q.top.t, row) }))); }, (p, rows) => rows.forEach(({ on, x: ranked1 }, r) => {
@@ -647,7 +647,7 @@ export default function add(kit) {
           if (at >= 0) blocks[r].offer(best, (p.at + d) * PER + at);
         }
       }), q.cost <= KEEP);
-      blocks.forEach((b, r) => { blocks[r] = b.best().map(([value, a]) => ({ value, a, size, also: null })); });
+      blocks.forEach((b, r) => { const all = b.best(), n = q.top.n, last = all[n - 1]; ties[r] = last ? all.slice(n).filter(([value]) => value === last[0]).length : 0; blocks[r] = all.slice(0, n).map(([value, a]) => ({ value, a, size, also: null })); });
     }
 
     // What each measure is called in the list: by its place, station or line as well, where two would share a name (price nsw, price vic).
@@ -777,9 +777,11 @@ export default function add(kit) {
           const count = { ...(narrowed || h || q.dayWhen.length || p === "at_limit" || g.n % PER ? { hours: r2(g.n / 12), intervals: g.n } : {}), days: g.days, ...(q.when.length && !q.top ? { share_of_time_pct: g.could ? r1((100 * g.n) / g.could) : null } : {}) };
           if (!g.n) return { ...out, hours: 0, intervals: 0, days: 0, ...(q.when.length ? { share_of_time_pct: g.could ? 0 : null } : {}) };
           const each = s.half ? 6 : s.hourly ? 12 : 1, when = (i) => stamp(i - (i % each) + each - 1), ends = (unit, r) => ({ [`highest_${unit}`]: r(g.hi), highest_at: when(g.hiAt), [`lowest_${unit}`]: r(g.lo), lowest_at: when(g.loAt) });
+          // A price can be at its highest or lowest (the market's cap or floor, say) more than once: the times given are the first.
+          const often = g.n > 1 && g.hi > g.lo ? { ...(g.hiN > 1 ? { intervals_at_highest: g.hiN } : {}), ...(g.loN > 1 ? { intervals_at_lowest: g.loN } : {}) } : {};
           if (p === "price" && s.region === said("nem")) Object.assign(out, { average_price: r2(g.sum / g.n), this_is: "the plain average of the five states' prices, not a price anyone paid; give region all for each state's own highs and lows" });
-          else if (p === "price") Object.assign(out, { average_price: r2(g.sum / g.n), ...ends("price", r2), sum_of_prices: r2(g.sum), standard_deviation: r2(Math.sqrt(Math.max(0, g.sq / g.n - (g.sum / g.n) ** 2))) });
-          else if (p === "service") Object.assign(out, { average_price: r2(g.sum / g.n), ...ends("price", r2) });
+          else if (p === "price") Object.assign(out, { average_price: r2(g.sum / g.n), ...ends("price", r2), ...often, sum_of_prices: r2(g.sum), standard_deviation: r2(Math.sqrt(Math.max(0, g.sq / g.n - (g.sum / g.n) ** 2))) });
+          else if (p === "service") Object.assign(out, { average_price: r2(g.sum / g.n), ...ends("price", r2), ...often });
           else if (p === "temperature") Object.assign(out, { average_temperature: r1(g.sum / g.n), ...ends("temperature", r1) });
           else if (p === "price_gap") Object.assign(out, { average_gap: r2(g.sum / g.n), hours_dearer: r2((s.raw ? g.pos : g.up) / 12), hours_cheaper: r2((s.raw ? g.neg : g.down) / 12), ...ends("gap", r2) });
           else if (p === "price_above_300") Object.assign(out, { cap_payout_average: r2(g.sum / g.n), cap_payout_total: r2(g.sum / 12), intervals_above_300: g.up, ...(early ? { settled: "up to 30 September 2021 each half hour's average price was what was paid, so that is what is set against $300" } : {}) });
@@ -815,7 +817,7 @@ export default function add(kit) {
         if (by !== "none") whole.push(say("whole period", groups.get("whole period")));
       }));
       if (runs[r].best) extras.push({ ...(about[r][0].region ? { region: about[r][0].region } : {}), longest_run_hours: r2(runs[r].best / 12), from: `${dates[Math.floor(runs[r].from / PER)]} ${clockOf((runs[r].from % PER) * 5)}`, to: stamp(runs[r].from + runs[r].best - 1), separate_runs: runs[r].count, average_run_hours: r2(runs[r].all / runs[r].count / 12) });
-      if (blocks) extras.push({ ...(row ? { region: said(row) } : {}), top: q.top.said, ...(size === own && own > 1 ? { ranked: own === 12 ? "hours, as temperatures are hourly" : `half hours, as AEMO gives ${q.top.t.measure === "rooftop" ? "rooftop solar" : plain(q.top.t)} for each` } : {}), listed: blocks[r].slice(0, MOST_LISTED).map((b) => ({ interval_ending: stamp(b.a + b.size - 1), value: (q.top.t.measure === "emissions_intensity" ? r3 : r2)(b.value), ...b.also })) });
+      if (blocks) extras.push({ ...(row ? { region: said(row) } : {}), top: q.top.said, ...(ties[r] ? { as_high_or_low_but_not_listed: ties[r] === TIES ? `${TIES} or more` : ties[r] } : {}), ...(size === own && own > 1 ? { ranked: own === 12 ? "hours, as temperatures are hourly" : `half hours, as AEMO gives ${q.top.t.measure === "rooftop" ? "rooftop solar" : plain(q.top.t)} for each` } : {}), listed: blocks[r].slice(0, MOST_LISTED).map((b) => ({ interval_ending: stamp(b.a + b.size - 1), value: (q.top.t.measure === "emissions_intensity" ? r3 : r2)(b.value), ...b.also })) });
     });
     let out = rows;
     if (args.sort && rows.some((x) => x.open)) unfinished = true;
@@ -865,7 +867,7 @@ export default function add(kit) {
     average_mw: "the average over the intervals counted, MW", energy_mwh: "MWh: MW over a twelfth of an hour for each interval", share_of: "what the share is a share of", share_pct: "its energy as a percentage of all generation's (batteries selling and rooftop solar included), or of what share_of says; intervals without a rooftop solar figure are left out", no_highest_or_lowest: "why the highest and lowest share aren't given",
     hours: "hours that met the conditions: intervals counted, divided by 12", intervals: "5-minute intervals counted", days: "days with at least one interval counted", missing: "5-minute intervals with no figure in AEMO's records, up to yesterday: totals leave them out", left_out: "what isn't counted, and why", counts: "what the top of the share is", settled: "how prices counted before the market settled every 5 minutes", share_of_time_pct: "those intervals as a percentage of all in the same time and hours",
     highest_at: "the end of the 5-minute interval (for rooftop solar and operational demand, of the half hour)", lowest_at: "the same, for the lowest", weighted_average: "the average weighted by what weighted_by names: for a price weighted by a fuel's or station's output, the price it received", weighted_by: "what each interval counts in proportion to", weighted_how: "how the NEM's price is weighted", weighted_as_pct_of_average: "the weighted average as a percentage of the plain one", value_dollars: "price times output, added up, $: an estimate that leaves out contracts, loss factors and fees",
-    cap_payout_average: "how far prices were above $300, averaged over every interval, $/MWh: what a $300 cap paid", cap_payout_total: "the same added up, $ for each MW of cap", intervals_above_300: "5-minute intervals it paid in", less: "the state whose price is taken off", and: "the other state", average_gap: "the average of the gap over the intervals counted, $/MWh", hours_dearer: "hours the first state's price was the higher", hours_cheaper: "hours it was the lower",
+    as_high_or_low_but_not_listed: "how many more came level with the last one listed", intervals_at_highest: "5-minute intervals the price was at its highest, where more than one: highest_at is the first", intervals_at_lowest: "the same for its lowest", cap_payout_average: "how far prices were above $300, averaged over every interval, $/MWh: what a $300 cap paid", cap_payout_total: "the same added up, $ for each MW of cap", intervals_above_300: "5-minute intervals it paid in", less: "the state whose price is taken off", and: "the other state", average_gap: "the average of the gap over the intervals counted, $/MWh", hours_dearer: "hours the first state's price was the higher", hours_cheaper: "hours it was the lower",
     average_daily_gap: "each day's highest less its lowest (5-minute figures, or the averages of its daily_hours dearest and cheapest clock hours), averaged over the days", average_daily_high: "those highs, averaged over the days", average_daily_low: "those lows, averaged over the days", widest_gap: "the biggest of the days' gaps", widest_gap_on: "its day", narrowest_gap: "the smallest", narrowest_gap_on: "its day",
     interconnector: "the line, or all the lines between the two states", towards: "the state that counts as above zero", energy_towards_mwh: "energy that flowed towards the state named in towards", energy_away_mwh: "energy that flowed the other way", hours_towards: "hours it flowed towards that state", hours_away: "hours it flowed the other way", hours_at_limit: "hours with flow within 1 MW of the most AEMO's dispatch allowed; times it carried nothing aren't counted", share_of_time_at_limit_pct: "those as a percentage of all the hours counted", not_counted: "what hours_at_limit leaves out", tonnes_per_mwh: "estimated tonnes of CO2-e from power stations for each MWh sent out, rooftop solar not counted", tonnes: "estimated tonnes of CO2-e",
     longest_runs: "for each place, how long the conditions held without a break; a day that isn't counted ends a run", net: "what the output is after", ranked: "what was ranked, where it isn't each 5 minutes", longest_run_hours: "the longest unbroken stretch that met the conditions", separate_runs: "how many separate stretches met them: a plant's starts, where the condition is that its output was above a few MW", average_run_hours: "their average length", most_hours_in_a_day: "the most hours of one day that met the conditions", most_hours_on: "that day", days_with_at_least_those_hours: "days that met them for at least at_least_hours_a_day",

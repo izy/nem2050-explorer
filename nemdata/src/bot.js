@@ -225,11 +225,29 @@ export function flowInWords(name, out, newest = null) {
   if (limit) a.newest_limit_in_words = limit;
   return out;
 }
+// Who set the price over whole months has a count for every unit and company, hundreds of them, which is too long to read: the ones
+// that set it most often are listed instead, named, with their share.
+const MOST_OFTEN = 10;
+async function adapted(name, args, call) {
+  const r = await call(name, args), body = (r && r.structuredContent) || JSON.parse(r.content[0].text), a = body.answer;
+  // What's been built, by year and by state as well, so that either can be drawn: added up here, since a model can't.
+  if (name === "whats_been_built" && a && a.mw_added_by_year) {
+    const sum = (list) => Math.round(10 * list.reduce((s, v) => s + (v || 0), 0)) / 10, states = a.pages === 1 && Array.isArray(a.units) ? [...new Set(a.units.map((u) => u.region))].sort() : [];
+    return { structuredContent: { ...body, answer: { ...a, ...(PLANTS[a.kind] || a.kind === "battery" ? { fuel: a.kind } : {}), by_year: Object.entries(a.mw_added_by_year).map(([year, k]) => ({ year, capacity_added_mw: sum(Object.values(k)) })), ...(states.length > 1 ? { by_state: states.map((region) => { const l = a.units.filter((u) => u.region === region); return { region, capacity_added_mw: sum(l.map((u) => u.added_mw)), units: l.length }; }) } : {}) } } };
+  }
+  if (name !== "who_set_the_price" || !a || !a.unit_info || !Array.isArray(a.rows) || !a.rows.some((x) => x.units)) return r;
+  const { unit_info: info, ...rest } = a, top = (counts, of, named) => Object.entries(counts || {}).sort((x, y) => y[1] - x[1]).slice(0, MOST_OFTEN).map(([k, n]) => ({ ...named(k), intervals: n, share_of_time_pct: Math.round((1000 * n) / of) / 10 }));
+  const rows = a.rows.map(({ units, companies, share_by_hour_pct: hours, ...x }) => ({ ...x, ...(a.rows.length < 7 && hours ? { share_by_hour_pct: hours } : {}),
+    units_most_often: top(units, x.intervals, (unit) => ({ unit, ...(info[unit] || {}) })), companies_most_often: top(companies, x.intervals, (company) => ({ company })) }));
+  return { structuredContent: { ...body, answer: { ...rest, rows, about_the_lists: `The ${MOST_OFTEN} that set the price most often, of all that did. More than one can set it at once, so the shares add up to more than 100%. A unit in another state can set a state's price. share_by_hour_pct has a figure for each hour of the day, the first for midnight to 1 am: for an evening's share, average those hours with calculate.` } } };
+}
 // One of the server's tools, as the model gets its answer. Today's flows by the hour: the newest 5 minutes come from the same day in full.
 export async function serverTool(name, args, call) {
-  const out = forModel(await call(name, args)), a = out.answer;
+  const out = forModel(await adapted(name, args, call)), a = out.answer;
   let newest = null;
   if (name === "power_flows" && a && a.live_so_far && Array.isArray(a.hourly_averages)) newest = await newestFlow(call, args.link, a.date).then((x) => x && x.last).catch(() => null);
+  const pair = name === "interconnector_flows" && a && [[/qni|terranora|nsw1-qld1|n-q-mnsp1/i, "Queensland and New South Wales are joined by two lines, QNI and Terranora"], [/heywood|murraylink|v-sa|v-s-mnsp1/i, "Victoria and South Australia are joined by two lines, Heywood and Murraylink"]].find(([re]) => re.test(String(args.link)));
+  if (pair) out.one_of_two = `${pair[1]}. For what went between the two states, use interval_stats with measure "flow between ${/qni|terranora|qld/i.test(String(args.link)) ? "qld and nsw" : "vic and sa"}", which adds both.`;
   return timedPrices(name, flowInWords(name, out, newest));
 }
 async function newestFlow(call, link, date) {
@@ -461,7 +479,7 @@ export async function fleetPicture(args, call, now) {
 async function tableOf(args, call, now) {
   const known = toolList().map((t) => t.name).filter((n) => !LEFT_OUT.has(n)), own = ["right_now", "trading_day_prices", "fleet_capacity_factor"];
   if (![...known, ...own].includes(args.tool)) return { error: `Give tool as one of your tools that gives figures, not "${clip(String(args.tool), 60)}".` };
-  const r = await drawTable(args, (name, a) => (own.includes(name) ? OWN_TOOLS.get(name).run(a, call, now) : call(name, a)));
+  const r = await drawTable(args, (name, a) => (own.includes(name) ? OWN_TOOLS.get(name).run(a, call, now) : adapted(name, a, call)));
   return r.error ? r : { chart: r.chart, ...forModel({ structuredContent: { answer: r.answer, definitions: r.definitions } }) };
 }
 export const OWN_TOOLS = new Map([["fleet_capacity_factor", { run: fleetPicture, tool: { type: "function", function: { name: "fleet_capacity_factor",
@@ -632,10 +650,17 @@ export function checkReply(reply, results, question, nem, longest = X_LIMIT, not
   const dates = takeDates(withoutNames(text, strings), knownDates([...strings, ...notes, ...refused], question, nem, { text, results, numbers }));
   return [...new Set([
     ...form(text, [...whole].length, longest, !results.length && reply.kind !== "not_in_data"),
+    ...onlyOnce(text, numbers),
     ...figures.flatMap((f) => (f.found.length ? scope(f, text, question) : f.problem ? [f.problem] : [])),
     ...dates.problems,
     ...unlisted(dates.left, figures.flatMap((f) => f.found), numbers, [...strings, ...refused].map(tidy).join("\n"), question, conditionsIn(results), notices),
   ])];
+}
+
+// A highest price said to have come once, when the data has it in several intervals.
+function onlyOnce(text, numbers) {
+  const level = numbers.find((x) => x.path.at(-1) === "as_high_or_low_but_not_listed" && x.value > 0), more = numbers.find((x) => /^intervals_at_(highest|lowest)$/.test(x.path.at(-1)) && x.value > 1) || (level && { value: level.value + 1 });
+  return more && /\b(?:(?:a|one|the) single|only one|just one|the only) (?:(?:5|five)[- ]minute )?(?:interval|period|time|reading)|\blasted (?:only|just) (?:that |the )?(?:one|a single|5|five)/i.test(text) ? [`That price was reached in ${more.value} five-minute intervals, not one: leave that out, or say how many.`] : [];
 }
 
 function form(text, long, longest, unused) {
@@ -717,6 +742,9 @@ function unlisted(left, found, numbers, said, question, conditions = "", notices
   for (const m of plain.matchAll(/(?<![A-Za-z\d.])(?:(?<!\d)-)?\$?-?\d+(?:\.\d+)?/g)) {
     const after = plain.slice(m.index + m[0].length), before = plain.slice(0, m.index);
     if (/^-?(5|30)$/.test(m[0]) && /^[- ]?min/i.test(after)) continue;                                    // "5-minute"
+    if (/^\d{1,2}$/.test(m[0]) && /^\)\s/.test(after) && !/\([^)]*$/.test(before)) continue;                  // a list's own numbers: "1) Edenvale, 2) ..."
+    if (/^\d$/.test(m[0]) && /\bunits?\s+$/i.test(before) && new RegExp(`[A-Za-z_#-]0?${m[0]}\\b`).test(said)) continue;   // "Gladstone unit 2", GSTONE2 in the data
+    if (/^\$?300$/.test(m[0]) && numbers.some((x) => /cap_payout|above_300/.test(x.path.at(-1)))) continue;        // what a $300 cap is
     if (m[0] === "000") continue;                                                                       // the number to call in an emergency
     if (/^\$?0$/.test(m[0]) && /\b(below|under|above|over|than|to)\s*$/i.test(before)) continue;             // "below $0"
     if (found.some((x) => shows(m[0], x.value, x.path, after))) continue;
@@ -1014,7 +1042,7 @@ const json = (status, body, extra = {}) => new Response(JSON.stringify(body), { 
 
 // Its spending counts under the same monthly cap as Make a chart's, and it stops short of it, so it can't use that up.
 const LONGEST_READ = 600000;
-export const TRY_LIMITS = { cap: 14, perAddress: Infinity, overall: Infinity };
+export const TRY_LIMITS = { cap: 25, perAddress: Infinity, overall: Infinity };
 
 export async function serveBotTry(request, env, ctx, now = Date.now()) {
   if (!isDev(env) || !request.headers.get("X-Nemdata-Test")) return new Response("Not found\n", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });

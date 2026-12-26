@@ -61,6 +61,16 @@ const plain = (i) => 20 + (i % 100);
 keep("dots", await chartStats({ kind: "scatter", inputs: { measure: "residual_demand, price", region: "nsw" } }, from(pairs(500, plain)))); out.pairsAsked = asked.at(-1)[0];
 keep("spike", await chartStats({ kind: "scatter", inputs: { measure: "residual_demand, price", region: "nsw" } }, from(pairs(500, (i) => (i === 7 ? 15000 : i === 8 ? -1000 : plain(i))))));
 keep("grouped", await chartStats({ kind: "scatter", inputs: { measure: "residual_demand, price", region: "nsw" } }, from(pairs(20000, plain, { a_point_for_each: "5 minutes" }))));
+// One time beside another, a duration curve, and any tool's list as bars.
+const spanned = (rows, by) => async (n, a) => ({ structuredContent: { answer: { from: a.from, to: a.to, group_by: by, rows: rows(a.from.slice(0, 4)) } } }), hourly = (y) => Array.from({ length: 24 }, (_, h) => price("Victoria", `${String(h).padStart(2, "0")}:00-${String(h + 1).padStart(2, "0")}:00`, (y === "2025" ? 50 : 70) + h));
+keep("beside", await chartStats({ kind: "lines", inputs: { measure: "price", region: "vic", from: "2026-12-01", to: "2026-12-26", group_by: "hour" }, against: { from: "2025-12-01", to: "2025-12-31" } }, spanned(hourly, "hour"), 0));
+keep("besideMonths", await chartStats({ kind: "bars", inputs: { measure: "price", region: "vic", from: "2026-01-01", to: "2026-12-31", group_by: "month" }, against: { from: "2025-01-01", to: "2025-12-31" } }, spanned((y) => Array.from({ length: 12 }, (_, m) => price("Victoria", `${y}-${String(m + 1).padStart(2, "0")}`, 50 + m)), "month"), 0));
+out.besideBad = [(await chartStats({ kind: "bars", inputs: { measure: "price", region: "vic", from: "2026-12-01", to: "2026-12-26", group_by: "week" }, against: { from: "2025-12-01" } }, spanned(hourly, "week"), 0)).error, (await chartStats({ kind: "bars", inputs: { measure: "price", region: "vic", from: "2025-07-01", to: "2026-06-30", group_by: "month" }, against: { from: "2024-07-01", to: "2025-06-30" } }, spanned(hourly, "month"), 0)).error];
+const curve = (v) => async (n, a) => { asked.push([n, a]); return { structuredContent: { answer: pairs(8640, () => 1, { from: "2026-11-01", to: "2026-11-30", of: [{ measure: "price", kind: "price", region: "Queensland" }, { measure: "demand", kind: "mw", region: "Queensland" }], xs: Float64Array.from({ length: 8640 }, (_, i) => v(i)) }) } }; };
+keep("duration", await chartStats({ kind: "duration", inputs: { measure: "price", region: "qld", from: "2026-11", to: "2026-11", group_by: "hour" } }, curve((i) => (i * 7919) % 8640 / 40 - 16), 0)); out.durationAsked = asked.at(-1)[1];
+keep("durationAll", await chartStats({ kind: "duration", inputs: { measure: "price", region: "all", from: "2026-11", to: "2026-11" } }, curve((i) => (i === 9 ? 23200 : (i * 7919) % 8640 / 40 - 16)), 0));
+const windy = { fuel: "wind", region: "South Australia", from: "2026", units_ranked: 26, order: "highest_first", rows: Array.from({ length: 15 }, (_, i) => ({ rank: i + 1, unit: `WF${i}`, station: `Wind Farm Number ${i} With a Rather Long Name Indeed`, region: "South Australia", fuel: "wind", capacity_factor_pct: 40 - i, capacity_mw: 100 })) };
+keep("asBars", await drawTable({ tool: "rank_units", inputs: { by: "capacity_factor" }, as: "bars", rows: 10 }, from(windy))); keep("fallsAsBars", await drawTable({ tool: "rank_units", inputs: {}, as: "bars", columns: ["station", "change"] }, from({ ...windy, rows: windy.rows.slice(0, 5).map((x, i) => ({ ...x, change: -5 + i * 2 })) })));
 out.tooMany = (await chartStats({ kind: "scatter", inputs: { measure: "a, b" } }, from(pairs(110001, plain)))).error; out.tooFew = (await chartStats({ kind: "scatter", inputs: { measure: "a, b" } }, from(pairs(2, plain)))).error;
 const now = Date.parse("2026-12-25T10:00:00Z"), day = async (name, a) => ({ structuredContent: { answer: { intervals: many(200, (i) => ({ interval_ending: `${String(Math.floor((i + 1) / 12)).padStart(2, "0")}:${String(((i + 1) % 12) * 5).padStart(2, "0")}`, price: i, demand: 5000 + i })) } } });
 keep("over", await drawChart({ what: "price_and_demand", regions: ["qld"], period: "today" }, day, now));
@@ -161,6 +171,29 @@ class Pictures(unittest.TestCase):
     def texts(self, name):
         self.assertNotIn("error", self.out[name])
         return self.out[name]["texts"]
+
+    def test_one_time_beside_another(self):
+        self.assertIn("Dec 2025", self.texts("beside")); self.assertIn("1 to 26 Dec 2026", self.texts("beside"))
+        rows = self.out["beside"]["answer"]["rows"]
+        self.assertEqual(([x["time"] for x in rows].count("Dec 2025"), len(rows)), (24, 48))
+        self.assertEqual([x for x in self.texts("besideMonths") if len(x) == 3 and x.isalpha()], ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], "months lie over each other")
+        self.assertIn("not week", self.out["besideBad"][0]); self.assertIn("within one year", self.out["besideBad"][1])
+
+    def test_a_duration_curve(self):
+        r = self.out["duration"]["answer"]["regions"][0]
+        self.assertEqual((r["highest"], r["lowest"], r["intervals"]), (199.98, -16, 8640))
+        self.assertAlmostEqual(r["above_this_for_that_share_of_the_time"]["50%"], 92, delta=0.5)
+        self.assertAlmostEqual(r["below_zero_share_of_time_pct"], 7.4, delta=0.1)
+        self.assertEqual((self.out["durationAsked"]["measure"], self.out["durationAsked"].get("group_by")), ("price, demand", None), "every 5 minutes")
+        self.assertIn("Off the picture: the highest, $23,200", " ".join(self.texts("durationAll")))
+        self.assertIn("100% of the time", self.texts("duration"))
+
+    def test_a_list_as_bars(self):
+        t = self.texts("asBars")
+        self.assertEqual([x for x in t if x.startswith("Wind Farm Number")].__len__(), 10)
+        self.assertIn("40", t)
+        self.assertEqual(self.out["asBars"]["svg"].count('fill="#008000"'), 10, "wind's own colour")
+        self.assertIn("\u22125", self.texts("fallsAsBars"))
 
     def test_nothing_is_cut_off_or_overlaps(self):
         self.assertGreater(len(self.out["pictures"]), 18)

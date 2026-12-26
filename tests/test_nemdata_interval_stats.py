@@ -49,7 +49,7 @@ out.top = await ask({ measure: "price, output", unit: "Big Battery", region: "sa
 out.battery = await ask({ measure: "charged, sold", unit: "Big Battery", from: "2026-12-01", to: "2026-12-01" });
 out.hours = await ask({ measure: "price", region: "nsw", from: "2026-12-01", to: "2026-12-02", group_by: "hour", sort: "highest", limit: 1 });
 out.live = await ask({ measure: "price", region: "nsw", from: "2026-12-25" , to: "2026-12-26" });
-out.weeks = await ask({ measure: "price", region: "nsw", from: "2026-12-01", to: "2026-12-20", group_by: "week" });
+out.level = (await ask({ measure: "price", region: "qld", from: "2026-12-01", to: "2026-12-24", hours: "17:00-20:00", top: "3 highest price" })).top[0]; out.weeks = await ask({ measure: "price", region: "nsw", from: "2026-12-01", to: "2026-12-20", group_by: "week" });
 out.since = await ask({ measure: "price", region: "nsw", from: "2026-12-25 23:00" });
 out.limit = await ask({ measure: "at_limit", link: "QNI", from: "2026-12-01", to: "2026-12-01", only_when: "coal share of demand nsw > 10" });
 out.daily = await ask({ measure: "price", region: "nsw", from: "2026-12-01", to: "2026-12-24", top: "3 highest price", top_by: "one_a_day" });
@@ -180,6 +180,12 @@ class IntervalStats(unittest.TestCase):
         self.assertEqual((c["bars"], c["rows"]), (1 + 8 + 2, 8), "the background, a bar a day for each state, and the key")
         self.assertTrue(c["alt"].startswith("Prices b. 1 to 4 December 2026"), c["alt"])
         self.assertIn("no vibes", c["bad"])
+
+    def test_a_highest_price_reached_more_than_once(self):
+        row = self.out["evening"]["rows"][0]
+        self.assertEqual((row["highest_at"], row["intervals_at_highest"], row["intervals_at_lowest"]), ("2026-12-24 17:05", 36, 36), "the first is given, with how many there were")
+        level = self.out["level"]
+        self.assertEqual((len(level["listed"]), level["as_high_or_low_but_not_listed"]), (3, 33), "36 in all: a list of the highest few says how many more came level with its last")
 
     def test_by_week(self):
         rows = self.out["weeks"]["rows"]
