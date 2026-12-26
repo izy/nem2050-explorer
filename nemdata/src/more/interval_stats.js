@@ -829,7 +829,8 @@ export default function add(kit) {
     if (rows.every((x) => x.v === null)) {
       const roof = q.last < ROOFTOP_FROM && q.terms.find((t) => HAS_ROOFTOP.has(t.measure) || t.of === "underlying_demand");
       if (roof) wrong(`AEMO's rooftop solar estimates begin on 1 August 2016, so there is no figure before then for ${plain(roof)}${roof.measure === "rooftop" ? "" : ", which has rooftop solar in it"}. Hydro, wind, solar (farms) and wind_and_solar go back to November 2010.`);
-      if (!narrowed && !q.dayWhen.length) wrong(q.measures.some((t) => t.measure === "operational_demand") ? `Operational demand is on hand from August 2024 to ${ctx.published && ctx.published < q.first ? ctx.published : "the newest month AEMO has published"}, so there is none for that time. demand, AEMO's scheduled demand, has the days since, but isn't the same figure.` : "Nothing on hand for that place and time.");
+      if (!narrowed && !q.dayWhen.length) wrong(q.measures.some((t) => t.measure === "operational_demand") ? `Operational demand is on hand from August 2024 to ${ctx.published && ctx.published < q.first ? ctx.published : "the newest month AEMO has published"}, so there is none for that time. demand, AEMO's scheduled demand, has the days since, but isn't the same figure.`
+        : q.last >= now.date && q.measures.some((t) => t.of === "generation" || /rooftop|all_solar|renewables|emissions/.test(t.measure)) ? "Nothing on hand for that time yet: AEMO's rooftop solar estimate comes in up to an hour behind the rest, and shares of generation need it. Ask for times up to about an hour ago, or for a fuel's output in MW, which is up to date." : "Nothing on hand for that place and time.");
     }
     const longest = extras.filter((x) => x.longest_run_hours !== undefined), tops = extras.filter((x) => x.top);
     const weather = [...ctx.weather], runTo = weather.map(([, f]) => f.last_day).sort()[0];
