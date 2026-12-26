@@ -673,8 +673,12 @@ function onlyOnce(text, numbers) {
 // "904 MW, not 925 MW": figures that far apart come from when and how each was read, or how rooftop solar is estimated.
 const CLOSE = 0.03;
 function closeCalls(text, question) {
-  const asked = new Set([...question.matchAll(/\d[\d,]*(?:\.\d+)?/g)].map((m) => Number(m[0].replace(/,/g, ""))));
-  return [...text.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(MW|%)[^.;\d]{0,40}\bnot (?:the post's |about |around )?(\d[\d,]*(?:\.\d+)?)\s*(MW|%)?/g)].flatMap((m) => { const [ours, theirs] = [m[1], m[3]].map((x) => Number(x.replace(/,/g, ""))); return asked.has(theirs) && theirs >= 20 && ours !== theirs && Math.abs(ours - theirs) <= CLOSE * theirs ? [`${m[1]} ${m[2]} and the post's ${m[3]} are within 3% of each other: that's a match, not an error. Say it's about right, and give yours if there's room.`] : []; });
+  const num = (x) => Number(String(x).replace(/,/g, "")), asked = new Set([...question.matchAll(/\d[\d,]*(?:\.\d+)?/g)].map((m) => num(m[0]))), near = (ours, theirs) => asked.has(theirs) && theirs >= 20 && ours !== theirs && Math.abs(ours - theirs) <= CLOSE * theirs;
+  const say = (ours, unit, theirs) => `${ours} ${unit} and the post's ${theirs} are within 3% of each other: that's a match, not an error. Say it's about right, and give yours if there's room.`;
+  // "904 MW, not 925", and "demand of 1,503 MW doesn't fit" with 1,536 MW given beside it.
+  const against = [...text.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(MW|%)[^.;\d]{0,40}\bnot (?:the post's |about |around )?(\d[\d,]*(?:\.\d+)?)/g)].filter((m) => near(num(m[1]), num(m[3]))).map((m) => say(m[1], m[2], m[3]));
+  const refused = [...text.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(MW|%)[^.;\d]{0,30}\b(?:(?:doesn|don|isn|wasn|didn)['\u2019]?t\b|(?:is|was|looks?) (?:wrong|off|too (?:high|low)|incorrect))/g)].flatMap((m) => [...text.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(MW|%)/g)].filter((o) => o[2] === m[2] && near(num(o[1]), num(m[1]))).slice(0, 1).map((o) => say(o[1], o[2], m[1])));
+  return [...new Set([...against, ...refused])];
 }
 // Someone's figure for demand called wrong when it's demand with rooftop solar added, at a time the answers have both for: two usual ways to count
 // it, not an error. AEMO's demand leaves rooftop solar out; most published shares of demand have it in.
